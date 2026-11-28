@@ -1,0 +1,39 @@
+﻿<UserControl x:Class="LumioWpf.Views.FilesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    FontFamily="Segoe UI"
+    Foreground="#FFF5F6">
+
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#180307" Offset="0"/>
+                <GradientStop Color="#430818" Offset="1"/>
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <TextBlock Text="Files"
+                   FontSize="32"
+                   FontWeight="Light"
+                   Margin="30,25"
+                   VerticalAlignment="Top"/>
+
+        <StackPanel HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+
+            <TextBlock Text="Lumio"
+                       FontSize="72"
+                       FontWeight="Light"
+                       HorizontalAlignment="Center"/>
+
+            <TextBlock Text="A little light in every connection"
+                       FontSize="16"
+                       Foreground="#C6A4AD"
+                       Margin="0,12,0,0"
+                       HorizontalAlignment="Center"/>
+
+        </StackPanel>
+    </Grid>
+
+</UserControl>

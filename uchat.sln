@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Uchat.Server", "Uchat.Serve
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Uchat.Shared", "Uchat.Shared\Uchat.Shared.csproj", "{09F51013-1D91-4473-B730-3E9F7CEFF7CA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LumioWpf", "LumioWpf\LumioWpf.csproj", "{E7CBFE13-5141-408D-88EA-6671A0FB5984}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{09F51013-1D91-4473-B730-3E9F7CEFF7CA}.Release|x64.Build.0 = Release|Any CPU
 		{09F51013-1D91-4473-B730-3E9F7CEFF7CA}.Release|x86.ActiveCfg = Release|Any CPU
 		{09F51013-1D91-4473-B730-3E9F7CEFF7CA}.Release|x86.Build.0 = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|x64.Build.0 = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Debug|x86.Build.0 = Debug|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|x64.ActiveCfg = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|x64.Build.0 = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|x86.ActiveCfg = Release|Any CPU
+		{E7CBFE13-5141-408D-88EA-6671A0FB5984}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
