@@ -1,0 +1,59 @@
+using System.Buffers.Binary;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+
+namespace Uchat.Shared;
+
+public enum PacketType
+{
+    Join,
+    ChatMessage,
+    SystemNotice
+}
+
+public class Packet
+{
+    public PacketType Type { get; set; }
+    public string Sender { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public DateTime SentAt { get; set; }
+}
+
+public static class PacketTransport
+{
+    public static async Task SendPacketAsync(NetworkStream stream, Packet packet, CancellationToken cancellationToken = default)
+    {
+        byte[] jsonBytes = JsonSerializer.SerializeToUtf8Bytes(packet);
+        byte[] lengthPrefix = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(lengthPrefix, jsonBytes.Length);
+
+        await stream.WriteAsync(lengthPrefix, cancellationToken);
+        await stream.WriteAsync(jsonBytes, cancellationToken);
+        await stream.FlushAsync(cancellationToken);
+    }
+
+    public static async Task<Packet?> ReceivePacketAsync(NetworkStream stream, CancellationToken cancellationToken = default)
+    {
+        byte[] lengthPrefix = new byte[4];
+        try
+        {
+            await stream.ReadExactlyAsync(lengthPrefix, cancellationToken);
+        }
+        catch (EndOfStreamException)
+        {
+            return null;
+        }
+
+        int payloadLength = BinaryPrimitives.ReadInt32BigEndian(lengthPrefix);
+        if (payloadLength <= 0 || payloadLength > 10 * 1024 * 1024)
+        {
+            return null;
+        }
+
+        byte[] jsonBytes = new byte[payloadLength];
+        await stream.ReadExactlyAsync(jsonBytes, cancellationToken);
+
+        return JsonSerializer.Deserialize<Packet>(jsonBytes);
+    }
+}
