@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Uchat.Shared;
+using Microsoft.EntityFrameworkCore;
+using Uchat.Server.Data;
 
 if (args.Length < 1 || !int.TryParse(args[0], out int port) || port is < 1 or > 65535)
 {
@@ -49,6 +51,11 @@ if (!isDaemon)
         Console.WriteLine($"uchat_server started as daemon. PID: {daemonProcess.Id}");
     }
     return;
+}
+
+await using (var db = new AppDbContext())
+{
+    await db.Database.MigrateAsync();  // При старте демона автоматически создаём файл БД и применяем все миграции (развёртывания БД в "один клик")
 }
 
 var sessions = new ConcurrentDictionary<Guid, ClientSession>();
