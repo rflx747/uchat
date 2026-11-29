@@ -5,9 +5,24 @@ namespace LumioWpf;
 
 public partial class ChatWindow : FluentWindow
 {
-    public ChatWindow()
+
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Themes.ThemeManager.Toggle();
+        UpdateThemeIcon();
+    }
+
+    private void UpdateThemeIcon()
+    {
+        ThemeIcon.Symbol = Themes.ThemeManager.IsLight
+            ? SymbolRegular.WeatherSunny24
+            : SymbolRegular.WeatherMoon24;
+    }
+public ChatWindow()
     {
         InitializeComponent();
+        Loaded += (_, _) => UpdateNavigation(this, "Chats");
+        UpdateThemeIcon();
 
        PinnedChatsList.ItemsSource =
     new System.Collections.ObjectModel.ObservableCollection<PinnedChat>();
@@ -35,8 +50,45 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
+    private void UpdateNavigation(DependencyObject parent, string section)
+    {
+        if (parent is Wpf.Ui.Controls.Button button &&
+            button.Tag is string tag &&
+            tag is "Home" or "Chats" or "Contacts" or "Schedule"
+                or "Tasks" or "Files" or "Profile" or "Settings")
+        {
+            bool active = tag == section;
+
+            if (active)
+            {
+                button.SetResourceReference(
+                    System.Windows.Controls.Control.BackgroundProperty,
+                    "Brush900D30");
+
+                button.Foreground = System.Windows.Media.Brushes.White;
+            }
+            else
+            {
+                button.Background = System.Windows.Media.Brushes.Transparent;
+
+                button.SetResourceReference(
+                    System.Windows.Controls.Control.ForegroundProperty,
+                    "BrushFFF5F6");
+            }
+        }
+
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            UpdateNavigation(
+                System.Windows.Media.VisualTreeHelper.GetChild(parent, i),
+                section);
+        }
+    }
+
     private void ShowSection(string section)
     {
+        UpdateNavigation(this, section);
+
         bool isChats = section == "Chats";
 
         ChatsArea.Visibility = isChats
@@ -64,17 +116,75 @@ public partial class ChatWindow : FluentWindow
         };
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e)
+
+
+
+
+
+    private readonly System.Collections.Generic.List<ChatEntry> chats = new();
+
+    private string currentChatFilter = "All";
+
+    private void CreateGroup_Click(object sender, RoutedEventArgs e)
     {
-        ShowSection("Chats");
+        var dialog = new CreateGroupWindow
+        {
+            Owner = this
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            chats.Add(new ChatEntry
+            {
+                Name = dialog.GroupName,
+                Type = dialog.IsStudyGroup
+                    ? "Study group"
+                    : "Regular group"
+            });
+
+            currentChatFilter = "All";
+            ChatSearch.Text = "";
+            RefreshChats();
+        }
     }
 
-    private void Logout_Click(object sender, RoutedEventArgs e)
+    private void ChatSearch_Changed(
+        object sender,
+        System.Windows.Controls.TextChangedEventArgs e)
     {
-        var login = new MainWindow();
-        Application.Current.MainWindow = login;
-        login.Show();
-        Close();
+        RefreshChats();
+    }
+
+    private void ChatFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+        {
+            currentChatFilter = element.Tag?.ToString() ?? "All";
+            RefreshChats();
+        }
+    }
+
+    private void RefreshChats()
+    {
+        if (ChatList == null || ChatSearch == null || EmptyChatsText == null)
+            return;
+
+        var filtered = System.Linq.Enumerable.Where(chats, chat =>
+            (currentChatFilter == "All" ||
+             (currentChatFilter == "Private" && chat.Type == "Private") ||
+             (currentChatFilter == "Groups" && chat.Type != "Private"))
+            &&
+            chat.Name.Contains(
+                ChatSearch.Text,
+                System.StringComparison.OrdinalIgnoreCase));
+
+        var result = System.Linq.Enumerable.ToList(filtered);
+
+        ChatList.ItemsSource = result;
+
+        EmptyChatsText.Visibility = result.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e)
@@ -111,4 +221,13 @@ public class PinnedChat
         LastMessage = lastMessage;
         Unread = unread;
     }
+}
+
+
+public class ChatEntry
+{
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "";
+
+    public string DisplayName => $"{Name} - {Type}";
 }

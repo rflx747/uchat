@@ -3,13 +3,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FontFamily="Segoe UI"
-    Foreground="#FFF5F6">
+    Foreground="{DynamicResource BrushFFF5F6}">
 
     <Grid>
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#180307" Offset="0"/>
-                <GradientStop Color="#430818" Offset="1"/>
+                <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
+                <GradientStop Color="{DynamicResource Color430818}" Offset="1"/>
             </LinearGradientBrush>
         </Grid.Background>
 
@@ -29,11 +29,22 @@
 
             <TextBlock Text="A little light in every connection"
                        FontSize="16"
-                       Foreground="#C6A4AD"
+                       Foreground="{DynamicResource BrushC6A4AD}"
                        Margin="0,12,0,0"
                        HorizontalAlignment="Center"/>
 
         </StackPanel>
+        <ui:Button Content="Log out"
+                   Width="180"
+                   Height="44"
+                   FontSize="16"
+                   Background="{DynamicResource Brush691E37}"
+                   Foreground="{DynamicResource BrushFFF5F6}"
+                   BorderBrush="{DynamicResource Brush96314B}"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Bottom"
+                   Margin="30"
+                   Click="Logout_Click"/>
     </Grid>
 
 </UserControl>

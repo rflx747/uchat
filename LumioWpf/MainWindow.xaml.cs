@@ -1,5 +1,4 @@
 ﻿using System.Windows;
-using System.Net.Mail;
 using System.Windows.Media;
 using Wpf.Ui.Controls;
 
@@ -7,9 +6,23 @@ namespace LumioWpf;
 
 public partial class MainWindow : FluentWindow
 {
-    public MainWindow()
+
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Themes.ThemeManager.Toggle();
+        UpdateThemeIcon();
+    }
+
+    private void UpdateThemeIcon()
+    {
+        ThemeIcon.Symbol = Themes.ThemeManager.IsLight
+            ? SymbolRegular.WeatherSunny24
+            : SymbolRegular.WeatherMoon24;
+    }
+public MainWindow()
     {
         InitializeComponent();
+        UpdateThemeIcon();
     }
 
     private void ExitButton_Click(object sender, RoutedEventArgs e)
@@ -49,7 +62,7 @@ public partial class MainWindow : FluentWindow
 
         if (string.IsNullOrWhiteSpace(username))
         {
-            LoginError.Text = "Enter your username or email";
+            LoginError.Text = "Enter your username";
             return;
         }
 
@@ -74,7 +87,6 @@ Close();
     private void Register_Click(object sender, RoutedEventArgs e)
     {
         string username = RegisterUsername.Text.Trim();
-        string email = RegisterEmail.Text.Trim();
         string password = RegisterPassword.Password;
         string confirm = ConfirmPassword.Password;
 
@@ -84,7 +96,6 @@ Close();
         RegisterError.Visibility = Visibility.Visible;
 
         if (string.IsNullOrWhiteSpace(username) ||
-            string.IsNullOrWhiteSpace(email) ||
             string.IsNullOrEmpty(password) ||
             string.IsNullOrEmpty(confirm))
         {
@@ -92,12 +103,7 @@ Close();
             return;
         }
 
-        if (!MailAddress.TryCreate(email, out var address) ||
-            address.Address != email)
-        {
-            RegisterError.Text = "Enter a valid email address";
-            return;
-        }
+
 
         if (password.Length < 8)
         {

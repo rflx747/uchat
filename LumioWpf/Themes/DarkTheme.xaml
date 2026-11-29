@@ -1,0 +1,67 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="Color160205">#160205</Color>
+    <SolidColorBrush x:Key="Brush160205" Color="{StaticResource Color160205}"/>
+    <Color x:Key="Color180307">#180307</Color>
+    <SolidColorBrush x:Key="Brush180307" Color="{StaticResource Color180307}"/>
+    <Color x:Key="Color23040B">#23040B</Color>
+    <SolidColorBrush x:Key="Brush23040B" Color="{StaticResource Color23040B}"/>
+    <Color x:Key="Color26060D">#26060D</Color>
+    <SolidColorBrush x:Key="Brush26060D" Color="{StaticResource Color26060D}"/>
+    <Color x:Key="Color30050D">#30050D</Color>
+    <SolidColorBrush x:Key="Brush30050D" Color="{StaticResource Color30050D}"/>
+    <Color x:Key="Color381019">#381019</Color>
+    <SolidColorBrush x:Key="Brush381019" Color="{StaticResource Color381019}"/>
+    <Color x:Key="Color430818">#430818</Color>
+    <SolidColorBrush x:Key="Brush430818" Color="{StaticResource Color430818}"/>
+    <Color x:Key="Color50091C">#50091C</Color>
+    <SolidColorBrush x:Key="Brush50091C" Color="{StaticResource Color50091C}"/>
+    <Color x:Key="Color500C20">#500C20</Color>
+    <SolidColorBrush x:Key="Brush500C20" Color="{StaticResource Color500C20}"/>
+    <Color x:Key="Color55BF76">#55BF76</Color>
+    <SolidColorBrush x:Key="Brush55BF76" Color="{StaticResource Color55BF76}"/>
+    <Color x:Key="Color591426">#591426</Color>
+    <SolidColorBrush x:Key="Brush591426" Color="{StaticResource Color591426}"/>
+    <Color x:Key="Color65303D">#65303D</Color>
+    <SolidColorBrush x:Key="Brush65303D" Color="{StaticResource Color65303D}"/>
+    <Color x:Key="Color68091F">#68091F</Color>
+    <SolidColorBrush x:Key="Brush68091F" Color="{StaticResource Color68091F}"/>
+    <Color x:Key="Color690C25">#690C25</Color>
+    <SolidColorBrush x:Key="Brush690C25" Color="{StaticResource Color690C25}"/>
+    <Color x:Key="Color691E37">#691E37</Color>
+    <SolidColorBrush x:Key="Brush691E37" Color="{StaticResource Color691E37}"/>
+    <Color x:Key="Color70404B">#70404B</Color>
+    <SolidColorBrush x:Key="Brush70404B" Color="{StaticResource Color70404B}"/>
+    <Color x:Key="Color720A26">#720A26</Color>
+    <SolidColorBrush x:Key="Brush720A26" Color="{StaticResource Color720A26}"/>
+    <Color x:Key="Color790B29">#790B29</Color>
+    <SolidColorBrush x:Key="Brush790B29" Color="{StaticResource Color790B29}"/>
+    <Color x:Key="Color900D30">#900D30</Color>
+    <SolidColorBrush x:Key="Brush900D30" Color="{StaticResource Color900D30}"/>
+    <Color x:Key="Color96314B">#96314B</Color>
+    <SolidColorBrush x:Key="Brush96314B" Color="{StaticResource Color96314B}"/>
+    <Color x:Key="ColorA51A40">#A51A40</Color>
+    <SolidColorBrush x:Key="BrushA51A40" Color="{StaticResource ColorA51A40}"/>
+    <Color x:Key="ColorA53C57">#A53C57</Color>
+    <SolidColorBrush x:Key="BrushA53C57" Color="{StaticResource ColorA53C57}"/>
+    <Color x:Key="ColorB51640">#B51640</Color>
+    <SolidColorBrush x:Key="BrushB51640" Color="{StaticResource ColorB51640}"/>
+    <Color x:Key="ColorC6A4AD">#C6A4AD</Color>
+    <SolidColorBrush x:Key="BrushC6A4AD" Color="{StaticResource ColorC6A4AD}"/>
+    <Color x:Key="ColorC72C50">#C72C50</Color>
+    <SolidColorBrush x:Key="BrushC72C50" Color="{StaticResource ColorC72C50}"/>
+    <Color x:Key="ColorE89AAC">#E89AAC</Color>
+    <SolidColorBrush x:Key="BrushE89AAC" Color="{StaticResource ColorE89AAC}"/>
+    <Color x:Key="ColorE8D3D9">#E8D3D9</Color>
+    <SolidColorBrush x:Key="BrushE8D3D9" Color="{StaticResource ColorE8D3D9}"/>
+    <Color x:Key="ColorF04B70">#F04B70</Color>
+    <SolidColorBrush x:Key="BrushF04B70" Color="{StaticResource ColorF04B70}"/>
+    <Color x:Key="ColorF1D5DD">#F1D5DD</Color>
+    <SolidColorBrush x:Key="BrushF1D5DD" Color="{StaticResource ColorF1D5DD}"/>
+    <Color x:Key="ColorFF718D">#FF718D</Color>
+    <SolidColorBrush x:Key="BrushFF718D" Color="{StaticResource ColorFF718D}"/>
+    <Color x:Key="ColorFFF0F3">#FFF0F3</Color>
+    <SolidColorBrush x:Key="BrushFFF0F3" Color="{StaticResource ColorFFF0F3}"/>
+    <Color x:Key="ColorFFF5F6">#FFF5F6</Color>
+    <SolidColorBrush x:Key="BrushFFF5F6" Color="{StaticResource ColorFFF5F6}"/>
+</ResourceDictionary>
