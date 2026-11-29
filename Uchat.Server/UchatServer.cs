@@ -3,6 +3,10 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Uchat.Shared;
+using Microsoft.EntityFrameworkCore;
+using Uchat.Server.Data;
+using Uchat.Server.Services;
+using Uchat.Shared.Contracts;
 
 if (args.Length < 1 || !int.TryParse(args[0], out int port) || port is < 1 or > 65535)
 {
@@ -51,17 +55,23 @@ if (!isDaemon)
     return;
 }
 
+await using (var db = new AppDbContext())
+{
+    await db.Database.MigrateAsync();  // При старте демона автоматически создаём файл БД и применяем все миграции (развёртывания БД в "один клик")
+}
+
 var sessions = new ConcurrentDictionary<Guid, ClientSession>();
+var authService = new AuthService();
 var listener = new TcpListener(IPAddress.Any, port);
 listener.Start();
 
 while (true)
 {
     TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions);
+    _ = HandleClientAsync(tcpClient, sessions, authService);
 }
 
-static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions)
+static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService)
 {
     var sessionId = Guid.NewGuid();
     using (tcpClient)
@@ -78,6 +88,64 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 if (packet == null)
                 {
                     break;
+                }
+
+                if (packet.Type == PacketType.RegisterRequest)
+                {
+                    var req = packet.GetPayload<RegisterRequestDto>();
+                    var res = req is null
+                        ? new AuthResponseDto(false, "Invalid request payload.")
+                        : await authService.RegisterAsync(req);
+
+                    if (res.Success)
+                    {
+                        session.UserId = res.UserId;
+                        session.Username = res.Username ?? string.Empty;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.LoginRequest)
+                {
+                    var req = packet.GetPayload<LoginRequestDto>();
+                    var res = req is null
+                        ? new AuthResponseDto(false, "Invalid request payload.")
+                        : await authService.LoginAsync(req);
+
+                    if (res.Success)
+                    {
+                        session.UserId = res.UserId;
+                        session.Username = res.Username ?? string.Empty;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.TokenLoginRequest)
+                {
+                    var req = packet.GetPayload<TokenLoginRequestDto>();
+                    var res = req is null
+                        ? new AuthResponseDto(false, "Invalid request payload.")
+                        : await authService.LoginWithTokenAsync(req);
+
+                    if (res.Success)
+                    {
+                        session.UserId = res.UserId;
+                        session.Username = res.Username ?? string.Empty;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.LogoutRequest)
+                {
+                    session.UserId = null;
+                    session.Username = string.Empty;
+                    continue;
                 }
 
                 if (packet.Type == PacketType.Join)
@@ -132,6 +200,7 @@ sealed class ClientSession(Guid id, NetworkStream stream) : IDisposable
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     public Guid Id { get; } = id;
     public string Username { get; set; } = string.Empty;
+    public int? UserId { get; set; }
 
     public async Task SendSafeAsync(Packet packet)
     {
