@@ -9,10 +9,44 @@
     MinHeight="700"
     WindowStartupLocation="CenterScreen"
     FontFamily="Segoe UI"
-    Foreground="#FFF5F6"
-    Background="#180307">
+    Foreground="{DynamicResource BrushFFF5F6}"
+    Background="{DynamicResource Brush180307}">
 
-    <Grid Background="#180307">
+        <ui:FluentWindow.Resources>
+        <Style x:Key="NavigationButtonStyle"
+               TargetType="ui:Button">
+
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ui:Button">
+                        <Border x:Name="NavigationBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavigationBorder"
+                                        Property="Opacity"
+                                        Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid Background="{DynamicResource Brush180307}">
 
         <Grid.RowDefinitions>
             <RowDefinition Height="42"/>
@@ -22,15 +56,30 @@
 
         <ui:TitleBar Grid.Row="0"
                      Title="Lumio"
-                     Background="#26060D"
-                     Foreground="#FFF5F6"/>
+                     Background="{DynamicResource Brush26060D}"
+                     Foreground="{DynamicResource BrushFFF5F6}"/>
 
         <Border Grid.Row="1"
-                Background="#26060D"
-                BorderBrush="#65303D"
+                Background="{DynamicResource Brush26060D}"
+                BorderBrush="{DynamicResource Brush65303D}"
                 BorderThickness="0,0,0,1">
 
             <Grid Margin="24,0">
+<ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
+           Width="44"
+           Height="44"
+           HorizontalAlignment="Right"
+           VerticalAlignment="Center"
+           Background="Transparent"
+           BorderThickness="0"
+           ToolTip="Switch theme"
+           Click="ThemeToggle_Click">
+    <ui:SymbolIcon x:Name="ThemeIcon"
+                   Symbol="WeatherMoon24"
+                   FontSize="24"
+                   Foreground="{DynamicResource BrushFFF5F6}"/>
+</ui:Button>
+
 
                 <TextBlock Text="Lumio"
                            FontSize="36"
@@ -41,9 +90,9 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
 
-                    <ui:Button Width="120"
+                    <ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Chats" Width="120"
            Height="42"
-           Background="#790B29"
+           Background="{DynamicResource Brush790B29}"
            BorderThickness="0"
            Margin="6" Click="TopNavigate_Click">
     <StackPanel Orientation="Horizontal">
@@ -55,7 +104,7 @@
     </StackPanel>
 </ui:Button>
 
-<ui:Button Width="130"
+<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Schedule" Width="130"
            Height="42"
            Background="Transparent"
            BorderThickness="0"
@@ -69,7 +118,7 @@
     </StackPanel>
 </ui:Button>
 
-<ui:Button Width="110"
+<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Tasks" Width="110"
            Height="42"
            Background="Transparent"
            BorderThickness="0"
@@ -83,7 +132,7 @@
     </StackPanel>
 </ui:Button>
 
-<ui:Button Width="110"
+<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Files" Width="110"
            Height="42"
            Background="Transparent"
            BorderThickness="0"
@@ -122,8 +171,8 @@
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0"
-                    Background="#26060D"
-                    BorderBrush="#65303D"
+                    Background="{DynamicResource Brush26060D}"
+                    BorderBrush="{DynamicResource Brush65303D}"
                     BorderThickness="1"
                     CornerRadius="14"
                     Margin="0,0,10,0">
@@ -133,15 +182,9 @@
 
     <StackPanel DockPanel.Dock="Bottom">
 
-    <ui:Button Width="44" Height="44"
-               Background="Transparent"
-               BorderThickness="0"
-               ToolTip="Back to chats"
-               Click="Back_Click">
-        <TextBlock Text="←" FontSize="24"/>
-    </ui:Button>
 
-    <ui:Button Width="44" Height="44"
+
+    <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44" Height="44"
                Background="Transparent"
                BorderThickness="0"
                ToolTip="Profile"
@@ -150,16 +193,10 @@
         <ui:SymbolIcon Symbol="Person24" FontSize="23"/>
     </ui:Button>
 
-    <ui:Button Width="44" Height="44"
-               Background="Transparent"
-               BorderThickness="0"
-               ToolTip="Log out"
-               Click="Logout_Click">
-        <TextBlock Text="↪" FontSize="24"/>
-    </ui:Button>
+
 
     <ui:Button Width="44" Height="44"
-               Background="#691E37"
+               Background="{DynamicResource Brush691E37}"
                BorderThickness="0"
                ToolTip="Exit"
                Click="Exit_Click">
@@ -172,7 +209,7 @@
     </ui:Button>
 
 </StackPanel>
-<ui:Button DockPanel.Dock="Bottom"
+<ui:Button Style="{StaticResource NavigationButtonStyle}" DockPanel.Dock="Bottom"
                Width="44"
                Height="44"
                Background="Transparent"
@@ -184,7 +221,7 @@
 
     <StackPanel DockPanel.Dock="Top">
 
-        <ui:Button Width="44"
+        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
                    Height="44"
                    Margin="0,0,0,12"
                    Background="Transparent"
@@ -194,17 +231,17 @@
                            FontSize="23"/>
         </ui:Button>
 
-        <ui:Button Width="44"
+        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
                    Height="44"
                    Margin="0,0,0,12"
-                   Background="#900D30"
+                   Background="{DynamicResource Brush900D30}"
                    BorderThickness="0"
                    ToolTip="Chats" Tag="Chats" Click="Navigate_Click">
             <ui:SymbolIcon Symbol="Chat24"
                            FontSize="23"/>
         </ui:Button>
 
-        <ui:Button Width="44"
+        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
                    Height="44"
                    Margin="0,0,0,12"
                    Background="Transparent"
@@ -214,34 +251,11 @@
                            FontSize="23"/>
         </ui:Button>
 
-        <ui:Button Width="44"
-                   Height="44"
-                   Margin="0,0,0,12"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Schedule" Tag="Schedule" Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="CalendarMonth24"
-               FontSize="23"/>
-        </ui:Button>
 
-        <ui:Button Width="44"
-                   Height="44"
-                   Margin="0,0,0,12"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Tasks" Tag="Tasks" Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="ClipboardTask24"
-                           FontSize="23"/>
-        </ui:Button>
 
-        <ui:Button Width="44"
-                   Height="44"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Files" Tag="Files" Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="Folder24"
-                           FontSize="23"/>
-        </ui:Button>
+
+
+
 
     </StackPanel>
 
@@ -261,8 +275,8 @@
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0"
-                        Background="#26060D"
-                        BorderBrush="#65303D"
+                        Background="{DynamicResource Brush26060D}"
+                        BorderBrush="{DynamicResource Brush65303D}"
                         BorderThickness="1"
                         CornerRadius="14"
                         Margin="0,0,0,10">
@@ -295,13 +309,13 @@
                             <Grid Width="52" Height="52">
 
                                 <Border CornerRadius="26"
-                                        Background="#381019"
-                                        BorderBrush="#A53C57"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource BrushA53C57}"
                                         BorderThickness="1">
 
                                     <ui:SymbolIcon Symbol="{Binding Icon}"
                                                    FontSize="27"
-                                                   Foreground="#E8D3D9"
+                                                   Foreground="{DynamicResource BrushE8D3D9}"
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center"/>
 
@@ -309,8 +323,8 @@
 
                                 <Ellipse Width="11"
                                          Height="11"
-                                         Fill="#55BF76"
-                                         Stroke="#26060D"
+                                         Fill="{DynamicResource Brush55BF76}"
+                                         Stroke="{DynamicResource Brush26060D}"
                                          StrokeThickness="2"
                                          HorizontalAlignment="Right"
                                          VerticalAlignment="Bottom"
@@ -330,8 +344,8 @@
                     <ui:Button x:Name="ExpandedCard"
                                Width="190"
                                Height="70"
-                               Background="#591426"
-                               BorderBrush="#C72C50"
+                               Background="{DynamicResource Brush591426}"
+                               BorderBrush="{DynamicResource BrushC72C50}"
                                BorderThickness="1"
                                Visibility="Collapsed">
 
@@ -340,8 +354,8 @@
                             <Grid Width="46" Height="46">
 
                                 <Border CornerRadius="23"
-                                        Background="#381019"
-                                        BorderBrush="#A53C57"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource BrushA53C57}"
                                         BorderThickness="1">
 
                                     <ui:SymbolIcon Symbol="{Binding Icon}"
@@ -353,7 +367,7 @@
 
                                 <Ellipse Width="10"
                                          Height="10"
-                                         Fill="#55BF76"
+                                         Fill="{DynamicResource Brush55BF76}"
                                          HorizontalAlignment="Right"
                                          VerticalAlignment="Bottom"
                                          Visibility="{Binding Online}"/>
@@ -370,7 +384,7 @@
                                                FontSize="14"
                                                FontWeight="Medium"/>
 
-                                    <Border Background="#B51640"
+                                    <Border Background="{DynamicResource BrushB51640}"
                                             Width="20"
                                             Height="20"
                                             CornerRadius="10"
@@ -386,7 +400,7 @@
                                 </Grid>
 
                                 <TextBlock Text="{Binding LastMessage}"
-                                           Foreground="#C6A4AD"
+                                           Foreground="{DynamicResource BrushC6A4AD}"
                                            FontSize="11"
                                            Margin="0,5,0,0"
                                            TextTrimming="CharacterEllipsis"/>
@@ -433,30 +447,100 @@
                     </Grid.ColumnDefinitions>
 
                     <Border Grid.Column="0"
-                            Background="#26060D"
-                            BorderBrush="#65303D"
+                            Background="{DynamicResource Brush26060D}"
+                            BorderBrush="{DynamicResource Brush65303D}"
                             BorderThickness="1"
                             CornerRadius="14"
                             Margin="0,0,10,0">
 
-                        <TextBlock Text="All chats"
-                                   FontSize="20"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
+                        <Grid Margin="14">
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <Grid Grid.Row="0" Margin="0,0,0,16">
+        <TextBlock Text="Chats"
+                   FontSize="24"
+                   FontWeight="Light"
+                   VerticalAlignment="Center"/>
+
+        <ui:Button Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Width="34"
+                   Height="34"
+                   HorizontalAlignment="Right"
+                   Background="{DynamicResource Brush900D30}"
+                   Foreground="White"
+                   BorderThickness="0"
+                   ToolTip="Create group"
+                   Click="CreateGroup_Click">
+            <Path Data="M 2,8 L 14,8 M 8,2 L 8,14" Stroke="White" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </ui:Button>
+    </Grid>
+
+    <ui:TextBox x:Name="ChatSearch"
+                Grid.Row="1"
+                Height="38"
+                PlaceholderText="Search chats"
+                Icon="{ui:SymbolIcon Search24}"
+                TextChanged="ChatSearch_Changed"
+                Margin="0,0,0,12"/>
+
+    <UniformGrid Grid.Row="2"
+                 Columns="3"
+                 Margin="0,0,0,16">
+
+        <ui:Button Content="All"
+                   Tag="All"
+                   Margin="0,0,4,0"
+                   HorizontalAlignment="Stretch"
+                   Click="ChatFilter_Click"/>
+
+        <ui:Button Content="Private"
+                   Tag="Private"
+                   Margin="2,0,2,0"
+                   HorizontalAlignment="Stretch"
+                   Click="ChatFilter_Click"/>
+
+        <ui:Button Content="Groups"
+                   Tag="Groups"
+                   Margin="4,0,0,0"
+                   HorizontalAlignment="Stretch"
+                   Click="ChatFilter_Click"/>
+
+    </UniformGrid>
+
+    <Grid Grid.Row="3">
+
+        <ListBox x:Name="ChatList"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 DisplayMemberPath="DisplayName"/>
+
+        <TextBlock x:Name="EmptyChatsText"
+                   Text="No chats yet"
+                   Foreground="{DynamicResource BrushC6A4AD}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False"/>
+
+    </Grid>
+</Grid>
 
                     </Border>
 
                     <Border Grid.Column="1"
-                            BorderBrush="#65303D"
+                            BorderBrush="{DynamicResource Brush65303D}"
                             BorderThickness="1"
                             CornerRadius="14">
 
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0"
                                                  EndPoint="1,1">
-                                <GradientStop Color="#180307"
+                                <GradientStop Color="{DynamicResource Color180307}"
                                               Offset="0"/>
-                                <GradientStop Color="#430818"
+                                <GradientStop Color="{DynamicResource Color430818}"
                                               Offset="1"/>
                             </LinearGradientBrush>
                         </Border.Background>
@@ -470,7 +554,7 @@
                                        HorizontalAlignment="Center"/>
 
                             <TextBlock Text="Select a chat to start messaging"
-                                       Foreground="#C6A4AD"
+                                       Foreground="{DynamicResource BrushC6A4AD}"
                                        FontSize="16"
                                        HorizontalAlignment="Center"
                                        Margin="0,15,0,0"/>
@@ -484,8 +568,8 @@
             </Grid>
 
             <Border x:Name="ChatInformation" Grid.Column="2"
-                    Background="#26060D"
-                    BorderBrush="#65303D"
+                    Background="{DynamicResource Brush26060D}"
+                    BorderBrush="{DynamicResource Brush65303D}"
                     BorderThickness="1"
                     CornerRadius="14"
                     Margin="10,0,0,0">

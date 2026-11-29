@@ -9,16 +9,16 @@
         MinHeight="680"
         WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI"
-        Foreground="#FFF5F6">
+        Foreground="{DynamicResource BrushFFF5F6}">
 
     <ui:FluentWindow.Resources>
 
         <Style TargetType="TextBox">
             <Setter Property="Height" Value="46"/>
             <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Foreground" Value="#FFF5F6"/>
-            <Setter Property="Background" Value="#381019"/>
-            <Setter Property="BorderBrush" Value="#70404B"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush381019}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush70404B}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,10"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -41,9 +41,9 @@
         <Style TargetType="PasswordBox">
             <Setter Property="Height" Value="46"/>
             <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Foreground" Value="#FFF5F6"/>
-            <Setter Property="Background" Value="#381019"/>
-            <Setter Property="BorderBrush" Value="#70404B"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
+            <Setter Property="Background" Value="{DynamicResource Brush381019}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush70404B}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,10"/>
             <Setter Property="CaretBrush" Value="White"/>
@@ -67,7 +67,7 @@
             <Setter Property="FontSize" Value="21"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#900D30"/>
+            <Setter Property="Background" Value="{DynamicResource Brush900D30}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -82,12 +82,12 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder"
                                         Property="Background"
-                                        Value="#B51640"/>
+                                        Value="{DynamicResource BrushB51640}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder"
                                         Property="Background"
-                                        Value="#68091F"/>
+                                        Value="{DynamicResource Brush68091F}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -96,7 +96,7 @@
         </Style>
 
         <Style x:Key="LinkButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#F04B70"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushF04B70}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -112,13 +112,30 @@
 
     <Grid ClipToBounds="True">
 
+
+
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#180307" Offset="0"/>
-                <GradientStop Color="#430818" Offset="0.5"/>
-                <GradientStop Color="#790B29" Offset="1"/>
+                <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
+                <GradientStop Color="{DynamicResource Color430818}" Offset="0.5"/>
+                <GradientStop Color="{DynamicResource Color790B29}" Offset="1"/>
             </LinearGradientBrush>
         </Grid.Background>
+
+        <ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
+           Width="44"
+           Height="44"
+           HorizontalAlignment="Right"
+           VerticalAlignment="Top" Margin="0,15,20,0"
+           Background="Transparent"
+           BorderThickness="0"
+           ToolTip="Switch theme"
+           Click="ThemeToggle_Click">
+    <ui:SymbolIcon x:Name="ThemeIcon"
+                   Symbol="WeatherMoon24"
+                   FontSize="24"
+                   Foreground="{DynamicResource BrushFFF5F6}"/>
+</ui:Button>
 
         <Viewbox Stretch="UniformToFill"
                  IsHitTestVisible="False">
@@ -132,9 +149,9 @@
 
                     <Ellipse.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#690C25" Offset="0"/>
-                            <GradientStop Color="#23040B" Offset="0.6"/>
-                            <GradientStop Color="#50091C" Offset="1"/>
+                            <GradientStop Color="{DynamicResource Color690C25}" Offset="0"/>
+                            <GradientStop Color="{DynamicResource Color23040B}" Offset="0.6"/>
+                            <GradientStop Color="{DynamicResource Color50091C}" Offset="1"/>
                         </LinearGradientBrush>
                     </Ellipse.Fill>
 
@@ -144,14 +161,14 @@
                          Height="1050"
                          Canvas.Left="-350"
                          Canvas.Top="-430"
-                         Stroke="#A51A40"
+                         Stroke="{DynamicResource BrushA51A40}"
                          StrokeThickness="2">
 
                     <Ellipse.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#160205" Offset="0"/>
-                            <GradientStop Color="#30050D" Offset="0.7"/>
-                            <GradientStop Color="#720A26" Offset="1"/>
+                            <GradientStop Color="{DynamicResource Color160205}" Offset="0"/>
+                            <GradientStop Color="{DynamicResource Color30050D}" Offset="0.7"/>
+                            <GradientStop Color="{DynamicResource Color720A26}" Offset="1"/>
                         </LinearGradientBrush>
                     </Ellipse.Fill>
 
@@ -187,13 +204,13 @@
 
                 <TextBlock Text="Light of knowledge and new ideas"
                            FontSize="21"
-                           Foreground="#F1D5DD"
+                           Foreground="{DynamicResource BrushF1D5DD}"
                            HorizontalAlignment="Center"
                            Margin="0,4,0,0"/>
 
                 <Border Width="65"
         Height="3"
-        Background="#C72C50"
+        Background="{DynamicResource BrushC72C50}"
         CornerRadius="2"
         Margin="0,25,0,0"/>
 
@@ -202,9 +219,9 @@
            Width="140"
            Height="42"
            FontSize="16"
-           Foreground="#F1D5DD"
-           Background="#500C20"
-           BorderBrush="#96314B"
+           Foreground="{DynamicResource BrushF1D5DD}"
+           Background="{DynamicResource Brush500C20}"
+           BorderBrush="{DynamicResource Brush96314B}"
            BorderThickness="1"
            HorizontalAlignment="Center"
            Margin="0,45,0,0"
@@ -215,8 +232,8 @@
 
             <Border Grid.Row="0"
                     Grid.Column="1"
-                    Background="#26060D"
-                    BorderBrush="#65303D"
+                    Background="{DynamicResource Brush26060D}"
+                    BorderBrush="{DynamicResource Brush65303D}"
                     BorderThickness="1"
                     CornerRadius="28"
                     Margin="25,15,0,10"
@@ -231,21 +248,21 @@
 
                     <TextBlock Text="Your study community in one place"
                                FontSize="17"
-                               Foreground="#C6A4AD"
+                               Foreground="{DynamicResource BrushC6A4AD}"
                                Margin="0,5,0,24"/>
 
-                    <TextBlock Text="Username or email"
+                    <TextBlock Text="Username"
                                FontSize="15"
                                FontWeight="Medium"
                                Margin="0,0,0,8"/>
 
-                    <ui:TextBox x:Name="UsernameInput"
-            PlaceholderText="Enter your username or email"
+                    <ui:TextBox x:Name="UsernameInput" Icon="{ui:SymbolIcon Person24}"
+            PlaceholderText="Enter your username"
             Height="46"
             FontSize="16"
-            Foreground="#FFF5F6"
-            Background="#381019"
-            BorderBrush="#70404B"
+            Foreground="{DynamicResource BrushFFF5F6}"
+            Background="{DynamicResource Brush381019}"
+            BorderBrush="{DynamicResource Brush70404B}"
             BorderThickness="1"/>
 
                     <TextBlock Text="Password"
@@ -253,23 +270,23 @@
                                FontWeight="Medium"
                                Margin="0,18,0,8"/>
 
-                    <ui:PasswordBox x:Name="PasswordInput"
+                    <ui:PasswordBox x:Name="PasswordInput" Icon="{ui:SymbolIcon LockClosed24}"
                 PlaceholderText="Enter your password"
                 RevealButtonEnabled="True"
                 Height="46"
                 MinHeight="46"
                 VerticalContentAlignment="Center"
                 FontSize="16"
-                Foreground="#FFF5F6"
-                Background="#381019"
-                BorderBrush="#70404B"
+                Foreground="{DynamicResource BrushFFF5F6}"
+                Background="{DynamicResource Brush381019}"
+                BorderBrush="{DynamicResource Brush70404B}"
                 BorderThickness="1"/>
 
                     <Grid Margin="0,18,0,24">
 
     <CheckBox x:Name="RememberMeInput"
               Content="Remember me"
-              Foreground="#E8D3D9"
+              Foreground="{DynamicResource BrushE8D3D9}"
               FontSize="14"
               HorizontalAlignment="Left"
               VerticalAlignment="Center"/>
@@ -282,7 +299,7 @@
 </Grid>
 
                     <TextBlock x:Name="LoginError"
-           Foreground="#FF718D"
+           Foreground="{DynamicResource BrushFF718D}"
            FontSize="13"
            TextWrapping="Wrap"
            Visibility="Collapsed"
@@ -320,63 +337,53 @@
 
                         <TextBlock Text="Your journey starts here"
                                    FontSize="17"
-                                   Foreground="#C6A4AD"
+                                   Foreground="{DynamicResource BrushC6A4AD}"
                                    Margin="0,4,0,10"/>
 
                         <TextBlock Text="Username"
                                    FontSize="15"
                                    Margin="0,0,0,4"/>
 
-                        <ui:TextBox x:Name="RegisterUsername"
+                        <ui:TextBox x:Name="RegisterUsername" Icon="{ui:SymbolIcon Person24}"
                                     PlaceholderText="Choose a username"
                                     Height="38"
                                     FontSize="16"
-                                    Background="#381019"
-                                    Foreground="#FFF5F6"
-                                    BorderBrush="#70404B"/>
+                                    Background="{DynamicResource Brush381019}"
+                                    Foreground="{DynamicResource BrushFFF5F6}"
+                                    BorderBrush="{DynamicResource Brush70404B}"/>
 
-                        <TextBlock Text="Email"
-                                   FontSize="15"
-                                   Margin="0,6,0,4"/>
 
-                        <ui:TextBox x:Name="RegisterEmail"
-                                    PlaceholderText="Enter your email"
-                                    Height="38"
-                                    FontSize="16"
-                                    Background="#381019"
-                                    Foreground="#FFF5F6"
-                                    BorderBrush="#70404B"/>
 
                         <TextBlock Text="Password"
                                    FontSize="15"
                                    Margin="0,6,0,4"/>
 
-                        <ui:PasswordBox x:Name="RegisterPassword"
+                        <ui:PasswordBox x:Name="RegisterPassword" Icon="{ui:SymbolIcon LockClosed24}"
                                         PlaceholderText="Create a password"
                                         RevealButtonEnabled="True"
                                         Height="38"
                                         MinHeight="38"
                                         FontSize="16"
-                                        Background="#381019"
-                                        Foreground="#FFF5F6"
-                                        BorderBrush="#70404B"/>
+                                        Background="{DynamicResource Brush381019}"
+                                        Foreground="{DynamicResource BrushFFF5F6}"
+                                        BorderBrush="{DynamicResource Brush70404B}"/>
 
                         <TextBlock Text="Confirm password"
                                    FontSize="15"
                                    Margin="0,6,0,4"/>
 
-                        <ui:PasswordBox x:Name="ConfirmPassword"
+                        <ui:PasswordBox x:Name="ConfirmPassword" Icon="{ui:SymbolIcon LockClosed24}"
                                         PlaceholderText="Repeat your password"
                                         RevealButtonEnabled="True"
                                         Height="38"
                                         MinHeight="38"
                                         FontSize="16"
-                                        Background="#381019"
-                                        Foreground="#FFF5F6"
-                                        BorderBrush="#70404B"/>
+                                        Background="{DynamicResource Brush381019}"
+                                        Foreground="{DynamicResource BrushFFF5F6}"
+                                        BorderBrush="{DynamicResource Brush70404B}"/>
 
                         <TextBlock x:Name="RegisterError"
-           Foreground="#FF718D"
+           Foreground="{DynamicResource BrushFF718D}"
            FontSize="13"
            TextWrapping="Wrap"
            Visibility="Collapsed"
@@ -416,12 +423,12 @@
                 <TextBlock Text="A little light in every connection"
                            FontSize="24"
                            FontStyle="Italic"
-                           Foreground="#FFF0F3"
+                           Foreground="{DynamicResource BrushFFF0F3}"
                            HorizontalAlignment="Center"/>
 
                 <TextBlock Text="C O N N E C T   •   L E A R N   •   G R O W"
                            FontSize="13"
-                           Foreground="#E89AAC"
+                           Foreground="{DynamicResource BrushE89AAC}"
                            HorizontalAlignment="Center"
                            Margin="0,12,0,0"/>
 

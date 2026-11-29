@@ -3,37 +3,169 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FontFamily="Segoe UI"
-    Foreground="#FFF5F6">
+    Foreground="{DynamicResource BrushFFF5F6}">
 
-    <Grid>
+    <UserControl.Resources>
+        <Style x:Key="TaskCategoryStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="CategoryBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="14,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CategoryBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush381019}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CategoryBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush900D30}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="14">
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#180307" Offset="0"/>
-                <GradientStop Color="#430818" Offset="1"/>
+                <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
+                <GradientStop Color="{DynamicResource Color430818}" Offset="1"/>
             </LinearGradientBrush>
         </Grid.Background>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
         <TextBlock Text="Tasks"
                    FontSize="32"
                    FontWeight="Light"
-                   Margin="30,25"
-                   VerticalAlignment="Top"/>
+                   Margin="0,0,0,22"/>
 
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <TextBlock Text="Lumio"
-                       FontSize="72"
-                       FontWeight="Light"
-                       HorizontalAlignment="Center"/>
+            <Border Grid.Column="0"
+                    Background="{DynamicResource Brush26060D}"
+                    BorderBrush="{DynamicResource Brush65303D}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14">
 
-            <TextBlock Text="A little light in every connection"
-                       FontSize="16"
-                       Foreground="#C6A4AD"
-                       Margin="0,12,0,0"
-                       HorizontalAlignment="Center"/>
+                <StackPanel>
 
-        </StackPanel>
+                    <TextBlock Text="MY TASKS"
+                               FontSize="12"
+                               Foreground="{DynamicResource BrushC6A4AD}"
+                               Margin="10,8,0,18"/>
+
+                    <RadioButton x:Name="ActiveButton"
+                                 Style="{StaticResource TaskCategoryStyle}"
+                                 GroupName="TaskCategories"
+                                 Tag="Active"
+                                 Checked="Category_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ClipboardTask24"
+                                           FontSize="20"
+                                           Margin="0,0,12,0"/>
+                            <TextBlock Text="Active"
+                                       FontSize="16"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton Style="{StaticResource TaskCategoryStyle}"
+                                 GroupName="TaskCategories"
+                                 Tag="Submitted"
+                                 Checked="Category_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="CheckmarkCircle24"
+                                           FontSize="20"
+                                           Margin="0,0,12,0"/>
+                            <TextBlock Text="Submitted"
+                                       FontSize="16"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton Style="{StaticResource TaskCategoryStyle}"
+                                 GroupName="TaskCategories"
+                                 Tag="Overdue"
+                                 Checked="Category_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Clock24"
+                                           FontSize="20"
+                                           Margin="0,0,12,0"/>
+                            <TextBlock Text="Overdue"
+                                       FontSize="16"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2"
+                    Background="{DynamicResource Brush26060D}"
+                    BorderBrush="{DynamicResource Brush65303D}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="24">
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="CategoryTitle"
+                               Text="Active tasks"
+                               FontSize="26"
+                               FontWeight="Light"/>
+
+                    <StackPanel Grid.Row="1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+
+                        <ui:SymbolIcon Symbol="ClipboardTask24"
+                                       FontSize="54"
+                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                       HorizontalAlignment="Center"/>
+
+                        <TextBlock x:Name="EmptyTasksText"
+                                   Text="No active tasks"
+                                   FontSize="22"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,18,0,8"/>
+
+                        <TextBlock Text="Your assignments will appear here"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                   HorizontalAlignment="Center"/>
+
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
-
 </UserControl>
