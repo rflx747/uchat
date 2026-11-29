@@ -1,6 +1,5 @@
 ﻿using System.Windows;
 using System.Windows.Media;
-using LumioWpf.Services;
 using Wpf.Ui.Controls;
 
 namespace LumioWpf;
@@ -20,6 +19,7 @@ public partial class MainWindow : FluentWindow
             ? SymbolRegular.WeatherSunny24
             : SymbolRegular.WeatherMoon24;
     }
+<<<<<<< HEAD
     private static readonly SolidColorBrush ErrorBrush =
         new(Color.FromRgb(255, 113, 141));
 
@@ -27,6 +27,9 @@ public partial class MainWindow : FluentWindow
         new(Color.FromRgb(125, 211, 165));
 
     public MainWindow()
+=======
+public MainWindow()
+>>>>>>> develop-vsokolov
     {
         InitializeComponent();
         UpdateThemeIcon();
@@ -34,7 +37,6 @@ public partial class MainWindow : FluentWindow
 
     private void ExitButton_Click(object sender, RoutedEventArgs e)
     {
-        UchatClientService.Instance.Disconnect();
         Close();
     }
 
@@ -58,13 +60,14 @@ public partial class MainWindow : FluentWindow
         LoginPanel.Visibility = Visibility.Visible;
     }
 
-    private async void SignIn_Click(object sender, RoutedEventArgs e)
+    private void SignIn_Click(object sender, RoutedEventArgs e)
     {
         string username = UsernameInput.Text.Trim();
         string password = PasswordInput.Password;
-        bool rememberMe = RememberMeInput.IsChecked == true;
 
-        LoginError.Foreground = ErrorBrush;
+        LoginError.Foreground = new SolidColorBrush(
+            Color.FromRgb(255, 113, 141));
+
         LoginError.Visibility = Visibility.Visible;
 
         if (string.IsNullOrWhiteSpace(username))
@@ -79,37 +82,27 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
-        var button = sender as UIElement;
-        if (button is not null) button.IsEnabled = false;
+        LoginError.Foreground = new SolidColorBrush(
+            Color.FromRgb(125, 211, 165));
 
-        try
-        {
-            LoginError.Foreground = SuccessBrush;
-            LoginError.Text = "Signing in...";
+        ChatWindow chatWindow = new ChatWindow();
 
-            var res = await UchatClientService.Instance.LoginAsync(username, password, rememberMe);
-            if (!res.Success)
-            {
-                LoginError.Foreground = ErrorBrush;
-                LoginError.Text = res.ErrorMessage ?? "Sign in failed";
-                return;
-            }
+Application.Current.MainWindow = chatWindow;
 
-            OpenChatWindow();
-        }
-        finally
-        {
-            if (button is not null) button.IsEnabled = true;
-        }
+chatWindow.Show();
+
+Close();
     }
 
-    private async void Register_Click(object sender, RoutedEventArgs e)
+    private void Register_Click(object sender, RoutedEventArgs e)
     {
         string username = RegisterUsername.Text.Trim();
         string password = RegisterPassword.Password;
         string confirm = ConfirmPassword.Password;
 
-        RegisterError.Foreground = ErrorBrush;
+        RegisterError.Foreground = new SolidColorBrush(
+            Color.FromRgb(255, 113, 141));
+
         RegisterError.Visibility = Visibility.Visible;
 
         if (string.IsNullOrWhiteSpace(username) ||
@@ -120,9 +113,15 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
+<<<<<<< HEAD
+=======
+
+
+>>>>>>> develop-vsokolov
         if (password.Length < 8)
         {
-            RegisterError.Text = "Password must contain at least 8 characters";
+            RegisterError.Text =
+                "Password must contain at least 8 characters";
             return;
         }
 
@@ -132,35 +131,10 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
-        var button = sender as UIElement;
-        if (button is not null) button.IsEnabled = false;
+        RegisterError.Foreground = new SolidColorBrush(
+            Color.FromRgb(125, 211, 165));
 
-        try
-        {
-            RegisterError.Foreground = SuccessBrush;
-            RegisterError.Text = "Creating account...";
-
-            var res = await UchatClientService.Instance.RegisterAsync(username, password);
-            if (!res.Success)
-            {
-                RegisterError.Foreground = ErrorBrush;
-                RegisterError.Text = res.ErrorMessage ?? "Registration failed";
-                return;
-            }
-
-            OpenChatWindow();
-        }
-        finally
-        {
-            if (button is not null) button.IsEnabled = true;
-        }
-    }
-
-    private void OpenChatWindow()
-    {
-        var chatWindow = new ChatWindow();
-        Application.Current.MainWindow = chatWindow;
-        chatWindow.Show();
-        Close();
+        RegisterError.Text =
+            "Fields validated. Server connection required";
     }
 }

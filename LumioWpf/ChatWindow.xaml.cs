@@ -1,6 +1,5 @@
 ﻿using System.Windows;
 using Wpf.Ui.Controls;
-using LumioWpf.Services;
 
 namespace LumioWpf;
 
