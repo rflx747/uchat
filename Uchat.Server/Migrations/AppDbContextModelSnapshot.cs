@@ -29,12 +29,15 @@ namespace Uchat.Server.Migrations
                     b.Property<bool>("IsGroup")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsStudyGroup")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Chats", (string)null);
+                    b.ToTable("Chats");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.ChatMember", b =>
@@ -52,7 +55,7 @@ namespace Uchat.Server.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ChatMembers", (string)null);
+                    b.ToTable("ChatMembers");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.Message", b =>
@@ -86,7 +89,7 @@ namespace Uchat.Server.Migrations
 
                     b.HasIndex("ChatId", "SentAtUtc");
 
-                    b.ToTable("Messages", (string)null);
+                    b.ToTable("Messages");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.User", b =>
@@ -111,7 +114,7 @@ namespace Uchat.Server.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.ChatMember", b =>

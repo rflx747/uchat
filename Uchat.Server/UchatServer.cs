@@ -62,16 +62,17 @@ await using (var db = new AppDbContext())
 
 var sessions = new ConcurrentDictionary<Guid, ClientSession>();
 var authService = new AuthService();
+var chatService = new ChatService(); 
 var listener = new TcpListener(IPAddress.Any, port);
 listener.Start();
 
 while (true)
 {
     TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions, authService);
+    _ = HandleClientAsync(tcpClient, sessions, authService, chatService); 
 }
 
-static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService)
+static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService)
 {
     var sessionId = Guid.NewGuid();
     using (tcpClient)
@@ -147,6 +148,44 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     session.Username = string.Empty;
                     continue;
                 }
+
+                if (packet.Type == PacketType.LogoutRequest)
+            {
+                session.UserId = null;
+                session.Username = string.Empty;
+                continue;
+            }
+
+            if (packet.Type == PacketType.CreateGroupRequest)
+            {
+                CreateGroupResponseDto res;
+                if (session.UserId is null)
+                {
+                    res = new CreateGroupResponseDto(false, "Not authorized.");
+                }
+                else
+                {
+                    var req = packet.GetPayload<CreateGroupRequestDto>();
+                    res = req is null
+                        ? new CreateGroupResponseDto(false, "Invalid request payload.")
+                        : await chatService.CreateGroupAsync(session.UserId.Value, req);
+                }
+
+                await session.SendSafeAsync(Packet.Create(PacketType.CreateGroupResponse, res));
+                continue;
+            }
+
+            if (packet.Type == PacketType.GetChatsRequest)
+            {
+                var res = session.UserId is null
+                    ? new GetChatsResponseDto(false, "Not authorized.")
+                    : await chatService.GetUserChatsAsync(session.UserId.Value);
+
+                await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
+                continue;
+            }
+
+            if (packet.Type == PacketType.Join)
 
                 if (packet.Type == PacketType.Join)
                 {
