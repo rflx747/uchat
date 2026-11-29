@@ -9,7 +9,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>uchat</AssemblyName>
+    <AssemblyName>uchat_old</AssemblyName>
   </PropertyGroup>
 
 </Project>

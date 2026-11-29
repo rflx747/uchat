@@ -18,7 +18,7 @@ public partial class ChatWindow : FluentWindow
             ? SymbolRegular.WeatherSunny24
             : SymbolRegular.WeatherMoon24;
     }
-public ChatWindow()
+    public ChatWindow()
     {
         InitializeComponent();
         Loaded += (_, _) => UpdateNavigation(this, "Chats");

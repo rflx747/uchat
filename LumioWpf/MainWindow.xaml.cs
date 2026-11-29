@@ -15,8 +15,13 @@ public partial class MainWindow : FluentWindow
 
     public MainWindow()
     {
-        InitializeComponent();
-        UpdateThemeIcon();
+    InitializeComponent();
+    UpdateThemeIcon();
+    Loaded += (_, _) =>
+    {
+        if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
+            source.CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+    };
     }
 
     private void ThemeToggle_Click(object sender, RoutedEventArgs e)
