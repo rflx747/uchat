@@ -19,7 +19,6 @@ public partial class MainWindow : FluentWindow
             ? SymbolRegular.WeatherSunny24
             : SymbolRegular.WeatherMoon24;
     }
-<<<<<<< HEAD
     private static readonly SolidColorBrush ErrorBrush =
         new(Color.FromRgb(255, 113, 141));
 
@@ -27,9 +26,6 @@ public partial class MainWindow : FluentWindow
         new(Color.FromRgb(125, 211, 165));
 
     public MainWindow()
-=======
-public MainWindow()
->>>>>>> develop-vsokolov
     {
         InitializeComponent();
         UpdateThemeIcon();
@@ -113,11 +109,6 @@ Close();
             return;
         }
 
-<<<<<<< HEAD
-=======
-
-
->>>>>>> develop-vsokolov
         if (password.Length < 8)
         {
             RegisterError.Text =
