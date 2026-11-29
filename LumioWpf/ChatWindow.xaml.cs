@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using Wpf.Ui.Controls;
+using LumioWpf.Services;
 
 namespace LumioWpf;
 
@@ -69,8 +70,13 @@ public partial class ChatWindow : FluentWindow
         ShowSection("Chats");
     }
 
-    private void Logout_Click(object sender, RoutedEventArgs e)
+   private async void Logout_Click(object sender, RoutedEventArgs e)
     {
+        if (sender is UIElement button)
+            button.IsEnabled = false;
+
+        await UchatClientService.Instance.LogoutAsync();
+
         var login = new MainWindow();
         Application.Current.MainWindow = login;
         login.Show();

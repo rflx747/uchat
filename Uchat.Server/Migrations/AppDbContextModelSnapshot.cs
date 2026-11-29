@@ -34,7 +34,7 @@ namespace Uchat.Server.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Chats");
+                    b.ToTable("Chats", (string)null);
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.ChatMember", b =>
@@ -52,7 +52,7 @@ namespace Uchat.Server.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ChatMembers");
+                    b.ToTable("ChatMembers", (string)null);
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.Message", b =>
@@ -86,7 +86,7 @@ namespace Uchat.Server.Migrations
 
                     b.HasIndex("ChatId", "SentAtUtc");
 
-                    b.ToTable("Messages");
+                    b.ToTable("Messages", (string)null);
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.User", b =>
@@ -111,7 +111,7 @@ namespace Uchat.Server.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.ChatMember", b =>

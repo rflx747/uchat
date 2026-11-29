@@ -9,7 +9,12 @@ public enum PacketType
 {
     Join,
     ChatMessage,
-    SystemNotice
+    SystemNotice,
+    RegisterRequest,
+    LoginRequest,
+    TokenLoginRequest,
+    AuthResponse,
+    LogoutRequest
 }
 
 public class Packet
@@ -18,6 +23,18 @@ public class Packet
     public string Sender { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public DateTime SentAt { get; set; }
+
+    public string? Payload { get; set; }
+
+    public static Packet Create<T>(PacketType type, T payload) => new()
+    {
+        Type = type,
+        Payload = JsonSerializer.Serialize(payload),
+        SentAt = DateTime.UtcNow
+    };
+
+    public T? GetPayload<T>() =>
+        string.IsNullOrEmpty(Payload) ? default : JsonSerializer.Deserialize<T>(Payload);
 }
 
 public static class PacketTransport
