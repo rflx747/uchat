@@ -175,4 +175,28 @@ public sealed class UchatClientService
         _stream = null;
         _client = null;
     }
+
+    public async Task<bool> SendAsync(Packet packet, CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (_client is not { Connected: true } || _stream == null)
+            {
+                return false;
+            }
+
+            await PacketTransport.SendPacketAsync(_stream, packet, cancellationToken);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
 }
