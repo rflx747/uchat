@@ -1,4 +1,9 @@
-﻿using System.Windows;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Input;
+using LumioWpf.Services;
+using Uchat.Shared.Contracts;
 using Wpf.Ui.Controls;
 
 namespace LumioWpf;
@@ -18,14 +23,32 @@ public partial class ChatWindow : FluentWindow
             ? SymbolRegular.WeatherSunny24
             : SymbolRegular.WeatherMoon24;
     }
-public ChatWindow()
+    public ChatWindow()
     {
         InitializeComponent();
-        Loaded += (_, _) => UpdateNavigation(this, "Chats");
+        Loaded += async (_, _) =>
+        {
+            UpdateNavigation(this, "Chats");
+            await LoadChatsAsync();
+        };
         UpdateThemeIcon();
 
        PinnedChatsList.ItemsSource =
     new System.Collections.ObjectModel.ObservableCollection<PinnedChat>();
+
+        var client = UchatClientService.Instance;
+        client.ChatCreated += OnChatCreated;
+        client.NewMessage += OnNewMessage;
+        client.ServerNotice += OnServerNotice;
+        client.ConnectionLost += OnConnectionLost;
+
+        Closed += (_, _) =>
+        {
+            client.ChatCreated -= OnChatCreated;
+            client.NewMessage -= OnNewMessage;
+            client.ServerNotice -= OnServerNotice;
+            client.ConnectionLost -= OnConnectionLost;
+        };
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -124,8 +147,155 @@ public ChatWindow()
     private readonly System.Collections.Generic.List<ChatEntry> chats = new();
 
     private string currentChatFilter = "All";
+    // Логин собеседника, для которого мы отправили CreateChatRequest и ждём ChatCreated
+    private string? pendingChatUsername;
+    private ChatEntry? selectedChat;
+    private bool isRefreshingChats;
 
-    private void CreateGroup_Click(object sender, RoutedEventArgs e)
+    private async void NewChat_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new NewChatWindow { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        pendingChatUsername = dialog.Username;
+        if (!await UchatClientService.Instance.CreateChatAsync(dialog.Username))
+        {
+            pendingChatUsername = null;
+            ShowError("Not connected to the server.");
+        }
+    }
+
+    // ---- События от сервера (приходят из фонового потока) ----
+
+    private void OnChatCreated(ChatCreatedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = System.Linq.Enumerable.FirstOrDefault(chats, c => c.ChatId == dto.ChatId);
+            bool createdByMe = pendingChatUsername != null;
+
+            if (chat == null)
+            {
+                // Собеседник, создавший чат с нами, неизвестен до первого сообщения - пока показываем номер чата
+                chat = new ChatEntry
+                {
+                    ChatId = dto.ChatId,
+                    Name = pendingChatUsername ?? $"Chat #{dto.ChatId}",
+                    Type = "Private"
+                };
+                chats.Add(chat);
+            }
+
+            pendingChatUsername = null;
+            RefreshChats();
+
+            if (createdByMe)
+                ChatList.SelectedItem = chat;
+        });
+
+    private void OnNewMessage(NewMessageDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var me = UchatClientService.Instance.CurrentUsername;
+            bool isMine = string.Equals(dto.Sender, me, System.StringComparison.OrdinalIgnoreCase);
+
+            var chat = System.Linq.Enumerable.FirstOrDefault(chats, c => c.ChatId == dto.ChatId);
+            if (chat == null)
+            {
+                chat = new ChatEntry { ChatId = dto.ChatId, Name = $"Chat #{dto.ChatId}", Type = "Private" };
+                chats.Add(chat);
+                RefreshChats();
+            }
+
+            // Узнаём имя собеседника по его первому сообщению
+            if (!isMine && chat.Name.StartsWith("Chat #", System.StringComparison.Ordinal))
+                chat.Name = dto.Sender;
+
+            chat.Messages.Add(new ChatMessageItem(dto.Sender, dto.Text, dto.SentAt.ToLocalTime(), isMine));
+
+            if (ReferenceEquals(chat, selectedChat))
+                ScrollMessagesToEnd();
+        });
+
+    private void OnServerNotice(string text) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            pendingChatUsername = null;
+            ShowError(text);
+        });
+
+    private void OnConnectionLost() =>
+        Dispatcher.InvokeAsync(() =>
+            ShowError("Connection to the server was lost. Restart the application to reconnect."));
+
+    private void ShowError(string text) =>
+        System.Windows.MessageBox.Show(this, text, "Lumio");
+
+    // ---- Окно переписки ----
+
+    private void ChatList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (isRefreshingChats)
+            return;
+
+        selectedChat = ChatList.SelectedItem as ChatEntry;
+        ShowConversation();
+    }
+
+    private void ShowConversation()
+    {
+        // Серверные чаты имеют ChatId; локально созданные группы пока без переписки
+        bool hasConversation = selectedChat?.ChatId != null;
+
+        NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
+        ConversationPanel.Visibility = hasConversation ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasConversation)
+        {
+            MessagesList.ItemsSource = null;
+            return;
+        }
+
+        ConversationTitle.SetBinding(
+            System.Windows.Controls.TextBlock.TextProperty,
+            new System.Windows.Data.Binding(nameof(ChatEntry.Name)) { Source = selectedChat });
+
+        MessagesList.ItemsSource = selectedChat!.Messages;
+        ScrollMessagesToEnd();
+        MessageInput.Focus();
+    }
+
+    private void ScrollMessagesToEnd()
+    {
+        if (MessagesList.Items.Count > 0)
+            MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
+    }
+
+    private void MessageInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            SendMessage_Click(sender, e);
+        }
+    }
+
+    private async void SendMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (selectedChat?.ChatId is not int chatId)
+            return;
+
+        string text = MessageInput.Text.Trim();
+        if (text.Length == 0)
+            return;
+
+        if (await UchatClientService.Instance.SendMessageAsync(chatId, text))
+            MessageInput.Text = "";
+        else
+            ShowError("Not connected to the server.");
+    }
+
+    private async void CreateGroup_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new CreateGroupWindow
         {
@@ -134,10 +304,23 @@ public ChatWindow()
 
         if (dialog.ShowDialog() == true)
         {
-            chats.Add(new ChatEntry
+            var res = await UchatClientService.Instance.CreateGroupAsync(
+                dialog.GroupName,
+                dialog.IsStudyGroup);
+
+            if (!res.Success || res.Chat is null)
             {
-                Name = dialog.GroupName,
-                Type = dialog.IsStudyGroup
+                System.Windows.MessageBox.Show(
+                    res.Error ?? "Failed to create group.",
+                    "Error");
+                return;
+            }
+
+            chats.Insert(0, new ChatEntry
+            {
+                Id = res.Chat.Id,
+                Name = res.Chat.Title,
+                Type = res.Chat.IsStudyGroup
                     ? "Study group"
                     : "Regular group"
             });
@@ -146,6 +329,28 @@ public ChatWindow()
             ChatSearch.Text = "";
             RefreshChats();
         }
+    }
+
+    private async Task LoadChatsAsync()
+    {
+        var res = await UchatClientService.Instance.GetChatsAsync();
+        if (!res.Success || res.Chats is null)
+            return;
+
+        chats.Clear();
+        foreach (var c in res.Chats)
+        {
+            chats.Add(new ChatEntry
+            {
+                Id = c.Id,
+                Name = c.Title,
+                Type = !c.IsGroup
+                    ? "Private"
+                    : c.IsStudyGroup ? "Study group" : "Regular group"
+            });
+        }
+
+        RefreshChats();
     }
 
     private void ChatSearch_Changed(
@@ -180,7 +385,18 @@ public ChatWindow()
 
         var result = System.Linq.Enumerable.ToList(filtered);
 
-        ChatList.ItemsSource = result;
+        isRefreshingChats = true;
+        try
+        {
+            ChatList.ItemsSource = result;
+
+            if (selectedChat != null && result.Contains(selectedChat))
+                ChatList.SelectedItem = selectedChat;
+        }
+        finally
+        {
+            isRefreshingChats = false;
+        }
 
         EmptyChatsText.Visibility = result.Count == 0
             ? Visibility.Visible
@@ -224,10 +440,42 @@ public class PinnedChat
 }
 
 
-public class ChatEntry
+public class ChatEntry : INotifyPropertyChanged
 {
-    public string Name { get; set; } = "";
+    private string name = "";
+
+    public int Id { get; set; }
+    public int? ChatId { get; set; }
+
+    public string Name
+    {
+        get => name;
+        set
+        {
+            if (name == value)
+                return;
+
+            name = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+        }
+    }
+
     public string Type { get; set; } = "";
 
+    public ObservableCollection<ChatMessageItem> Messages { get; } = new();
+
     public string DisplayName => $"{Name} - {Type}";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+public class ChatMessageItem(string sender, string text, System.DateTime sentAt, bool isMine)
+{
+    public string Sender { get; } = sender;
+    public string Text { get; } = text;
+    public System.DateTime SentAt { get; } = sentAt;
+    public bool IsMine { get; } = isMine;
+
+    public string Display => $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: {Text}";
 }
