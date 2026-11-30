@@ -12,6 +12,13 @@ public sealed class UchatClientService
     private TcpClient? _client;
     private NetworkStream? _stream;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private CancellationTokenSource? _readCts;
+
+    // События от сервера. Вызываются из фонового потока - в UI их нужно переводить через Dispatcher.
+    public event Action<ChatCreatedDto>? ChatCreated;
+    public event Action<NewMessageDto>? NewMessage;
+    public event Action<string>? ServerNotice;
+    public event Action? ConnectionLost;
 
     private static readonly string TokenFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -139,7 +146,46 @@ public sealed class UchatClientService
         }
         catch
         {
+        }
+        finally
+        {
+            _lock.Release();
+        }
+
+        Disconnect();
+    }
+
+    private void SetCurrentUser(AuthResponseDto res)
+    {
+        CurrentUserId = res.UserId;
+        CurrentUsername = res.Username;
+        StartReadLoop();
+    }
+
+    // Запрос на создание личного чата с пользователем по логину.
+    // Ответ придёт событием ChatCreated (или ServerNotice, если пользователь не найден).
+    public Task<bool> CreateChatAsync(string username) =>
+        SendAsync(Packet.Create(PacketType.CreateChatRequest, new CreateChatRequestDto(username)));
+
+    // Отправка сообщения в чат. Сообщение вернётся событием NewMessage (в том числе самому отправителю).
+    public Task<bool> SendMessageAsync(int chatId, string text) =>
+        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text)));
+
+    private async Task<bool> SendAsync(Packet packet)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            if (_stream is null)
+                return false;
+
+            await PacketTransport.SendPacketAsync(_stream, packet);
+            return true;
+        }
+        catch
+        {
             Disconnect();
+            return false;
         }
         finally
         {
@@ -147,10 +193,58 @@ public sealed class UchatClientService
         }
     }
 
-    private void SetCurrentUser(AuthResponseDto res)
+    // Фоновый цикл чтения: после входа разбирает входящие пакеты и поднимает события
+    private void StartReadLoop()
     {
-        CurrentUserId = res.UserId;
-        CurrentUsername = res.Username;
+        _readCts?.Cancel();
+
+        var stream = _stream;
+        if (stream is null)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _readCts = cts;
+        _ = Task.Run(() => ReadLoopAsync(stream, cts));
+    }
+
+    private async Task ReadLoopAsync(NetworkStream stream, CancellationTokenSource cts)
+    {
+        try
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                var packet = await PacketTransport.ReceivePacketAsync(stream, cts.Token);
+                if (packet is null)
+                    break;
+
+                switch (packet.Type)
+                {
+                    case PacketType.ChatCreated:
+                        if (packet.GetPayload<ChatCreatedDto>() is { } created)
+                            ChatCreated?.Invoke(created);
+                        break;
+
+                    case PacketType.NewMessage:
+                        if (packet.GetPayload<NewMessageDto>() is { } message)
+                            NewMessage?.Invoke(message);
+                        break;
+
+                    case PacketType.SystemNotice:
+                        ServerNotice?.Invoke(packet.Content);
+                        break;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        // Если цикл остановили сами (Disconnect/Logout) - сообщать о потере связи не нужно
+        if (!cts.IsCancellationRequested && ReferenceEquals(_stream, stream))
+        {
+            Disconnect();
+            ConnectionLost?.Invoke();
+        }
     }
 
     private static void SaveToken(string token)
@@ -170,6 +264,8 @@ public sealed class UchatClientService
 
     public void Disconnect()
     {
+        _readCts?.Cancel();
+        _readCts = null;
         _stream?.Dispose();
         _client?.Dispose();
         _stream = null;
