@@ -150,11 +150,11 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 }
 
                 if (packet.Type == PacketType.LogoutRequest)
-            {
-                session.UserId = null;
-                session.Username = string.Empty;
-                continue;
-            }
+                {
+                    session.UserId = null;
+                    session.Username = string.Empty;
+                    continue;
+                }
 
             if (packet.Type == PacketType.CreateGroupRequest)
             {
@@ -184,25 +184,58 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
                 continue;
             }
-
-            if (packet.Type == PacketType.Join)
-
-                if (packet.Type == PacketType.Join)
-                {
-                    session.Username = string.IsNullOrWhiteSpace(packet.Sender) ? "Anonymous" : packet.Sender.Trim();
-                    await BroadcastAsync(sessions, new Packet
+            
+            if (packet.Type == PacketType.CreateChatRequest)
+            {
+                    if (session.UserId is not int userId)
                     {
-                        Type = PacketType.SystemNotice,
-                        Sender = "Server",
-                        Content = $"{session.Username} joined the chat.",
-                        SentAt = DateTime.Now
-                    });
+                        await session.SendSafeAsync(NotAuthenticated());
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<CreateChatRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Notice("Invalid request payload."));
+                        continue;
+                    }
+
+                    var res = await chatService.CreateChatAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Notice(res.Error!));
+                        continue;
+                    }
+
+                    await SendToUsersAsync(sessions, res.Value!.MemberIds,
+                        Packet.Create(PacketType.ChatCreated, res.Value.Dto));
+                    continue;
                 }
-                else if (packet.Type == PacketType.ChatMessage)
+
+                if (packet.Type == PacketType.SendMessageRequest)
                 {
-                    packet.Sender = session.Username;
-                    packet.SentAt = DateTime.Now;
-                    await BroadcastAsync(sessions, packet);
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(NotAuthenticated());
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<SendMessageRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Notice("Invalid request payload."));
+                        continue;
+                    }
+
+                    var res = await chatService.SendMessageAsync(userId, session.Username, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Notice(res.Error!));
+                        continue;
+                    }
+
+                    await SendToUsersAsync(sessions, res.Value!.MemberIds,
+                        Packet.Create(PacketType.NewMessage, res.Value.Dto));
                 }
             }
         }
@@ -212,25 +245,30 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
         finally
         {
             sessions.TryRemove(sessionId, out _);
-            if (!string.IsNullOrEmpty(session.Username))
-            {
-                await BroadcastAsync(sessions, new Packet
-                {
-                    Type = PacketType.SystemNotice,
-                    Sender = "Server",
-                    Content = $"{session.Username} left the chat.",
-                    SentAt = DateTime.Now
-                });
-            }
         }
     }
 }
 
-static async Task BroadcastAsync(ConcurrentDictionary<Guid, ClientSession> sessions, Packet packet)
+static Packet Notice(string text) => new()
+{
+    Type = PacketType.SystemNotice,
+    Sender = "Server",
+    Content = text,
+    SentAt = DateTime.UtcNow
+};
+
+static Packet NotAuthenticated() => Notice("You must log in or register first.");
+
+// Отправляет пакет всем активным сессиям перечисленных пользователей
+// (у одного пользователя может быть несколько подключений)
+static async Task SendToUsersAsync(ConcurrentDictionary<Guid, ClientSession> sessions, IReadOnlyCollection<int> userIds, Packet packet)
 {
     foreach (ClientSession session in sessions.Values)
     {
-        await session.SendSafeAsync(packet);
+        if (session.UserId is int id && userIds.Contains(id))
+        {
+            await session.SendSafeAsync(packet);
+        }
     }
 }
 

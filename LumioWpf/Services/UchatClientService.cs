@@ -12,6 +12,13 @@ public sealed class UchatClientService
     private TcpClient? _client;
     private NetworkStream? _stream;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private CancellationTokenSource? _readCts;
+
+    // События от сервера. Вызываются из фонового потока - в UI их нужно переводить через Dispatcher.
+    public event Action<ChatCreatedDto>? ChatCreated;
+    public event Action<NewMessageDto>? NewMessage;
+    public event Action<string>? ServerNotice;
+    public event Action? ConnectionLost;
 
     private static readonly string TokenFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -139,7 +146,46 @@ public sealed class UchatClientService
         }
         catch
         {
+        }
+        finally
+        {
+            _lock.Release();
+        }
+
+        Disconnect();
+    }
+
+    private void SetCurrentUser(AuthResponseDto res)
+    {
+        CurrentUserId = res.UserId;
+        CurrentUsername = res.Username;
+        StartReadLoop();
+    }
+
+    // Запрос на создание личного чата с пользователем по логину.
+    // Ответ придёт событием ChatCreated (или ServerNotice, если пользователь не найден).
+    public Task<bool> CreateChatAsync(string username) =>
+        SendAsync(Packet.Create(PacketType.CreateChatRequest, new CreateChatRequestDto(username)));
+
+    // Отправка сообщения в чат. Сообщение вернётся событием NewMessage (в том числе самому отправителю).
+    public Task<bool> SendMessageAsync(int chatId, string text) =>
+        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text)));
+
+    private async Task<bool> SendAsync(Packet packet)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            if (_stream is null)
+                return false;
+
+            await PacketTransport.SendPacketAsync(_stream, packet);
+            return true;
+        }
+        catch
+        {
             Disconnect();
+            return false;
         }
         finally
         {
@@ -147,11 +193,75 @@ public sealed class UchatClientService
         }
     }
 
-    private void SetCurrentUser(AuthResponseDto res)
+    // Фоновый цикл чтения: после входа разбирает входящие пакеты и поднимает события
+    private void StartReadLoop()
     {
-        CurrentUserId = res.UserId;
-        CurrentUsername = res.Username;
+        _readCts?.Cancel();
+
+        var stream = _stream;
+        if (stream is null)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _readCts = cts;
+        _ = Task.Run(() => ReadLoopAsync(stream, cts));
     }
+
+    private async Task ReadLoopAsync(NetworkStream stream, CancellationTokenSource cts)
+    {
+        try
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                var packet = await PacketTransport.ReceivePacketAsync(stream, cts.Token);
+                if (packet is null)
+                    break;
+
+                switch (packet.Type)
+                {
+                    case PacketType.ChatCreated:
+                        if (packet.GetPayload<ChatCreatedDto>() is { } created)
+                            ChatCreated?.Invoke(created);
+                        break;
+
+                    case PacketType.NewMessage:
+                        if (packet.GetPayload<NewMessageDto>() is { } message)
+                            NewMessage?.Invoke(message);
+                        break;
+
+                    case PacketType.SystemNotice:
+                        ServerNotice?.Invoke(packet.Content);
+                        break;
+
+                    case PacketType.CreateGroupResponse:
+                        if (packet.GetPayload<CreateGroupResponseDto>() is { } groupRes)
+                            Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetResult(groupRes);
+                        break;
+
+                    case PacketType.GetChatsResponse:
+                        if (packet.GetPayload<GetChatsResponseDto>() is { } chatsRes)
+                            Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetResult(chatsRes);
+                        break;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetCanceled();
+        Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetCanceled();
+
+        // Если цикл остановили сами (Disconnect/Logout) - сообщать о потере связи не нужно
+        if (!cts.IsCancellationRequested && ReferenceEquals(_stream, stream))
+        {
+            Disconnect();
+            ConnectionLost?.Invoke();
+        }
+    }
+
+    private TaskCompletionSource<CreateGroupResponseDto>? _createGroupTcs;
+    private TaskCompletionSource<GetChatsResponseDto>? _getChatsTcs;
 
     private static void SaveToken(string token)
     {
@@ -170,56 +280,59 @@ public sealed class UchatClientService
 
     public void Disconnect()
     {
+        _readCts?.Cancel();
+        _readCts = null;
         _stream?.Dispose();
         _client?.Dispose();
         _stream = null;
         _client = null;
     }
 
-
-    private async Task<Packet?> SendAndReceiveAsync(Packet packet)
-    {
-        await _lock.WaitAsync();
-        try
-        {
-            await EnsureConnectedAsync();
-            await PacketTransport.SendPacketAsync(_stream!, packet);
-            return await PacketTransport.ReceivePacketAsync(_stream!);
-        }
-        catch
-        {
-            Disconnect();
-            return null;
-        }
-        finally
-        {
-            _lock.Release();
-        }
-    }
-
     public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup)
     {
+        var tcs = new TaskCompletionSource<CreateGroupResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _createGroupTcs, tcs)?.TrySetCanceled();
+
         var packet = Packet.Create(
             PacketType.CreateGroupRequest,
             new CreateGroupRequestDto(title, isStudyGroup));
 
-        var res = await SendAndReceiveAsync(packet);
-        if (res is null || res.Type != PacketType.CreateGroupResponse)
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _createGroupTcs, null);
             return new CreateGroupResponseDto(false, "Cannot connect to server.");
+        }
 
-        return res.GetPayload<CreateGroupResponseDto>()
-            ?? new CreateGroupResponseDto(false, "Invalid server response.");
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new CreateGroupResponseDto(false, "Server response timeout.");
+        }
     }
 
     public async Task<GetChatsResponseDto> GetChatsAsync()
     {
+        var tcs = new TaskCompletionSource<GetChatsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getChatsTcs, tcs)?.TrySetCanceled();
+
         var packet = Packet.Create(PacketType.GetChatsRequest, new GetChatsRequestDto());
 
-        var res = await SendAndReceiveAsync(packet);
-        if (res is null || res.Type != PacketType.GetChatsResponse)
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getChatsTcs, null);
             return new GetChatsResponseDto(false, "Cannot connect to server.");
+        }
 
-        return res.GetPayload<GetChatsResponseDto>()
-            ?? new GetChatsResponseDto(false, "Invalid server response.");
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new GetChatsResponseDto(false, "Server response timeout.");
+        }
     }
 }

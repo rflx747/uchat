@@ -470,6 +470,18 @@
         <ui:Button Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Width="34"
                    Height="34"
                    HorizontalAlignment="Right"
+                   Margin="0,0,42,0"
+                   Background="{DynamicResource Brush900D30}"
+                   Foreground="White"
+                   BorderThickness="0"
+                   ToolTip="New chat"
+                   Click="NewChat_Click">
+            <ui:SymbolIcon Symbol="Chat24" Foreground="White"/>
+        </ui:Button>
+
+        <ui:Button Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Width="34"
+                   Height="34"
+                   HorizontalAlignment="Right"
                    Background="{DynamicResource Brush900D30}"
                    Foreground="White"
                    BorderThickness="0"
@@ -516,7 +528,8 @@
         <ListBox x:Name="ChatList"
                  Background="Transparent"
                  BorderThickness="0"
-                 DisplayMemberPath="DisplayName"/>
+                 DisplayMemberPath="DisplayName"
+                 SelectionChanged="ChatList_SelectionChanged"/>
 
         <TextBlock x:Name="EmptyChatsText"
                    Text="No chats yet"
@@ -545,7 +558,8 @@
                             </LinearGradientBrush>
                         </Border.Background>
 
-                        <StackPanel HorizontalAlignment="Center"
+                        <Grid>
+                        <StackPanel x:Name="NoChatPlaceholder" HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
 
                             <TextBlock Text="Lumio"
@@ -560,6 +574,53 @@
                                        Margin="0,15,0,0"/>
 
                         </StackPanel>
+
+                        <Grid x:Name="ConversationPanel"
+                              Visibility="Collapsed"
+                              Margin="16">
+
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Name="ConversationTitle"
+                                       Grid.Row="0"
+                                       FontSize="22"
+                                       FontWeight="Light"
+                                       Margin="0,0,0,12"/>
+
+                            <ListBox x:Name="MessagesList"
+                                     Grid.Row="1"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     DisplayMemberPath="Display"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+
+                            <Grid Grid.Row="2" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <ui:TextBox x:Name="MessageInput"
+                                            Grid.Column="0"
+                                            Height="42"
+                                            PlaceholderText="Write a message"
+                                            KeyDown="MessageInput_KeyDown"/>
+
+                                <ui:Button Grid.Column="1"
+                                           Content="Send"
+                                           Height="42"
+                                           Margin="10,0,0,0"
+                                           Background="{DynamicResource Brush900D30}"
+                                           Foreground="White"
+                                           BorderThickness="0"
+                                           Click="SendMessage_Click"/>
+                            </Grid>
+                        </Grid>
+                        </Grid>
 
                     </Border>
 

@@ -5,8 +5,20 @@ using Uchat.Shared.Contracts;
 
 namespace Uchat.Server.Services;
 
+// Результат операции: либо данные, либо текст ошибки для отправителя запроса
+public sealed record ChatResult<T>(T? Value, string? Error)
+{
+    public bool Success => Error is null;
+}
+
+public sealed record ChatCreatedResult(ChatCreatedDto Dto, int[] MemberIds);
+
+public sealed record NewMessageResult(NewMessageDto Dto, int[] MemberIds);
+
 public class ChatService
 {
+    private const int MaxMessageLength = 4000;
+
     public async Task<CreateGroupResponseDto> CreateGroupAsync(int userId, CreateGroupRequestDto req)
     {
         var title = req.Title?.Trim() ?? string.Empty;
@@ -52,5 +64,81 @@ public class ChatService
             .ToListAsync();
 
         return new GetChatsResponseDto(true, null, chats);
+    }
+
+    // Находит собеседника по логину, сохраняет Chat и двух ChatMember
+    public async Task<ChatResult<ChatCreatedResult>> CreateChatAsync(int userId, CreateChatRequestDto dto)
+    {
+        var login = dto.Username?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(login))
+            return new(null, "Enter the username of the person you want to chat with.");
+
+        await using var db = new AppDbContext();
+
+        var loginLower = login.ToLower();
+        var partner = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == loginLower);
+        if (partner is null)
+            return new(null, $"User '{login}' not found.");
+
+        if (partner.Id == userId)
+            return new(null, "You can't create a chat with yourself.");
+
+        // Если личный чат с этим человеком уже есть — не плодим дубликаты, возвращаем его
+        var existingChatId = await db.Chats
+            .Where(c => !c.IsGroup
+                        && c.Members.Any(m => m.UserId == userId)
+                        && c.Members.Any(m => m.UserId == partner.Id))
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync();
+
+        if (existingChatId is int existingId)
+            return new(new ChatCreatedResult(new ChatCreatedDto(existingId), [userId, partner.Id]), null);
+
+        var chat = new Chat
+        {
+            IsGroup = false,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        chat.Members.Add(new ChatMember { UserId = userId });
+        chat.Members.Add(new ChatMember { UserId = partner.Id });
+
+        db.Chats.Add(chat);
+        await db.SaveChangesAsync();
+
+        return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id), [userId, partner.Id]), null);
+    }
+
+    // Проверяет, что отправитель — участник чата, и сохраняет Message
+    public async Task<ChatResult<NewMessageResult>> SendMessageAsync(int userId, string username, SendMessageRequestDto dto)
+    {
+        var text = dto.Text?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+            return new(null, "Message can't be empty.");
+        if (text.Length > MaxMessageLength)
+            return new(null, $"Message is too long (max {MaxMessageLength} characters).");
+
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == dto.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, $"You are not a member of chat #{dto.ChatId}.");
+
+        var message = new Message
+        {
+            ChatId = dto.ChatId,
+            SenderId = userId,
+            Content = text,
+            SentAtUtc = DateTime.UtcNow
+        };
+
+        db.Messages.Add(message);
+        await db.SaveChangesAsync();
+
+        var result = new NewMessageDto(message.ChatId, username, message.Content, message.SentAtUtc);
+        return new(new NewMessageResult(result, memberIds), null);
     }
 }

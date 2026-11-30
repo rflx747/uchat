@@ -1,11 +1,22 @@
 namespace Uchat.Shared.Contracts;
 
-public record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup);
+public sealed record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup);
 
-public record CreateGroupRequestDto(string Title, bool IsStudyGroup);
+public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
 
-public record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);
+public sealed record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);
 
-public record GetChatsRequestDto();
+public sealed record GetChatsRequestDto();
 
-public record GetChatsResponseDto(bool Success, string? Error = null, List<ChatDto>? Chats = null);
+public sealed record GetChatsResponseDto(bool Success, string? Error = null, List<ChatDto>? Chats = null);
+// Клиент -> сервер: создать личный чат с пользователем с таким логином
+public sealed record CreateChatRequestDto(string Username);
+
+// Сервер -> клиенты: чат создан (получают оба участника)
+public sealed record ChatCreatedDto(int ChatId);
+
+// Клиент -> сервер: отправить сообщение в чат
+public sealed record SendMessageRequestDto(int ChatId, string Text);
+
+// Сервер -> клиенты: новое сообщение в чате (получают все участники чата)
+public sealed record NewMessageDto(int ChatId, string Sender, string Text, DateTime SentAt);

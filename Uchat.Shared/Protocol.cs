@@ -7,8 +7,6 @@ namespace Uchat.Shared;
 
 public enum PacketType
 {
-    Join,
-    ChatMessage,
     SystemNotice,
     RegisterRequest,
     LoginRequest,
@@ -18,7 +16,11 @@ public enum PacketType
     CreateGroupRequest,
     CreateGroupResponse,
     GetChatsRequest,
-    GetChatsResponse
+    GetChatsResponse,
+    CreateChatRequest,
+    ChatCreated,
+    SendMessageRequest,
+    NewMessage
 }
 
 public class Packet
