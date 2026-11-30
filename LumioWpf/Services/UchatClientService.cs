@@ -175,4 +175,51 @@ public sealed class UchatClientService
         _stream = null;
         _client = null;
     }
+
+
+    private async Task<Packet?> SendAndReceiveAsync(Packet packet)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            await EnsureConnectedAsync();
+            await PacketTransport.SendPacketAsync(_stream!, packet);
+            return await PacketTransport.ReceivePacketAsync(_stream!);
+        }
+        catch
+        {
+            Disconnect();
+            return null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup)
+    {
+        var packet = Packet.Create(
+            PacketType.CreateGroupRequest,
+            new CreateGroupRequestDto(title, isStudyGroup));
+
+        var res = await SendAndReceiveAsync(packet);
+        if (res is null || res.Type != PacketType.CreateGroupResponse)
+            return new CreateGroupResponseDto(false, "Cannot connect to server.");
+
+        return res.GetPayload<CreateGroupResponseDto>()
+            ?? new CreateGroupResponseDto(false, "Invalid server response.");
+    }
+
+    public async Task<GetChatsResponseDto> GetChatsAsync()
+    {
+        var packet = Packet.Create(PacketType.GetChatsRequest, new GetChatsRequestDto());
+
+        var res = await SendAndReceiveAsync(packet);
+        if (res is null || res.Type != PacketType.GetChatsResponse)
+            return new GetChatsResponseDto(false, "Cannot connect to server.");
+
+        return res.GetPayload<GetChatsResponseDto>()
+            ?? new GetChatsResponseDto(false, "Invalid server response.");
+    }
 }

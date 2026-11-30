@@ -14,7 +14,11 @@ public enum PacketType
     LoginRequest,
     TokenLoginRequest,
     AuthResponse,
-    LogoutRequest
+    LogoutRequest,
+    CreateGroupRequest,
+    CreateGroupResponse,
+    GetChatsRequest,
+    GetChatsResponse
 }
 
 public class Packet

@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using Wpf.Ui.Controls;
+using LumioWpf.Services;
 
 namespace LumioWpf;
 
@@ -21,11 +22,15 @@ public partial class ChatWindow : FluentWindow
     public ChatWindow()
     {
         InitializeComponent();
-        Loaded += (_, _) => UpdateNavigation(this, "Chats");
+        Loaded += async (_, _) =>
+        {
+            UpdateNavigation(this, "Chats");
+            await LoadChatsAsync();
+        };
         UpdateThemeIcon();
 
-       PinnedChatsList.ItemsSource =
-    new System.Collections.ObjectModel.ObservableCollection<PinnedChat>();
+        PinnedChatsList.ItemsSource =
+            new System.Collections.ObjectModel.ObservableCollection<PinnedChat>();
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -125,7 +130,7 @@ public partial class ChatWindow : FluentWindow
 
     private string currentChatFilter = "All";
 
-    private void CreateGroup_Click(object sender, RoutedEventArgs e)
+    private async void CreateGroup_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new CreateGroupWindow
         {
@@ -134,10 +139,23 @@ public partial class ChatWindow : FluentWindow
 
         if (dialog.ShowDialog() == true)
         {
-            chats.Add(new ChatEntry
+            var res = await UchatClientService.Instance.CreateGroupAsync(
+                dialog.GroupName,
+                dialog.IsStudyGroup);
+
+            if (!res.Success || res.Chat is null)
             {
-                Name = dialog.GroupName,
-                Type = dialog.IsStudyGroup
+                System.Windows.MessageBox.Show(
+                    res.Error ?? "Failed to create group.",
+                    "Error");
+                return;
+            }
+
+            chats.Insert(0, new ChatEntry
+            {
+                Id = res.Chat.Id,
+                Name = res.Chat.Title,
+                Type = res.Chat.IsStudyGroup
                     ? "Study group"
                     : "Regular group"
             });
@@ -146,6 +164,28 @@ public partial class ChatWindow : FluentWindow
             ChatSearch.Text = "";
             RefreshChats();
         }
+    }
+
+    private async Task LoadChatsAsync()
+    {
+        var res = await UchatClientService.Instance.GetChatsAsync();
+        if (!res.Success || res.Chats is null)
+            return;
+
+        chats.Clear();
+        foreach (var c in res.Chats)
+        {
+            chats.Add(new ChatEntry
+            {
+                Id = c.Id,
+                Name = c.Title,
+                Type = !c.IsGroup
+                    ? "Private"
+                    : c.IsStudyGroup ? "Study group" : "Regular group"
+            });
+        }
+
+        RefreshChats();
     }
 
     private void ChatSearch_Changed(
@@ -226,8 +266,11 @@ public class PinnedChat
 
 public class ChatEntry
 {
+    public int Id { get; set; }
+
     public string Name { get; set; } = "";
+
     public string Type { get; set; } = "";
 
-    public string DisplayName => $"{Name} - {Type}";
+    public string DisplayName => $"{Name} · {Type}";
 }
