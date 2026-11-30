@@ -72,7 +72,7 @@ public class AuthService
         if (user is null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
             return new AuthResponseDto(false, "Invalid username or password.");
 
-        var token = dto.RememberMe ? GenerateJwt(user) : null;
+        var token = GenerateJwt(user);
         return new AuthResponseDto(true, null, user.Id, user.Username, token);
     }
 
