@@ -3,19 +3,27 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 
 namespace LumioWpf.Views;
 
 public partial class ScheduleView : UserControl
 {
     private DateTime weekStart;
+    private DateTime selectedDate;
+
+    private readonly CultureInfo culture =
+        CultureInfo.GetCultureInfo("en-GB");
 
     public ScheduleView()
     {
         InitializeComponent();
-        weekStart = GetMonday(DateTime.Today);
-        RenderCalendar();
-        Loaded += (_, _) => CalendarScroll.ScrollToVerticalOffset(288);
+
+        selectedDate = DateTime.Today;
+        weekStart = GetMonday(selectedDate);
+
+        RenderWeek();
+        RenderSelectedDay();
     }
 
     private static DateTime GetMonday(DateTime date)
@@ -26,70 +34,55 @@ public partial class ScheduleView : UserControl
 
     private void Today_Click(object sender, RoutedEventArgs e)
     {
-        weekStart = GetMonday(DateTime.Today);
-        RenderCalendar();
-        Loaded += (_, _) => CalendarScroll.ScrollToVerticalOffset(288);
+        selectedDate = DateTime.Today;
+        weekStart = GetMonday(selectedDate);
+
+        RenderWeek();
+        RenderSelectedDay();
     }
 
     private void PreviousWeek_Click(object sender, RoutedEventArgs e)
     {
         weekStart = weekStart.AddDays(-7);
-        RenderCalendar();
+        selectedDate = selectedDate.AddDays(-7);
+
+        RenderWeek();
+        RenderSelectedDay();
     }
 
     private void NextWeek_Click(object sender, RoutedEventArgs e)
     {
         weekStart = weekStart.AddDays(7);
-        RenderCalendar();
+        selectedDate = selectedDate.AddDays(7);
+
+        RenderWeek();
+        RenderSelectedDay();
     }
 
-    private void RenderCalendar()
+    private void RenderWeek()
     {
-        CalendarGrid.Children.Clear();
-        CalendarGrid.RowDefinitions.Clear();
-        CalendarGrid.ColumnDefinitions.Clear();
+        WeekDaysPanel.Children.Clear();
 
-        var culture = CultureInfo.GetCultureInfo("en-GB");
+        DateTime weekEnd = weekStart.AddDays(6);
 
         WeekTitle.Text =
-            weekStart.ToString("dd MMM", culture) +
-            " - " +
-            weekStart.AddDays(6).ToString("dd MMM yyyy", culture);
-
-        CalendarGrid.ColumnDefinitions.Add(
-            new ColumnDefinition
-            {
-                Width = new GridLength(65)
-            });
-
-        for (int day = 0; day < 7; day++)
-        {
-            CalendarGrid.ColumnDefinitions.Add(
-                new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star)
-                });
-        }
-
-        CalendarGrid.RowDefinitions.Add(
-            new RowDefinition
-            {
-                Height = new GridLength(70)
-            });
-
-        for (int hour = 0; hour < 24; hour++)
-        {
-            CalendarGrid.RowDefinitions.Add(
-                new RowDefinition
-                {
-                    Height = new GridLength(48)
-                });
-        }
+            weekStart.Year == weekEnd.Year
+                ? $"{weekStart.ToString("d MMM", culture)} – " +
+                  $"{weekEnd.ToString("d MMM yyyy", culture)}"
+                : $"{weekStart.ToString("d MMM yyyy", culture)} – " +
+                  $"{weekEnd.ToString("d MMM yyyy", culture)}";
 
         for (int day = 0; day < 7; day++)
         {
             DateTime date = weekStart.AddDays(day);
-            bool isToday = date == DateTime.Today;
+            bool isSelected = date.Date == selectedDate.Date;
+
+            var button = new Button
+            {
+                Style = (Style)FindResource("DayButtonStyle"),
+                Tag = date,
+                ToolTip = date.ToString("dddd, d MMMM yyyy", culture)
+            };
 
             var panel = new StackPanel
             {
@@ -100,100 +93,151 @@ public partial class ScheduleView : UserControl
             var dayName = new TextBlock
             {
                 Text = date.ToString("ddd", culture),
-                FontSize = 13,
+                FontSize = 14,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
 
-            dayName.SetResourceReference(
-                TextBlock.ForegroundProperty,
-                "BrushC6A4AD");
-
-            var dateNumber = new TextBlock
+            var dayNumber = new TextBlock
             {
                 Text = date.Day.ToString(),
-                FontSize = 22,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+               FontSize = 26,
+FontWeight = FontWeights.Light,
+HorizontalAlignment = HorizontalAlignment.Center,
+Margin = new Thickness(0, 3, 0, 0)
             };
 
-            var circle = new Border
+            if (isSelected)
             {
-                Width = 34,
-                Height = 34,
-                CornerRadius = new CornerRadius(17),
-                Child = dateNumber,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-
-            if (isToday)
-            {
-                circle.SetResourceReference(
-                    Border.BackgroundProperty,
+                button.SetResourceReference(
+                    Control.BackgroundProperty,
                     "Brush900D30");
 
-                dateNumber.Foreground = Brushes.White;
+                button.SetResourceReference(
+                    Control.BorderBrushProperty,
+                    "Brush900D30");
+
+                dayName.Foreground = Brushes.White;
+                dayNumber.Foreground = Brushes.White;
             }
             else
             {
-                dateNumber.SetResourceReference(
+                button.SetResourceReference(
+                    Control.BackgroundProperty,
+                    "Brush26060D");
+
+                button.SetResourceReference(
+                    Control.BorderBrushProperty,
+                    "Brush65303D");
+
+                dayName.SetResourceReference(
+                    TextBlock.ForegroundProperty,
+                    "BrushC6A4AD");
+
+                dayNumber.SetResourceReference(
                     TextBlock.ForegroundProperty,
                     "BrushFFF5F6");
             }
 
             panel.Children.Add(dayName);
-            panel.Children.Add(circle);
+            panel.Children.Add(dayNumber);
 
-            var header = CreateCell();
-            header.Child = panel;
+            button.Content = panel;
+            button.Click += Day_Click;
 
-            Grid.SetColumn(header, day + 1);
-            CalendarGrid.Children.Add(header);
+            WeekDaysPanel.Children.Add(button);
         }
+    }
+
+    private void Day_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button &&
+            button.Tag is DateTime date)
+        {
+            selectedDate = date;
+
+            RenderWeek();
+            RenderSelectedDay();
+        }
+    }
+private void AddEvent_Click(object sender, RoutedEventArgs e)
+{
+    var dialog = new LumioWpf.AddEventWindow(selectedDate)
+    {
+        Owner = Window.GetWindow(this)
+    };
+
+    dialog.ShowDialog();
+}
+      private void RenderSelectedDay()
+    {
+        SelectedDateTitle.Text =
+            selectedDate.ToString("dddd, d MMMM", culture);
+
+        EventsPanel.Children.Clear();
+
+        EventCountText.Text = "0 events";
 
         for (int hour = 0; hour < 24; hour++)
         {
-            int row = hour + 1;
+            var row = new Grid
+            {
+                Height = 56
+            };
+
+            row.ColumnDefinitions.Add(
+                new ColumnDefinition
+                {
+                    Width = new GridLength(65)
+                });
+
+            row.ColumnDefinitions.Add(
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star)
+                });
 
             var time = new TextBlock
             {
                 Text = $"{hour:00}:00",
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
+                FontSize = 13,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 5, 0, 0)
+                Margin = new Thickness(0, 6, 0, 0)
             };
 
             time.SetResourceReference(
                 TextBlock.ForegroundProperty,
                 "BrushC6A4AD");
 
-            Grid.SetRow(time, row);
-            CalendarGrid.Children.Add(time);
-
-            for (int day = 0; day < 7; day++)
+            var slot = new Border
             {
-                var cell = CreateCell();
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                CornerRadius = new CornerRadius(4)
+            };
 
-                Grid.SetRow(cell, row);
-                Grid.SetColumn(cell, day + 1);
+            slot.SetResourceReference(
+                Border.BorderBrushProperty,
+                "Brush65303D");
 
-                CalendarGrid.Children.Add(cell);
-            }
+            slot.MouseEnter += (_, _) =>
+            {
+                slot.SetResourceReference(
+                    Border.BackgroundProperty,
+                    "Brush381019");
+            };
+
+            slot.MouseLeave += (_, _) =>
+            {
+                slot.Background = Brushes.Transparent;
+            };
+
+            Grid.SetColumn(time, 0);
+            Grid.SetColumn(slot, 1);
+
+            row.Children.Add(time);
+            row.Children.Add(slot);
+
+            EventsPanel.Children.Add(row);
         }
-    }
-
-    private static Border CreateCell()
-    {
-        var border = new Border
-        {
-            BorderThickness = new Thickness(0, 0, 1, 1),
-            Background = Brushes.Transparent
-        };
-
-        border.SetResourceReference(
-            Border.BorderBrushProperty,
-            "Brush65303D");
-
-        return border;
     }
 }

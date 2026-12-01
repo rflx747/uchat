@@ -228,10 +228,15 @@ public partial class ChatWindow : FluentWindow
         Dispatcher.InvokeAsync(() =>
             ShowError("Connection to the server was lost. Restart the application to reconnect."));
 
-    private void ShowError(string text) =>
-        System.Windows.MessageBox.Show(this, text, "Lumio");
+  private void ShowError(string text)
+{
+    var dialog = new NotificationWindow(text)
+    {
+        Owner = this
+    };
 
-    // ---- Окно переписки ----
+    dialog.ShowDialog();
+}
 
     private void ChatList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -310,9 +315,7 @@ public partial class ChatWindow : FluentWindow
 
             if (!res.Success || res.Chat is null)
             {
-                System.Windows.MessageBox.Show(
-                    res.Error ?? "Failed to create group.",
-                    "Error");
+                ShowError(res.Error ?? "Failed to create group.");
                 return;
             }
 

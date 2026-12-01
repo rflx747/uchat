@@ -6,40 +6,134 @@
         Width="440"
         SizeToContent="Height"
         ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Brush26060D}"
+        ShowInTaskbar="False"
+        Background="Transparent"
         Foreground="{DynamicResource BrushFFF5F6}"
         FontFamily="Segoe UI">
 
-    <StackPanel Margin="30">
+    <Border Background="{DynamicResource Brush26060D}"
+            BorderBrush="{DynamicResource Brush65303D}"
+            BorderThickness="1"
+            CornerRadius="18"
+            Padding="30">
 
-        <TextBlock Text="New chat"
-                   FontSize="30"
-                   FontWeight="Light"/>
+        <StackPanel>
 
-        <TextBlock Text="Start a private conversation"
-                   Foreground="{DynamicResource BrushC6A4AD}"
-                   Margin="0,6,0,24"/>
+            <TextBlock Text="New chat"
+                       FontSize="30"
+                       FontWeight="Light"/>
 
-        <TextBlock Text="Username"
-                   Margin="0,0,0,8"/>
+            <TextBlock Text="Start a private conversation"
+                       Foreground="{DynamicResource BrushC6A4AD}"
+                       Margin="0,6,0,24"/>
 
-        <ui:TextBox x:Name="UsernameInput"
-                    Height="42"
-                    PlaceholderText="Enter the username of your contact"/>
+            <TextBlock Text="Username"
+                       FontWeight="Medium"
+                       Margin="0,0,0,8"/>
 
-        <TextBlock x:Name="ErrorText"
-                   Foreground="{DynamicResource BrushFF718D}"
-                   Margin="0,10,0,10"/>
+            <ui:TextBox x:Name="UsernameInput"
+                        Height="44"
+                        Background="{DynamicResource Brush381019}"
+                        Foreground="{DynamicResource BrushFFF5F6}"
+                        BorderBrush="{DynamicResource Brush65303D}"
+                        Icon="{ui:SymbolIcon Person24}"
+                        PlaceholderText="Enter username"/>
 
-        <ui:Button Content="Create chat"
-                   Height="42"
-                   HorizontalAlignment="Stretch"
-                   Background="{DynamicResource Brush900D30}"
-                   Foreground="White"
-                   BorderThickness="0"
-                   IsDefault="True"
-                   Click="Create_Click"/>
+            <TextBlock x:Name="ErrorText"
+                       Foreground="{DynamicResource BrushFF718D}"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,12"/>
 
-    </StackPanel>
+            <Button Content="Create chat"
+                    Height="44"
+                    FontSize="15"
+                    HorizontalAlignment="Stretch"
+                    Background="{DynamicResource Brush900D30}"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    IsDefault="True"
+                    Click="Create_Click">
+
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource BrushB51640}"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush68091F}"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+                </Button.Template>
+
+            </Button>
+
+            <Button Content="Cancel"
+                    Width="120"
+                    Height="38"
+                    FontSize="14"
+                    HorizontalAlignment="Center"
+                    Margin="0,12,0,0"
+                    Background="Transparent"
+                    Foreground="{DynamicResource BrushC6A4AD}"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    IsCancel="True">
+
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="CancelBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CancelBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush591426}"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+                </Button.Template>
+
+            </Button>
+
+        </StackPanel>
+
+    </Border>
+
 </Window>

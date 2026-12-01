@@ -3,76 +3,213 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
-    <Grid Margin="14">
+    <UserControl.Resources>
 
-        <Grid.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
-                <GradientStop Color="{DynamicResource Color430818}" Offset="1"/>
-            </LinearGradientBrush>
-        </Grid.Background>
+        <Style x:Key="PlannerButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource Brush26060D}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush65303D}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="12,6"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Opacity"
+                                        Value="0.85"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Opacity"
+                                        Value="0.7"/>
+                            </Trigger>
+
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Opacity"
+                                        Value="0.5"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DayButtonStyle"
+               TargetType="Button"
+               BasedOn="{StaticResource PlannerButtonStyle}">
+
+            <Setter Property="Height" Value="76"/>
+            <Setter Property="Margin" Value="5,0"/>
+            <Setter Property="Padding" Value="8"/>
+
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Margin="24,12">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Schedule"
-                   FontSize="32"
-                   FontWeight="Light"
-                   Foreground="{DynamicResource BrushFFF5F6}"
-                   Margin="0,0,0,22"/>
+        <Grid Grid.Row="0" Margin="0,0,0,14">
 
-        <Grid Grid.Row="1" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="WeekTitle"
+                       Grid.Column="0"
+                       FontSize="24"
+                       FontWeight="Light"
+                       Foreground="{DynamicResource BrushFFF5F6}"
+                       VerticalAlignment="Center"/>
 
-                <ui:Button Content="Today" Height="34"
-                           Click="Today_Click"
-                           Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal">
 
-                <ui:Button Click="PreviousWeek_Click"
-                           Width="36" Height="34"
-                           Padding="0"
-                           Margin="0,0,4,0">
-                    <ui:SymbolIcon Symbol="ChevronLeft24"/>
-                </ui:Button>
+                <Button Style="{StaticResource PlannerButtonStyle}"
+                        Content="Today"
+                        Width="76"
+                        Height="34"
+                        Padding="0"
+                        Margin="0,0,12,0"
+                        Click="Today_Click"/>
 
-                <ui:Button Click="NextWeek_Click"
-                           Width="36" Height="34"
-                           Padding="0">
-                    <ui:SymbolIcon Symbol="ChevronRight24"/>
-                </ui:Button>
+                <Button Style="{StaticResource PlannerButtonStyle}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        Margin="0,0,6,0"
+                        Click="PreviousWeek_Click">
 
-                <TextBlock x:Name="WeekTitle"
-                           FontSize="20"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource BrushFFF5F6}"
-                           Margin="20,0,0,0"/>
+                    <ui:SymbolIcon Symbol="ChevronLeft24"
+                                   FontSize="18"/>
+
+                </Button>
+
+                <Button Style="{StaticResource PlannerButtonStyle}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        Click="NextWeek_Click">
+
+                    <ui:SymbolIcon Symbol="ChevronRight24"
+                                   FontSize="18"/>
+
+                </Button>
 
             </StackPanel>
 
+        </Grid>
 
+        <UniformGrid x:Name="WeekDaysPanel"
+                     Grid.Row="1"
+                     Rows="1"
+                     Columns="7"
+                     Margin="-5,0,-5,14"/>
+
+        <Grid Grid.Row="2" Margin="0,0,0,14">
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Height="1"
+                    Background="{DynamicResource Brush65303D}"
+                    Margin="0,0,0,14"/>
+
+            <Grid Grid.Row="1">
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+
+                    <TextBlock x:Name="SelectedDateTitle"
+                               FontSize="22"
+                               FontWeight="Light"
+                               Foreground="{DynamicResource BrushFFF5F6}"/>
+
+                    <TextBlock x:Name="EventCountText"
+                               Text="0 events"
+                               FontSize="12"
+                               Foreground="{DynamicResource BrushC6A4AD}"
+                               Margin="0,4,0,0"/>
+
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Style="{StaticResource PlannerButtonStyle}"
+                        Background="{DynamicResource Brush900D30}"
+                        Foreground="White"
+                        BorderThickness="0"
+                        Height="36"
+                        Width="126"
+                        VerticalAlignment="Center"
+                       Click="AddEvent_Click">
+
+                    <StackPanel Orientation="Horizontal">
+
+                        <ui:SymbolIcon Symbol="Add24"
+                                       FontSize="17"
+                                       Foreground="White"
+                                       Margin="0,0,7,0"/>
+
+                        <TextBlock Text="Add event"
+                                   VerticalAlignment="Center"/>
+
+                    </StackPanel>
+
+                </Button>
+
+            </Grid>
 
         </Grid>
 
-        <Border Grid.Row="2"
-                CornerRadius="12"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource Brush65303D}"
-                Background="{DynamicResource Brush26060D}"
-                ClipToBounds="True">
+       <Grid Grid.Row="3">
 
-            <ScrollViewer x:Name="CalendarScroll" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="ScheduleScroll"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
 
-                <Grid x:Name="CalendarGrid"
-                      MinWidth="700"/>
+        <StackPanel x:Name="EventsPanel"/>
 
             </ScrollViewer>
 
-        </Border>
-
     </Grid>
+
+</Grid>
+
 </UserControl>

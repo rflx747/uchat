@@ -34,12 +34,18 @@
                         </Border>
 
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavigationBorder"
-                                        Property="Opacity"
-                                        Value="0.85"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="NavigationBorder"
+                Property="Background"
+                Value="{DynamicResource BrushB51640}"/>
+    </Trigger>
+
+    <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="NavigationBorder"
+                Property="Background"
+                Value="{DynamicResource Brush68091F}"/>
+    </Trigger>
+</ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -92,7 +98,7 @@
 
                     <ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Chats" Width="120"
            Height="42"
-           Background="{DynamicResource Brush790B29}"
+           Background="{DynamicResource Brush900D30}"
            BorderThickness="0"
            Margin="6" Click="TopNavigate_Click">
     <StackPanel Orientation="Horizontal">
@@ -132,30 +138,6 @@
     </StackPanel>
 </ui:Button>
 
-<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Files" Width="110"
-           Height="42"
-           Background="Transparent"
-           BorderThickness="0"
-           Margin="6" Click="TopNavigate_Click">
-    <StackPanel Orientation="Horizontal">
-        <ui:SymbolIcon Symbol="Folder24"
-                       FontSize="20"
-                       Margin="0,0,10,0"/>
-        <TextBlock Text="Files"
-                   VerticalAlignment="Center"/>
-    </StackPanel>
-</ui:Button>
-
-
-
-
-
-
-
-
-
-
-
                 </StackPanel>
 
             </Grid>
@@ -182,81 +164,89 @@
 
     <StackPanel DockPanel.Dock="Bottom">
 
+        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                   Width="44"
+                   Height="44"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   ToolTip="Settings"
+                   Tag="Settings"
+                   Click="Navigate_Click">
+            <ui:SymbolIcon Symbol="Settings24"
+                           FontSize="23"/>
+        </ui:Button>
 
+        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                   Width="44"
+                   Height="44"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   ToolTip="Profile"
+                   Tag="Profile"
+                   Click="Navigate_Click">
+            <ui:SymbolIcon Symbol="Person24"
+                           FontSize="23"/>
+        </ui:Button>
 
-    <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44" Height="44"
-               Background="Transparent"
-               BorderThickness="0"
-               ToolTip="Profile"
-               Tag="Profile"
-               Click="Navigate_Click">
-        <ui:SymbolIcon Symbol="Person24" FontSize="23"/>
-    </ui:Button>
+       <ui:Button Style="{StaticResource NavigationButtonStyle}"
+           Width="44"
+           Height="44"
+           Padding="0"
+           Margin="0,6,0,0"
+           Background="{DynamicResource Brush900D30}"
+           Foreground="White"
+           BorderThickness="0"
+           ToolTip="Exit"
+           Click="Exit_Click">
 
+    <TextBlock Text="⏻"
+               FontSize="23"
+               Foreground="White"/>
 
+</ui:Button>
 
-    <ui:Button Width="44" Height="44"
-               Background="{DynamicResource Brush691E37}"
-               BorderThickness="0"
-               ToolTip="Exit"
-               Click="Exit_Click">
-        <StackPanel>
-            <TextBlock Text="⏻" FontSize="19"
-                       HorizontalAlignment="Center"/>
-            <TextBlock Text="Exit" FontSize="10"
-                       HorizontalAlignment="Center"/>
-        </StackPanel>
-    </ui:Button>
-
-</StackPanel>
-<ui:Button Style="{StaticResource NavigationButtonStyle}" DockPanel.Dock="Bottom"
-               Width="44"
-               Height="44"
-               Background="Transparent"
-               BorderThickness="0"
-               ToolTip="Settings" Tag="Settings" Click="Navigate_Click">
-        <ui:SymbolIcon Symbol="Settings24"
-                       FontSize="23"/>
-    </ui:Button>
+    </StackPanel>
 
     <StackPanel DockPanel.Dock="Top">
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
+        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                   Width="44"
                    Height="44"
                    Margin="0,0,0,12"
                    Background="Transparent"
                    BorderThickness="0"
-                   ToolTip="Home" Tag="Home" Click="Navigate_Click">
+                   ToolTip="Home"
+                   Tag="Home"
+                   Click="Navigate_Click">
             <ui:SymbolIcon Symbol="Home24"
                            FontSize="23"/>
         </ui:Button>
+<ui:Button Style="{StaticResource NavigationButtonStyle}"
+           Width="44"
+           Height="44"
+           Margin="0,0,0,12"
+           Background="Transparent"
+           BorderThickness="0"
+           ToolTip="Contacts"
+           Tag="Contacts"
+           Click="Navigate_Click">
+    <ui:SymbolIcon Symbol="People24"
+                   FontSize="23"/>
+</ui:Button>
+        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+           Width="44"
+           Height="44"
+           Margin="0,0,0,12"
+           Background="Transparent"
+           BorderThickness="0"
+           ToolTip="Files"
+           Tag="Files"
+           Click="Navigate_Click">
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
-                   Height="44"
-                   Margin="0,0,0,12"
-                   Background="{DynamicResource Brush900D30}"
-                   BorderThickness="0"
-                   ToolTip="Chats" Tag="Chats" Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="Chat24"
-                           FontSize="23"/>
-        </ui:Button>
+    <ui:SymbolIcon Symbol="Folder24"
+                   FontSize="23"/>
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}" Width="44"
-                   Height="44"
-                   Margin="0,0,0,12"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Contacts" Tag="Contacts" Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="People24"
-                           FontSize="23"/>
-        </ui:Button>
-
-
-
-
-
-
-
+</ui:Button>
     </StackPanel>
 
 </DockPanel>
@@ -462,34 +452,86 @@
     </Grid.RowDefinitions>
 
     <Grid Grid.Row="0" Margin="0,0,0,16">
-        <TextBlock Text="Chats"
-                   FontSize="24"
-                   FontWeight="Light"
-                   VerticalAlignment="Center"/>
 
-        <ui:Button Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Width="34"
-                   Height="34"
-                   HorizontalAlignment="Right"
-                   Margin="0,0,42,0"
-                   Background="{DynamicResource Brush900D30}"
-                   Foreground="White"
-                   BorderThickness="0"
-                   ToolTip="New chat"
-                   Click="NewChat_Click">
-            <ui:SymbolIcon Symbol="Chat24" Foreground="White"/>
-        </ui:Button>
+    <Grid.Resources>
+        <Style x:Key="ChatActionButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Background" Value="{DynamicResource Brush900D30}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
 
-        <ui:Button Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Width="34"
-                   Height="34"
-                   HorizontalAlignment="Right"
-                   Background="{DynamicResource Brush900D30}"
-                   Foreground="White"
-                   BorderThickness="0"
-                   ToolTip="Create group"
-                   Click="CreateGroup_Click">
-            <Path Data="M 2,8 L 14,8 M 8,2 L 8,14" Stroke="White" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </ui:Button>
-    </Grid>
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource BrushB51640}"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush68091F}"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Grid.Resources>
+
+    <TextBlock Text="Chats"
+               FontSize="24"
+               FontWeight="Light"
+               VerticalAlignment="Center"/>
+
+    <Button Style="{StaticResource ChatActionButtonStyle}"
+            Margin="0,0,42,0"
+            ToolTip="New chat"
+            Click="NewChat_Click">
+
+        <ui:SymbolIcon Symbol="Chat24"
+                       Foreground="White"/>
+
+    </Button>
+
+    <Button Style="{StaticResource ChatActionButtonStyle}"
+            ToolTip="Create group"
+            Click="CreateGroup_Click">
+
+        <Path Data="M 2,8 L 14,8 M 8,2 L 8,14"
+              Stroke="White"
+              StrokeThickness="1.6"
+              StrokeStartLineCap="Round"
+              StrokeEndLineCap="Round"
+              Width="15"
+              Height="15"
+              Stretch="Uniform"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"/>
+
+    </Button>
+
+</Grid>
 
     <ui:TextBox x:Name="ChatSearch"
                 Grid.Row="1"

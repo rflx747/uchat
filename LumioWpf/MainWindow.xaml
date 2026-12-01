@@ -113,49 +113,43 @@
     <Grid ClipToBounds="True">
 
 
+<Grid.Background>
+    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
+        <GradientStop Color="{DynamicResource Color430818}" Offset="0.5"/>
+        <GradientStop Color="{DynamicResource Color790B29}" Offset="1"/>
+    </LinearGradientBrush>
+</Grid.Background>
 
-        <Grid.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="{DynamicResource Color180307}" Offset="0"/>
-                <GradientStop Color="{DynamicResource Color430818}" Offset="0.5"/>
-                <GradientStop Color="{DynamicResource Color790B29}" Offset="1"/>
-            </LinearGradientBrush>
-        </Grid.Background>
+<ui:TitleBar Title="Lumio"
+             Height="32"
+             Panel.ZIndex="100"
+             VerticalAlignment="Top"
+             Background="Transparent"
+             Foreground="{DynamicResource BrushFFF5F6}"
+             ShowMinimize="True"
+             ShowMaximize="True"
+             ShowClose="True"/>
 
-        <ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
-           Width="44"
-           Height="44"
-           HorizontalAlignment="Right"
-           VerticalAlignment="Top" Margin="0,15,20,0"
-           Background="Transparent"
-           BorderThickness="0"
-           ToolTip="Switch theme"
-           Click="ThemeToggle_Click">
-    <ui:SymbolIcon x:Name="ThemeIcon"
-                   Symbol="WeatherMoon24"
-                   FontSize="24"
-                   Foreground="{DynamicResource BrushFFF5F6}"/>
-</ui:Button>
+<Viewbox Stretch="UniformToFill"
+         IsHitTestVisible="False">
 
-        <Viewbox Stretch="UniformToFill"
-                 IsHitTestVisible="False">
+    <Canvas Width="1280" Height="720">
 
-            <Canvas Width="1280" Height="720">
+        <Ellipse Width="1100"
+                 Height="1100"
+                 Canvas.Left="450"
+                 Canvas.Top="-250">
 
-                <Ellipse Width="1100"
-                         Height="1100"
-                         Canvas.Left="450"
-                         Canvas.Top="-250">
+            <Ellipse.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="{DynamicResource Color690C25}" Offset="0"/>
+                    <GradientStop Color="{DynamicResource Color23040B}" Offset="0.6"/>
+                    <GradientStop Color="{DynamicResource Color50091C}" Offset="1"/>
+                </LinearGradientBrush>
+            </Ellipse.Fill>
 
-                    <Ellipse.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="{DynamicResource Color690C25}" Offset="0"/>
-                            <GradientStop Color="{DynamicResource Color23040B}" Offset="0.6"/>
-                            <GradientStop Color="{DynamicResource Color50091C}" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Ellipse.Fill>
-
-                </Ellipse>
+        </Ellipse>
 
                 <Ellipse Width="1050"
                          Height="1050"

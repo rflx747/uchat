@@ -16,7 +16,7 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
     InitializeComponent();
-    UpdateThemeIcon();
+
     Loaded += (_, _) =>
     {
         if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
@@ -24,24 +24,11 @@ public partial class MainWindow : FluentWindow
     };
     }
 
-    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
-    {
-        Themes.ThemeManager.Toggle();
-        UpdateThemeIcon();
-    }
-
-    private void UpdateThemeIcon()
-    {
-        ThemeIcon.Symbol = Themes.ThemeManager.IsLight
-            ? SymbolRegular.WeatherSunny24
-            : SymbolRegular.WeatherMoon24;
-    }
-
-    private void ExitButton_Click(object sender, RoutedEventArgs e)
-    {
-        UchatClientService.Instance.Disconnect();
-        Close();
-    }
+  private void ExitButton_Click(object sender, RoutedEventArgs e)
+{
+    UchatClientService.Instance.Disconnect();
+    Close();
+}
 
     private void ShowRegister_Click(object sender, RoutedEventArgs e)
     {
