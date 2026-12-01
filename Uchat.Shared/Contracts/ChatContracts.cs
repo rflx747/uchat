@@ -20,3 +20,5 @@ public sealed record SendMessageRequestDto(int ChatId, string Text);
 
 // Сервер -> клиенты: новое сообщение в чате (получают все участники чата)
 public sealed record NewMessageDto(int ChatId, string Sender, string Text, DateTime SentAt);
+public sealed record GetMessagesRequestDto(int ChatId);
+public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);

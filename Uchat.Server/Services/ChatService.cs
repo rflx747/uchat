@@ -58,12 +58,40 @@ public class ChatService
 
         var chats = await db.ChatMembers
             .Where(cm => cm.UserId == userId)
-            .Join(db.Chats, cm => cm.ChatId, c => c.Id, (_, c) => c)
+            .Select(cm => cm.Chat)
             .OrderByDescending(c => c.CreatedAtUtc)
-            .Select(c => new ChatDto(c.Id, c.Title ?? string.Empty, c.IsGroup, c.IsStudyGroup))
+            .Select(c => new ChatDto(
+                c.Id,
+                c.IsGroup
+                    ? (c.Title ?? string.Empty)
+                    : (c.Members
+                        .Where(m => m.UserId != userId)
+                        .Select(m => m.User.Username)
+                        .FirstOrDefault() ?? $"Chat #{c.Id}"),
+                c.IsGroup,
+                c.IsStudyGroup))
             .ToListAsync();
 
         return new GetChatsResponseDto(true, null, chats);
+    }
+
+    public async Task<GetMessagesResponseDto> GetChatMessagesAsync(int userId, int chatId)
+    {
+        await using var db = new AppDbContext();
+
+        bool isMember = await db.ChatMembers
+            .AnyAsync(cm => cm.ChatId == chatId && cm.UserId == userId);
+
+        if (!isMember)
+            return new GetMessagesResponseDto(false, "Access denied.");
+
+        var messages = await db.Messages
+            .Where(m => m.ChatId == chatId)
+            .OrderBy(m => m.SentAtUtc)
+            .Select(m => new NewMessageDto(m.ChatId, m.Sender.Username, m.Content, m.SentAtUtc))
+            .ToListAsync();
+
+        return new GetMessagesResponseDto(true, null, chatId, messages);
     }
 
     // Находит собеседника по логину, сохраняет Chat и двух ChatMember

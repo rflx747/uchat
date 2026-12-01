@@ -184,6 +184,25 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
                 continue;
             }
+
+            if (packet.Type == PacketType.GetMessagesRequest)
+            {
+                GetMessagesResponseDto res;
+                if (session.UserId is null)
+                {
+                    res = new GetMessagesResponseDto(false, "Not authorized.");
+                }
+                else
+                {
+                    var req = packet.GetPayload<GetMessagesRequestDto>();
+                    res = req is null
+                        ? new GetMessagesResponseDto(false, "Invalid request payload.")
+                        : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId);
+                }
+
+                await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
+                continue;
+            }
             
             if (packet.Type == PacketType.CreateChatRequest)
             {

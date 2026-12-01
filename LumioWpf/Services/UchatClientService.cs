@@ -271,6 +271,10 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<GetChatsResponseDto>() is { } chatsRes)
                                     Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetResult(chatsRes);
                                 break;
+                            case PacketType.GetMessagesResponse:
+                                if (packet.GetPayload<GetMessagesResponseDto>() is { } msgRes)
+                                    Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetResult(msgRes);
+                                break;
                         }
                     }
                 }
@@ -281,6 +285,7 @@ public sealed class UchatClientService
 
             Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetCanceled();
 
             if (token.IsCancellationRequested)
             {
@@ -382,6 +387,7 @@ public sealed class UchatClientService
 
     private TaskCompletionSource<CreateGroupResponseDto>? _createGroupTcs;
     private TaskCompletionSource<GetChatsResponseDto>? _getChatsTcs;
+    private TaskCompletionSource<GetMessagesResponseDto>? _getMessagesTcs;
 
     private static void SaveToken(string token)
     {
@@ -456,6 +462,28 @@ public sealed class UchatClientService
         catch
         {
             return new GetChatsResponseDto(false, "Server response timeout.");
+        }
+    }
+    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId)
+    {
+        var tcs = new TaskCompletionSource<GetMessagesResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getMessagesTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getMessagesTcs, null);
+            return new GetMessagesResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new GetMessagesResponseDto(false, "Server response timeout.");
         }
     }
 }

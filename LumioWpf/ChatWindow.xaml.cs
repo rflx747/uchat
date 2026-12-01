@@ -238,13 +238,33 @@ public partial class ChatWindow : FluentWindow
     dialog.ShowDialog();
 }
 
-    private void ChatList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private async void ChatList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (isRefreshingChats)
             return;
 
         selectedChat = ChatList.SelectedItem as ChatEntry;
         ShowConversation();
+
+        if (selectedChat?.ChatId is int chatId && !selectedChat.IsHistoryLoaded)
+        {
+            var chat = selectedChat;
+            var res = await UchatClientService.Instance.GetMessagesAsync(chatId);
+            if (res.Success && res.Messages is not null)
+            {
+                var me = UchatClientService.Instance.CurrentUsername;
+                chat.Messages.Clear();
+                foreach (var m in res.Messages)
+                {
+                    bool isMine = string.Equals(m.Sender, me, System.StringComparison.OrdinalIgnoreCase);
+                    chat.Messages.Add(new ChatMessageItem(m.Sender, m.Text, m.SentAt.ToLocalTime(), isMine));
+                }
+                chat.IsHistoryLoaded = true;
+
+                if (ReferenceEquals(chat, selectedChat))
+                    ScrollMessagesToEnd();
+            }
+        }
     }
 
     private void ShowConversation()
@@ -315,22 +335,29 @@ public partial class ChatWindow : FluentWindow
 
             if (!res.Success || res.Chat is null)
             {
-                ShowError(res.Error ?? "Failed to create group.");
+                System.Windows.MessageBox.Show(
+                    res.Error ?? "Failed to create group.",
+                    "Error");
                 return;
             }
 
-            chats.Insert(0, new ChatEntry
+            var newGroup = new ChatEntry
             {
                 Id = res.Chat.Id,
+                ChatId = res.Chat.Id,
                 Name = res.Chat.Title,
                 Type = res.Chat.IsStudyGroup
                     ? "Study group"
-                    : "Regular group"
-            });
+                    : "Regular group",
+                IsHistoryLoaded = true
+            };
+
+            chats.Insert(0, newGroup);
 
             currentChatFilter = "All";
             ChatSearch.Text = "";
             RefreshChats();
+            ChatList.SelectedItem = newGroup;
         }
     }
 
@@ -346,6 +373,7 @@ public partial class ChatWindow : FluentWindow
             chats.Add(new ChatEntry
             {
                 Id = c.Id,
+                ChatId = c.Id,
                 Name = c.Title,
                 Type = !c.IsGroup
                     ? "Private"
@@ -449,6 +477,7 @@ public class ChatEntry : INotifyPropertyChanged
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
+    public bool IsHistoryLoaded { get; set; }
 
     public string Name
     {

@@ -20,7 +20,9 @@ public enum PacketType
     CreateChatRequest,
     ChatCreated,
     SendMessageRequest,
-    NewMessage
+    NewMessage,
+    GetMessagesRequest,
+    GetMessagesResponse
 }
 
 public class Packet
