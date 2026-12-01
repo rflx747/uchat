@@ -12,8 +12,8 @@ public sealed record GetChatsResponseDto(bool Success, string? Error = null, Lis
 // Клиент -> сервер: создать личный чат с пользователем с таким логином
 public sealed record CreateChatRequestDto(string Username);
 
-// Сервер -> клиенты: чат создан (получают оба участника)
-public sealed record ChatCreatedDto(int ChatId);
+// Сервер -> клиенту: чат создан (получают оба участника, каждому со своим Title)
+public sealed record ChatCreatedDto(int ChatId, string? Title = null);
 
 // Клиент -> сервер: отправить сообщение в чат
 public sealed record SendMessageRequestDto(int ChatId, string Text);

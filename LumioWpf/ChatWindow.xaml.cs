@@ -171,19 +171,25 @@ public partial class ChatWindow : FluentWindow
     private void OnChatCreated(ChatCreatedDto dto) =>
         Dispatcher.InvokeAsync(() =>
         {
-            var chat = System.Linq.Enumerable.FirstOrDefault(chats, c => c.ChatId == dto.ChatId);
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
             bool createdByMe = pendingChatUsername != null;
 
             if (chat == null)
             {
-                // Собеседник, создавший чат с нами, неизвестен до первого сообщения - пока показываем номер чата
                 chat = new ChatEntry
                 {
                     ChatId = dto.ChatId,
-                    Name = pendingChatUsername ?? $"Chat #{dto.ChatId}",
+                    Name = !string.IsNullOrWhiteSpace(dto.Title)
+                        ? dto.Title
+                        : (pendingChatUsername ?? $"Chat #{dto.ChatId}"),
                     Type = "Private"
                 };
-                chats.Add(chat);
+                chats.Insert(0, chat);
+            }
+            else if (!string.IsNullOrWhiteSpace(dto.Title) &&
+                    chat.Name.StartsWith("Chat #", StringComparison.Ordinal))
+            {
+                chat.Name = dto.Title;
             }
 
             pendingChatUsername = null;
@@ -197,25 +203,43 @@ public partial class ChatWindow : FluentWindow
         Dispatcher.InvokeAsync(() =>
         {
             var me = UchatClientService.Instance.CurrentUsername;
-            bool isMine = string.Equals(dto.Sender, me, System.StringComparison.OrdinalIgnoreCase);
+            bool isMine = string.Equals(dto.Sender, me, StringComparison.OrdinalIgnoreCase);
 
-            var chat = System.Linq.Enumerable.FirstOrDefault(chats, c => c.ChatId == dto.ChatId);
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
             if (chat == null)
             {
-                chat = new ChatEntry { ChatId = dto.ChatId, Name = $"Chat #{dto.ChatId}", Type = "Private" };
-                chats.Add(chat);
+                chat = new ChatEntry
+                {
+                    ChatId = dto.ChatId,
+                    Name = !isMine ? dto.Sender : $"Chat #{dto.ChatId}",
+                    Type = "Private"
+                };
+                chats.Insert(0, chat);
                 RefreshChats();
             }
 
-            // Узнаём имя собеседника по его первому сообщению
-            if (!isMine && chat.Name.StartsWith("Chat #", System.StringComparison.Ordinal))
+            // Страховка: если всё же пришло без Title, подставим имя по первому сообщению
+            if (!isMine && chat.Name.StartsWith("Chat #", StringComparison.Ordinal))
                 chat.Name = dto.Sender;
 
             chat.Messages.Add(new ChatMessageItem(dto.Sender, dto.Text, dto.SentAt.ToLocalTime(), isMine));
 
+            MoveChatToTop(chat);
+
             if (ReferenceEquals(chat, selectedChat))
                 ScrollMessagesToEnd();
         });
+
+    private void MoveChatToTop(ChatEntry chat)
+    {
+        int index = chats.IndexOf(chat);
+        if (index > 0)
+        {
+            chats.RemoveAt(index);
+            chats.Insert(0, chat);
+            RefreshChats();
+        }
+    }
 
     private void OnServerNotice(string text) =>
         Dispatcher.InvokeAsync(() =>
