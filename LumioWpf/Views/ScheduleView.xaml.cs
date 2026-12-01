@@ -31,17 +31,36 @@ public partial class ScheduleView : UserControl
         int offset = ((int)date.DayOfWeek + 6) % 7;
         return date.Date.AddDays(-offset);
     }
+private void OpenCalendar_Click(object sender, RoutedEventArgs e)
+{
+    QuickCalendar.DisplayDate = selectedDate;
+    CalendarPopup.IsOpen = true;
+}
 
-    private void Today_Click(object sender, RoutedEventArgs e)
-    {
-        selectedDate = DateTime.Today;
-        weekStart = GetMonday(selectedDate);
+private void QuickCalendar_SelectedDateChanged(
+    object sender, SelectionChangedEventArgs e)
+{
+    if (QuickCalendar.SelectedDate is not DateTime date)
+        return;
 
-        RenderWeek();
-        RenderSelectedDay();
-    }
+    selectedDate = date.Date;
+    weekStart = GetMonday(selectedDate);
 
-    private void PreviousWeek_Click(object sender, RoutedEventArgs e)
+    RenderWeek();
+    RenderSelectedDay();
+
+           CalendarPopup.IsOpen = false;
+}
+
+private void Today_Click(object sender, RoutedEventArgs e)
+{
+    selectedDate = DateTime.Today;
+    weekStart = GetMonday(selectedDate);
+
+    RenderWeek();
+    RenderSelectedDay();
+}
+        private void PreviousWeek_Click(object sender, RoutedEventArgs e)
     {
         weekStart = weekStart.AddDays(-7);
         selectedDate = selectedDate.AddDays(-7);
@@ -241,3 +260,4 @@ private void AddEvent_Click(object sender, RoutedEventArgs e)
         }
     }
 }
+

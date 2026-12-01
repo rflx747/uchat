@@ -567,13 +567,127 @@
 
     <Grid Grid.Row="3">
 
-        <ListBox x:Name="ChatList"
-                 Background="Transparent"
-                 BorderThickness="0"
-                 DisplayMemberPath="DisplayName"
-                 SelectionChanged="ChatList_SelectionChanged"/>
+        
+<ListBox x:Name="ChatList"
+         Background="Transparent"
+         BorderThickness="0"
+         Foreground="{DynamicResource BrushFFF5F6}"
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+         SelectionChanged="ChatList_SelectionChanged">
 
-        <TextBlock x:Name="EmptyChatsText"
+    <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ChatItemBorder"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}"
+                                CornerRadius="8">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChatItemBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush381019}"/>
+                            </Trigger>
+
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ChatItemBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush591426}"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ListBox.ItemContainerStyle>
+
+    <ListBox.ItemTemplate>
+        <DataTemplate>
+
+            <Grid Height="48">
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="48"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Width="44"
+                        Height="44"
+                        CornerRadius="22"
+                        Background="{DynamicResource Brush381019}"
+                        BorderBrush="{DynamicResource BrushA53C57}"
+                        BorderThickness="1"
+                        HorizontalAlignment="Left">
+
+                    <ui:SymbolIcon x:Name="ChatAvatar"
+                                   Symbol="Person24"
+                                   FontSize="23"
+                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+
+                </Border>
+
+                <StackPanel Grid.Column="1"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center">
+
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="15"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource BrushFFF5F6}"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <TextBlock Text="{Binding Type}"
+                               FontSize="12"
+                               Foreground="{DynamicResource BrushC6A4AD}"
+                               Margin="0,4,0,0"/>
+
+                </StackPanel>
+
+            </Grid>
+
+            <DataTemplate.Triggers>
+
+                <DataTrigger Binding="{Binding Type}"
+                             Value="Regular group">
+                    <Setter TargetName="ChatAvatar"
+                            Property="Symbol"
+                            Value="People24"/>
+                </DataTrigger>
+
+                <DataTrigger Binding="{Binding Type}"
+                             Value="Study group">
+                    <Setter TargetName="ChatAvatar"
+                            Property="Symbol"
+                            Value="HatGraduation24"/>
+                </DataTrigger>
+
+            </DataTemplate.Triggers>
+
+        </DataTemplate>
+    </ListBox.ItemTemplate>
+
+</ListBox>
+
+<TextBlock x:Name="EmptyChatsText"
                    Text="No chats yet"
                    Foreground="{DynamicResource BrushC6A4AD}"
                    HorizontalAlignment="Center"
@@ -627,41 +741,259 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock x:Name="ConversationTitle"
-                                       Grid.Row="0"
-                                       FontSize="22"
-                                       FontWeight="Light"
-                                       Margin="0,0,0,12"/>
+                          
+<Border Grid.Row="0"
+        BorderBrush="{DynamicResource Brush65303D}"
+        BorderThickness="0,0,0,1"
+        Padding="0,0,0,10"
+        Margin="0,0,0,8">
 
-                            <ListBox x:Name="MessagesList"
-                                     Grid.Row="1"
-                                     Background="Transparent"
-                                     BorderThickness="0"
-                                     DisplayMemberPath="Display"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+    <Grid Height="44">
 
-                            <Grid Grid.Row="2" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
 
-                                <ui:TextBox x:Name="MessageInput"
-                                            Grid.Column="0"
-                                            Height="42"
-                                            PlaceholderText="Write a message"
-                                            KeyDown="MessageInput_KeyDown"/>
+        <Border Width="42"
+                Height="42"
+                CornerRadius="21"
+                Background="{DynamicResource Brush381019}"
+                BorderBrush="{DynamicResource BrushA53C57}"
+                BorderThickness="1">
 
-                                <ui:Button Grid.Column="1"
-                                           Content="Send"
-                                           Height="42"
-                                           Margin="10,0,0,0"
-                                           Background="{DynamicResource Brush900D30}"
-                                           Foreground="White"
-                                           BorderThickness="0"
-                                           Click="SendMessage_Click"/>
+            <ui:SymbolIcon Symbol="Chat24"
+                           FontSize="22"
+                           Foreground="{DynamicResource BrushFFF5F6}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"/>
+
+        </Border>
+
+        <TextBlock x:Name="ConversationTitle"
+                   Grid.Column="1"
+                   FontSize="19"
+                   FontWeight="Medium"
+                   Margin="12,0"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center"/>
+
+        <StackPanel Grid.Column="2"
+                    Orientation="Horizontal">
+
+            <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                       Width="36"
+                       Height="36"
+                       Background="Transparent"
+                       ToolTip="Search messages"
+                       IsEnabled="False">
+<ui:SymbolIcon Symbol="Search24"
+               FontSize="20"
+               Foreground="{DynamicResource BrushFFF5F6}"/>
+            </ui:Button>
+
+            <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                       Width="36"
+                       Height="36"
+                       Background="Transparent"
+                       ToolTip="Chat options"
+                       IsEnabled="False">
+
+        <ui:SymbolIcon Symbol="MoreVertical24"
+               FontSize="22"
+               Foreground="{DynamicResource BrushFFF5F6}"/>
+
+            </ui:Button>
+
+        </StackPanel>
+
+    </Grid>
+
+</Border>
+
+
+                            
+<ListBox x:Name="MessagesList"
+         Grid.Row="1"
+         Background="Transparent"
+         BorderThickness="0"
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+         ScrollViewer.VerticalScrollBarVisibility="Auto">
+
+    <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,3,0,3"/>
+            <Setter Property="Background" Value="Transparent"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ListBox.ItemContainerStyle>
+
+    <ListBox.ItemTemplate>
+        <DataTemplate>
+
+            <Grid Margin="4,2,4,2">
+
+                <Border x:Name="MessageBubble"
+                        HorizontalAlignment="Left"
+                        Background="{DynamicResource Brush381019}"
+                        BorderBrush="{DynamicResource Brush65303D}"
+                        BorderThickness="1"
+                        CornerRadius="12,12,12,3"
+                        Padding="13,9"
+                        MaxWidth="340">
+
+                    <StackPanel>
+
+                        <TextBlock x:Name="SenderName"
+                                   Text="{Binding Sender}"
+                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,5"/>
+
+                        <TextBlock x:Name="MessageText"
+                                   Text="{Binding Text}"
+                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                   FontSize="15"
+                                   TextWrapping="Wrap"/>
+
+                        <TextBlock x:Name="MessageTime"
+                                   Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
+                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                   FontSize="11"
+                                   HorizontalAlignment="Right"
+                                   Margin="15,5,0,0"/>
+
+                    </StackPanel>
+
+                </Border>
+
+            </Grid>
+
+            <DataTemplate.Triggers>
+
+                <DataTrigger Binding="{Binding IsMine}" Value="True">
+
+                    <Setter TargetName="MessageBubble"
+                            Property="HorizontalAlignment"
+                            Value="Right"/>
+
+                    <Setter TargetName="MessageBubble"
+                            Property="Background"
+                            Value="{DynamicResource Brush900D30}"/>
+
+                    <Setter TargetName="MessageBubble"
+                            Property="BorderThickness"
+                            Value="0"/>
+
+                    <Setter TargetName="MessageBubble"
+                            Property="CornerRadius"
+                            Value="12,12,3,12"/>
+
+                    <Setter TargetName="SenderName"
+                            Property="Visibility"
+                            Value="Collapsed"/>
+
+                    <Setter TargetName="MessageText"
+                            Property="Foreground"
+                            Value="White"/>
+
+                    <Setter TargetName="MessageTime"
+                            Property="Foreground"
+                            Value="#E6E6EE"/>
+
+                </DataTrigger>
+
+            </DataTemplate.Triggers>
+
+        </DataTemplate>
+    </ListBox.ItemTemplate>
+
+</ListBox>
+
+
+                            
+<Border Grid.Row="2"
+        BorderBrush="{DynamicResource Brush65303D}"
+        BorderThickness="0,1,0,0"
+        Padding="0,10,0,0"
+        Margin="0,8,0,0">
+
+    <Grid>
+
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <ui:Button Grid.Column="0"
+                   Style="{StaticResource NavigationButtonStyle}"
+                   Width="38"
+                   Height="42"
+                   Background="Transparent"
+                   Margin="0,0,6,0"
+                ToolTip="Attach file"
+Click="AttachFile_Click">
+
+            <ui:SymbolIcon Symbol="Attach24"
+                           FontSize="23"
+                           Foreground="{DynamicResource BrushC6A4AD}"/>
+
+        </ui:Button>
+
+        <ui:TextBox x:Name="MessageInput"
+                    Grid.Column="1"
+                    Height="42"
+                    PlaceholderText="Write a message..."
+                    KeyDown="MessageInput_KeyDown"/>
+
+        <ui:Button Grid.Column="2"
+                   Style="{StaticResource NavigationButtonStyle}"
+                   Width="38"
+                   Height="42"
+                   Margin="6,0"
+                   Background="Transparent"
+                   ToolTip="Emoji and stickers"
+                   IsEnabled="False">
+
+            <ui:SymbolIcon Symbol="Emoji24"
+                           FontSize="23"
+                           Foreground="{DynamicResource BrushC6A4AD}"/>
+
+        </ui:Button>
+
+        <ui:Button Grid.Column="3"
+                   Style="{StaticResource NavigationButtonStyle}"
+                   Width="44"
+                   Height="42"
+                   Background="{DynamicResource Brush900D30}"
+                   Foreground="White"
+                   ToolTip="Send message"
+                   Click="SendMessage_Click">
+
+            <ui:SymbolIcon Symbol="Send24"
+                           FontSize="22"
+                           Foreground="White"/>
+
+        </ui:Button>
+
+    </Grid>
+
+</Border>
+
                             </Grid>
-                        </Grid>
                         </Grid>
 
                     </Border>

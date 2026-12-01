@@ -433,7 +433,23 @@ public partial class ChatWindow : FluentWindow
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
+private string? selectedAttachmentPath;
 
+private void AttachFile_Click(object sender, RoutedEventArgs e)
+{
+    var dialog = new Microsoft.Win32.OpenFileDialog
+    {
+        Title = "Attach file",
+        Filter = "All files (*.*)|*.*",
+        Multiselect = false,
+        CheckFileExists = true
+    };
+
+    if (dialog.ShowDialog(this) == true)
+    {
+        selectedAttachmentPath = dialog.FileName;
+    }
+}
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         Application.Current.Shutdown();
