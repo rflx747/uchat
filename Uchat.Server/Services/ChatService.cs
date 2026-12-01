@@ -56,21 +56,56 @@ public class ChatService
     {
         await using var db = new AppDbContext();
 
-        var chats = await db.ChatMembers
-            .Where(cm => cm.UserId == userId)
-            .Select(cm => cm.Chat)
-            .OrderByDescending(c => c.CreatedAtUtc)
-            .Select(c => new ChatDto(
+        var rawChats = await db.Chats
+            .Where(c => c.Members.Any(m => m.UserId == userId))
+            .Select(c => new
+            {
                 c.Id,
-                c.IsGroup
-                    ? (c.Title ?? string.Empty)
-                    : (c.Members
-                        .Where(m => m.UserId != userId)
-                        .Select(m => m.User.Username)
-                        .FirstOrDefault() ?? $"Chat #{c.Id}"),
+                c.Title,
                 c.IsGroup,
-                c.IsStudyGroup))
+                c.IsStudyGroup,
+                c.CreatedAtUtc,
+                OtherUserId = c.Members
+                    .Where(m => m.UserId != userId)
+                    .Select(m => m.UserId)
+                    .FirstOrDefault()
+            })
             .ToListAsync();
+
+        var chatIds = rawChats.Select(c => c.Id).ToList();
+
+        var lastMessageTimes = await db.Messages
+            .Where(m => chatIds.Contains(m.ChatId))
+            .GroupBy(m => m.ChatId)
+            .Select(g => new { ChatId = g.Key, LastSentAt = g.Max(m => m.SentAtUtc) })
+            .ToDictionaryAsync(x => x.ChatId, x => x.LastSentAt);
+
+        var otherUserIds = rawChats
+            .Where(c => !c.IsGroup && c.OtherUserId != 0)
+            .Select(c => c.OtherUserId)
+            .Distinct()
+            .ToList();
+
+        var usernames = await db.Users
+            .Where(u => otherUserIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Username);
+
+        var chats = rawChats
+            .OrderByDescending(c =>
+                lastMessageTimes.TryGetValue(c.Id, out var lastSentAt)
+                    ? lastSentAt
+                    : c.CreatedAtUtc)
+            .Select(c =>
+            {
+                var title = (c.IsGroup
+                ? c.Title
+                : (usernames.TryGetValue(c.OtherUserId, out var partnerName)
+                    ? partnerName
+                    : c.Title)) ?? $"Chat #{c.Id}";
+
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup);
+            })
+            .ToList();
 
         return new GetChatsResponseDto(true, null, chats);
     }
@@ -120,8 +155,7 @@ public class ChatService
             .FirstOrDefaultAsync();
 
         if (existingChatId is int existingId)
-            return new(new ChatCreatedResult(new ChatCreatedDto(existingId), [userId, partner.Id]), null);
-
+            return new(new ChatCreatedResult(new ChatCreatedDto(existingId, partner.Username), [userId, partner.Id]), null);
         var chat = new Chat
         {
             IsGroup = false,
@@ -133,7 +167,7 @@ public class ChatService
         db.Chats.Add(chat);
         await db.SaveChangesAsync();
 
-        return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id), [userId, partner.Id]), null);
+        return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id, partner.Username), [userId, partner.Id]), null);
     }
 
     // Проверяет, что отправитель — участник чата, и сохраняет Message

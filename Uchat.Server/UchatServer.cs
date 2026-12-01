@@ -226,8 +226,12 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         continue;
                     }
 
-                    await SendToUsersAsync(sessions, res.Value!.MemberIds,
-                        Packet.Create(PacketType.ChatCreated, res.Value.Dto));
+                    foreach (var memberId in res.Value!.MemberIds)
+                    {
+                        var title = memberId == userId ? res.Value.Dto.Title : session.Username;
+                        await SendToUsersAsync(sessions, [memberId],
+                            Packet.Create(PacketType.ChatCreated, new ChatCreatedDto(res.Value.Dto.ChatId, title)));
+                    }
                     continue;
                 }
 
