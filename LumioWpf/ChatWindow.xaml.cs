@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -300,6 +300,28 @@ private async System.Threading.Tasks.Task OpenChatAsync(ChatEntry? chatEntry)
         // Серверные чаты имеют ChatId; локально созданные группы пока без переписки
         bool hasConversation = selectedChat?.ChatId != null;
 
+        ChatInformationContent.DataContext = selectedChat;
+
+        ChatInformationContent.IsEnabled = hasConversation;
+
+        InfoAvatar.Symbol = selectedChat?.Type switch
+        {
+            "Study group" => SymbolRegular.HatGraduation24,
+            "Regular group" => SymbolRegular.People24,
+            _ => SymbolRegular.Person24
+        };
+
+        InfoMembers.Visibility =
+            selectedChat != null && selectedChat.Type != "Private"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        InfoNotificationStatus.Text = selectedChat == null
+            ? "Select a chat"
+            : selectedChat.IsMuted
+                ? "Muted (local)"
+                : "Enabled";
+
         NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
         ConversationPanel.Visibility = hasConversation ? Visibility.Visible : Visibility.Collapsed;
 
@@ -434,6 +456,7 @@ private async System.Threading.Tasks.Task OpenChatAsync(ChatEntry? chatEntry)
             return;
 
         var filtered = System.Linq.Enumerable.Where(chats, chat =>
+            !chat.IsPinned &&
     
             (currentChatFilter == "All" ||
              (currentChatFilter == "Private" && chat.Type == "Private") ||
@@ -518,6 +541,22 @@ private void ChatContextMenu_Opening(
 
         string header = item.Header?.ToString() ?? "";
 
+        if (header == "Rename group")
+        {
+            item.Visibility = chat.Type == "Private"
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            item.Click -= RenameGroup_Click;
+            item.Click += RenameGroup_Click;
+        }
+
+        if (header == "Delete chat")
+        {
+            item.Click -= DeleteChat_Click;
+            item.Click += DeleteChat_Click;
+        }
+
         if (header == "Pin chat" || header == "Unpin chat")
         {
             item.Header = chat.IsPinned ? "Unpin chat" : "Pin chat";
@@ -571,6 +610,9 @@ private void MuteChat_Click(object sender, RoutedEventArgs e)
         return;
 
     chat.IsMuted = !chat.IsMuted;
+    RefreshChatInformation();
+    RefreshChats();
+    RefreshPinnedChats();
 }
 
 private async void PinnedChat_Click(object sender, RoutedEventArgs e)
@@ -714,4 +756,3 @@ public class ChatMessageItem(string sender, string text, System.DateTime sentAt,
 
     public string Display => $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: {Text}";
 }
-
