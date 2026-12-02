@@ -21,6 +21,10 @@ public sealed record AddMemberResult(
     string? ChatTitle = null,
     bool IsStudyGroup = false);
 
+public sealed record RenameGroupResult(
+    RenameGroupResponseDto Response,
+    int[]? MemberIds = null);
+
 public class ChatService
 {
     private const int MaxMessageLength = 4000;
@@ -271,5 +275,34 @@ public class ChatService
             .ToListAsync();
 
         return new GetGroupMembersResponseDto(true, null, members);
+    }
+
+    public async Task<RenameGroupResult> RenameGroupAsync(int requesterId, RenameGroupRequestDto req)
+    {
+        var title = req.NewTitle?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(title))
+            return new(new RenameGroupResponseDto(false, "Group name cannot be empty."));
+
+        if (title.Length > 60)
+            return new(new RenameGroupResponseDto(false, "Group name is too long (max 60)."));
+
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId && c.IsGroup);
+        if (chat is null)
+            return new(new RenameGroupResponseDto(false, "Group not found."));
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(requesterId))
+            return new(new RenameGroupResponseDto(false, "You are not a member of this group."));
+
+        chat.Title = title;
+        await db.SaveChangesAsync();
+
+        return new(new RenameGroupResponseDto(true, null, title), memberIds);
     }
 }

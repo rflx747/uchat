@@ -26,7 +26,10 @@ public enum PacketType
     AddGroupMemberRequest,
     AddGroupMemberResponse,
     GetGroupMembersRequest,
-    GetGroupMembersResponse
+    GetGroupMembersResponse,
+    RenameGroupRequest,
+    RenameGroupResponse,
+    GroupRenamed
 }
 
 public class Packet

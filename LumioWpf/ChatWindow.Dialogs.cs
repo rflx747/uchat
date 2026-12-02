@@ -232,6 +232,9 @@ public partial class ChatWindow
 
     private void ShowRenameDialog(ChatEntry chat)
     {
+        if (chat.ChatId is not int chatId)
+            return;
+
         var dialog = CreateChatDialog(
             "Rename group",
             "Enter a new name for this group.",
@@ -243,11 +246,21 @@ public partial class ChatWindow
             Height = 40,
             FontSize = 15,
             Padding = new Thickness(10, 6, 10, 6),
-            Margin = new Thickness(0, 0, 0, 20)
+            Margin = new Thickness(0, 0, 0, 8)
         };
 
         ApplyChatTheme(input);
         panel.Children.Add(input);
+
+        var errorText = new TextBlock
+        {
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFF718D");
+        panel.Children.Add(errorText);
 
         var buttons = new StackPanel
         {
@@ -259,8 +272,43 @@ public partial class ChatWindow
         cancel.IsCancel = true;
 
         var save = CreateDialogButton("Save", true);
-        save.IsEnabled = false;
-        save.ToolTip = "Server integration required";
+        save.IsDefault = true;
+        save.Click += async (_, _) =>
+        {
+            string newTitle = input.Text.Trim();
+            if (string.IsNullOrEmpty(newTitle))
+            {
+                errorText.Text = "Group name cannot be empty.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (newTitle == chat.Name)
+            {
+                dialog.Close();
+                return;
+            }
+
+            save.IsEnabled = false;
+            try
+            {
+                var res = await UchatClientService.Instance.RenameGroupAsync(chatId, newTitle);
+                if (!res.Success)
+                {
+                    errorText.Text = res.Error ?? "Failed to rename group.";
+                    errorText.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                chat.Name = res.NewTitle ?? newTitle;
+                RefreshPinnedChats();
+                dialog.Close();
+            }
+            finally
+            {
+                save.IsEnabled = true;
+            }
+        };
 
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);

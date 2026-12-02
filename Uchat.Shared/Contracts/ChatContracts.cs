@@ -42,3 +42,12 @@ public sealed record GetGroupMembersResponseDto(
     bool Success,
     string? Error = null,
     List<GroupMemberDto>? Members = null);
+
+public sealed record RenameGroupRequestDto(int ChatId, string NewTitle);
+
+public sealed record RenameGroupResponseDto(
+    bool Success,
+    string? Error = null,
+    string? NewTitle = null);
+
+public sealed record GroupRenamedDto(int ChatId, string NewTitle);

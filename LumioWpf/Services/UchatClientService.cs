@@ -18,6 +18,7 @@ public sealed class UchatClientService
     // События от сервера. Вызываются из фонового потока - в UI их нужно переводить через Dispatcher.
     public event Action<ChatCreatedDto>? ChatCreated;
     public event Action<NewMessageDto>? NewMessage;
+    public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
@@ -284,6 +285,15 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<GetGroupMembersResponseDto>() is { } membersRes)
                                     Interlocked.Exchange(ref _getGroupMembersTcs, null)?.TrySetResult(membersRes);
                                 break;
+                            case PacketType.RenameGroupResponse:
+                                if (packet.GetPayload<RenameGroupResponseDto>() is { } renameRes)
+                                    Interlocked.Exchange(ref _renameGroupTcs, null)?.TrySetResult(renameRes);
+                                break;
+
+                            case PacketType.GroupRenamed:
+                                if (packet.GetPayload<GroupRenamedDto>() is { } groupRenamed)
+                                    GroupRenamed?.Invoke(groupRenamed);
+                                break;
                         }
                     }
                 }
@@ -297,6 +307,7 @@ public sealed class UchatClientService
             Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _addGroupMemberTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getGroupMembersTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _renameGroupTcs, null)?.TrySetCanceled();
 
             if (token.IsCancellationRequested)
             {
@@ -548,6 +559,33 @@ public sealed class UchatClientService
         catch
         {
             return new GetGroupMembersResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    private TaskCompletionSource<RenameGroupResponseDto>? _renameGroupTcs;
+
+    public async Task<RenameGroupResponseDto> RenameGroupAsync(int chatId, string newTitle)
+    {
+        var tcs = new TaskCompletionSource<RenameGroupResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _renameGroupTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.RenameGroupRequest,
+            new RenameGroupRequestDto(chatId, newTitle));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _renameGroupTcs, null);
+            return new RenameGroupResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new RenameGroupResponseDto(false, "Server response timeout.");
         }
     }
 }

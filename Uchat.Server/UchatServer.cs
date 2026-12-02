@@ -226,6 +226,38 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 continue;
             }
 
+            if (packet.Type == PacketType.RenameGroupRequest)
+            {
+                RenameGroupResponseDto res;
+                if (session.UserId is not int userId)
+                {
+                    res = new RenameGroupResponseDto(false, "Not authorized.");
+                }
+                else
+                {
+                    var req = packet.GetPayload<RenameGroupRequestDto>();
+                    if (req is null)
+                    {
+                        res = new RenameGroupResponseDto(false, "Invalid request payload.");
+                    }
+                    else
+                    {
+                        var renameRes = await chatService.RenameGroupAsync(userId, req);
+                        res = renameRes.Response;
+
+                        if (res.Success && renameRes.MemberIds is { Length: > 0 } memberIds)
+                        {
+                            await SendToUsersAsync(sessions, memberIds,
+                                Packet.Create(PacketType.GroupRenamed,
+                                    new GroupRenamedDto(req.ChatId, res.NewTitle!)));
+                        }
+                    }
+                }
+
+                await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse, res));
+                continue;
+            }
+
             if (packet.Type == PacketType.GetChatsRequest)
             {
                 var res = session.UserId is null

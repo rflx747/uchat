@@ -86,8 +86,6 @@ public partial class ChatWindow
             AddMenuAction(menu, "Rename group",
                 () => ShowRenameDialog(chat));
         }
-    AddMenuAction(menu, "Rename group",
-        () => ShowRenameDialog(chat));
 
 menu.Items.Add(new Separator());
 
