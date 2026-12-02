@@ -5,11 +5,13 @@ namespace LumioWpf;
 
 public partial class AddEventWindow : Window
 {
-    public AddEventWindow(DateTime selectedDate)
+    public DateTime EventDate { get; }
+
+public AddEventWindow(DateTime selectedDate)
     {
         InitializeComponent();
 
-        EventDateInput.SelectedDate = selectedDate.Date;
+        EventDate = selectedDate.Date;
 
         for (int hour = 0; hour < 24; hour++)
         {

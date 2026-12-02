@@ -89,29 +89,7 @@
 
                 <Grid Margin="0,0,0,22">
 
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="58"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <Border Width="46"
-                            Height="46"
-                            CornerRadius="10"
-                            Background="{DynamicResource Brush381019}"
-                            BorderBrush="{DynamicResource Brush65303D}"
-                            BorderThickness="1"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center">
-
-                        <ui:SymbolIcon Symbol="CalendarMonth24"
-                                       FontSize="25"
-                                       Foreground="{DynamicResource BrushFFF5F6}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
-
-                    </Border>
-
-                    <StackPanel Grid.Column="1">
+                   <StackPanel>
 
                         <TextBlock Text="Add event"
                                    FontSize="29"
@@ -136,19 +114,6 @@
                 <ui:TextBox x:Name="EventNameInput"
                             Height="40"
                             PlaceholderText="Enter event name"
-                            Margin="0,0,0,16"/>
-
-                <TextBlock Text="Date"
-                           Style="{StaticResource FieldLabelStyle}"/>
-
-                <DatePicker x:Name="EventDateInput"
-                            Height="40"
-                            FontSize="14"
-                            Foreground="{DynamicResource BrushFFF5F6}"
-                            Background="{DynamicResource Brush381019}"
-                            BorderBrush="{DynamicResource Brush65303D}"
-                            SelectedDateFormat="Long"
-                            Language="en-GB"
                             Margin="0,0,0,16"/>
 
                 <Grid Margin="0,0,0,16">

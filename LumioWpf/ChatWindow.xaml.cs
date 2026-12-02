@@ -267,9 +267,13 @@ public partial class ChatWindow : FluentWindow
         if (isRefreshingChats)
             return;
 
-        selectedChat = ChatList.SelectedItem as ChatEntry;
-        ShowConversation();
+      await OpenChatAsync(ChatList.SelectedItem as ChatEntry);
+}
 
+private async System.Threading.Tasks.Task OpenChatAsync(ChatEntry? chatEntry)
+{
+    selectedChat = chatEntry;
+    ShowConversation();
         if (selectedChat?.ChatId is int chatId && !selectedChat.IsHistoryLoaded)
         {
             var chat = selectedChat;
@@ -430,6 +434,7 @@ public partial class ChatWindow : FluentWindow
             return;
 
         var filtered = System.Linq.Enumerable.Where(chats, chat =>
+    
             (currentChatFilter == "All" ||
              (currentChatFilter == "Private" && chat.Type == "Private") ||
              (currentChatFilter == "Groups" && chat.Type != "Private"))
@@ -457,6 +462,160 @@ public partial class ChatWindow : FluentWindow
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
+private void RefreshPinnedChats()
+{
+    var pinned = new ObservableCollection<PinnedChat>();
+
+    foreach (var chat in chats)
+    {
+        if (!chat.IsPinned)
+            continue;
+
+        var icon = chat.Type switch
+        {
+            "Study group" => SymbolRegular.HatGraduation24,
+            "Regular group" => SymbolRegular.People24,
+            _ => SymbolRegular.Person24
+        };
+
+        pinned.Add(new PinnedChat(chat.Name, icon, false)
+        {
+            Chat = chat
+        });
+    }
+
+    PinnedChatsList.ItemsSource = pinned;
+
+    PinnedChatsPanel.Visibility = pinned.Count > 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+}
+private void ChatContextMenu_Opening(
+    object sender,
+    System.Windows.Controls.ContextMenuEventArgs e)
+{
+    if (sender is not FrameworkElement container ||
+        container.ContextMenu is not System.Windows.Controls.ContextMenu menu)
+        return;
+
+    ChatEntry? chat = container.DataContext switch
+    {
+        ChatEntry entry => entry,
+        PinnedChat pinned => pinned.Chat,
+        _ => null
+    };
+
+    if (chat == null)
+        return;
+
+    menu.PlacementTarget = container;
+    menu.DataContext = chat;
+
+    foreach (var entry in menu.Items)
+    {
+        if (entry is not System.Windows.Controls.MenuItem item)
+            continue;
+
+        string header = item.Header?.ToString() ?? "";
+
+        if (header == "Pin chat" || header == "Unpin chat")
+        {
+            item.Header = chat.IsPinned ? "Unpin chat" : "Pin chat";
+            item.Click -= PinChat_Click;
+            item.Click += PinChat_Click;
+        }
+        else if (header == "Mute notifications" ||
+                 header == "Unmute notifications")
+        {
+            item.Header = chat.IsMuted
+                ? "Unmute notifications"
+                : "Mute notifications";
+
+            item.Click -= MuteChat_Click;
+            item.Click += MuteChat_Click;
+        }
+    }
+}
+
+private ChatEntry? GetMenuChat(object sender)
+{
+    if (sender is System.Windows.Controls.MenuItem item &&
+        System.Windows.Controls.ItemsControl
+            .ItemsControlFromItemContainer(item)
+            is System.Windows.Controls.ContextMenu menu)
+    {
+        return menu.DataContext as ChatEntry;
+    }
+
+    return null;
+}
+
+private void PinChat_Click(object sender, RoutedEventArgs e)
+{
+    var chat = GetMenuChat(sender);
+
+    if (chat == null)
+        return;
+
+    chat.IsPinned = !chat.IsPinned;
+
+    RefreshChats();
+    RefreshPinnedChats();
+}
+
+private void MuteChat_Click(object sender, RoutedEventArgs e)
+{
+    var chat = GetMenuChat(sender);
+
+    if (chat == null)
+        return;
+
+    chat.IsMuted = !chat.IsMuted;
+}
+
+private async void PinnedChat_Click(object sender, RoutedEventArgs e)
+{
+    if (sender is FrameworkElement element &&
+        element.DataContext is PinnedChat pinned &&
+        pinned.Chat is ChatEntry chat)
+    {
+        isRefreshingChats = true;
+
+        try
+        {
+            ChatList.SelectedItem = null;
+        }
+        finally
+        {
+            isRefreshingChats = false;
+        }
+
+        await OpenChatAsync(chat);
+    }
+}
+
+private bool isChatInfoExpanded = true;
+
+private void ToggleChatInfo_Click(object sender, RoutedEventArgs e)
+{
+    isChatInfoExpanded = !isChatInfoExpanded;
+
+    ChatInformationColumn.Width = new GridLength(
+        isChatInfoExpanded ? 260 : 48);
+
+    ChatInformationContent.Visibility = isChatInfoExpanded
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+    ChatInfoArrow.Symbol = isChatInfoExpanded
+        ? SymbolRegular.ChevronRight24
+        : SymbolRegular.ChevronLeft24;
+
+    ToggleChatInfoButton.ToolTip = isChatInfoExpanded
+        ? "Collapse panel"
+        : "Expand panel";
+}
+
 private string? selectedAttachmentPath;
 
 private void AttachFile_Click(object sender, RoutedEventArgs e)
@@ -483,6 +642,7 @@ private void AttachFile_Click(object sender, RoutedEventArgs e)
 
 public class PinnedChat
 {
+    public ChatEntry? Chat { get; set; }
     public string Name { get; }
     public SymbolRegular Icon { get; }
     public Visibility Online { get; }
@@ -517,7 +677,9 @@ public class ChatEntry : INotifyPropertyChanged
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
-    public bool IsHistoryLoaded { get; set; }
+  public bool IsHistoryLoaded { get; set; }
+public bool IsPinned { get; set; }
+public bool IsMuted { get; set; }
 
     public string Name
     {
@@ -526,6 +688,7 @@ public class ChatEntry : INotifyPropertyChanged
         {
             if (name == value)
                 return;
+
 
             name = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
@@ -551,3 +714,4 @@ public class ChatMessageItem(string sender, string text, System.DateTime sentAt,
 
     public string Display => $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: {Text}";
 }
+
