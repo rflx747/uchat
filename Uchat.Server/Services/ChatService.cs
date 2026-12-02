@@ -15,6 +15,12 @@ public sealed record ChatCreatedResult(ChatCreatedDto Dto, int[] MemberIds);
 
 public sealed record NewMessageResult(NewMessageDto Dto, int[] MemberIds);
 
+public sealed record AddMemberResult(
+    AddGroupMemberResponseDto Response,
+    int? AddedUserId = null,
+    string? ChatTitle = null,
+    bool IsStudyGroup = false);
+
 public class ChatService
 {
     private const int MaxMessageLength = 4000;
@@ -202,5 +208,68 @@ public class ChatService
 
         var result = new NewMessageDto(message.ChatId, username, message.Content, message.SentAtUtc);
         return new(new NewMessageResult(result, memberIds), null);
+    }
+
+    public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req)
+    {
+        var login = req.Username?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(login))
+            return new(new AddGroupMemberResponseDto(false, "Enter a username."));
+
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId && c.IsGroup);
+        if (chat is null)
+            return new(new AddGroupMemberResponseDto(false, "Group not found."));
+
+        bool isRequesterMember = await db.ChatMembers
+            .AnyAsync(cm => cm.ChatId == req.ChatId && cm.UserId == requesterId);
+        if (!isRequesterMember)
+            return new(new AddGroupMemberResponseDto(false, "You are not a member of this group."));
+
+        var loginLower = login.ToLower();
+        var targetUser = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == loginLower);
+        if (targetUser is null)
+            return new(new AddGroupMemberResponseDto(false, $"User '{login}' not found."));
+
+        bool alreadyMember = await db.ChatMembers
+            .AnyAsync(cm => cm.ChatId == req.ChatId && cm.UserId == targetUser.Id);
+        if (alreadyMember)
+            return new(new AddGroupMemberResponseDto(false, $"User '{targetUser.Username}' is already in this group."));
+
+        var member = new ChatMember
+        {
+            ChatId = req.ChatId,
+            UserId = targetUser.Id,
+            JoinedAtUtc = DateTime.UtcNow
+        };
+
+        db.ChatMembers.Add(member);
+        await db.SaveChangesAsync();
+
+        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc);
+        return new AddMemberResult(
+            new AddGroupMemberResponseDto(true, null, memberDto),
+            targetUser.Id,
+            chat.Title,
+            chat.IsStudyGroup);
+    }
+
+    public async Task<GetGroupMembersResponseDto> GetGroupMembersAsync(int requesterId, int chatId)
+    {
+        await using var db = new AppDbContext();
+
+        bool isMember = await db.ChatMembers
+            .AnyAsync(cm => cm.ChatId == chatId && cm.UserId == requesterId);
+        if (!isMember)
+            return new GetGroupMembersResponseDto(false, "Access denied.");
+
+        var members = await db.ChatMembers
+            .Where(cm => cm.ChatId == chatId)
+            .OrderBy(cm => cm.JoinedAtUtc)
+            .Select(cm => new GroupMemberDto(cm.UserId, cm.User.Username, cm.JoinedAtUtc))
+            .ToListAsync();
+
+        return new GetGroupMembersResponseDto(true, null, members);
     }
 }

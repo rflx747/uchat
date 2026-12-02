@@ -13,7 +13,11 @@ public sealed record GetChatsResponseDto(bool Success, string? Error = null, Lis
 public sealed record CreateChatRequestDto(string Username);
 
 // Сервер -> клиенту: чат создан (получают оба участника, каждому со своим Title)
-public sealed record ChatCreatedDto(int ChatId, string? Title = null);
+public sealed record ChatCreatedDto(
+    int ChatId,
+    string? Title = null,
+    bool IsGroup = false,
+    bool IsStudyGroup = false);
 
 // Клиент -> сервер: отправить сообщение в чат
 public sealed record SendMessageRequestDto(int ChatId, string Text);
@@ -22,3 +26,19 @@ public sealed record SendMessageRequestDto(int ChatId, string Text);
 public sealed record NewMessageDto(int ChatId, string Sender, string Text, DateTime SentAt);
 public sealed record GetMessagesRequestDto(int ChatId);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
+
+public sealed record GroupMemberDto(int UserId, string Username, DateTime JoinedAtUtc);
+
+public sealed record AddGroupMemberRequestDto(int ChatId, string Username);
+
+public sealed record AddGroupMemberResponseDto(
+    bool Success,
+    string? Error = null,
+    GroupMemberDto? Member = null);
+
+public sealed record GetGroupMembersRequestDto(int ChatId);
+
+public sealed record GetGroupMembersResponseDto(
+    bool Success,
+    string? Error = null,
+    List<GroupMemberDto>? Members = null);

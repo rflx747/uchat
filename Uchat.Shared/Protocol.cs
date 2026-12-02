@@ -22,7 +22,11 @@ public enum PacketType
     SendMessageRequest,
     NewMessage,
     GetMessagesRequest,
-    GetMessagesResponse
+    GetMessagesResponse,
+    AddGroupMemberRequest,
+    AddGroupMemberResponse,
+    GetGroupMembersRequest,
+    GetGroupMembersResponse
 }
 
 public class Packet

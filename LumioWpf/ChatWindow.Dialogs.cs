@@ -2,6 +2,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LumioWpf.Services;
+using Uchat.Shared.Contracts;
 
 namespace LumioWpf;
 
@@ -136,6 +138,12 @@ public partial class ChatWindow
     {
         if (selectedChat == null)
             return;
+
+        if (section == "Members")
+        {
+            _ = ShowGroupMembersDialogAsync(selectedChat);
+            return;
+        }
 
         string description = section switch
         {
@@ -325,6 +333,185 @@ public partial class ChatWindow
 
         if (chat != null)
             ShowDeleteDialog(chat);
+    }
+
+    private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var dialog = CreateChatDialog(
+            "Members", chat.Name, out var panel);
+        dialog.Height = 420;
+
+        var statusText = new TextBlock
+        {
+            Text = "Loading members...",
+            TextAlignment = TextAlignment.Center,
+            FontSize = 14,
+            Margin = new Thickness(0, 20, 0, 20)
+        };
+        statusText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+        panel.Children.Add(statusText);
+
+        var membersList = new ListBox
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            MaxHeight = 200,
+            Visibility = Visibility.Collapsed
+        };
+        panel.Children.Add(membersList);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var addBtn = CreateDialogButton("Add member", true);
+        addBtn.Click += (_, _) =>
+        {
+            dialog.Close();
+            ShowAddMemberDialog(chat);
+        };
+
+        var closeBtn = CreateDialogButton("Close", false);
+        closeBtn.IsCancel = true;
+
+        buttons.Children.Add(addBtn);
+        buttons.Children.Add(closeBtn);
+        panel.Children.Add(buttons);
+
+        dialog.Loaded += async (_, _) =>
+        {
+            var res = await UchatClientService.Instance.GetGroupMembersAsync(chatId);
+            if (!res.Success || res.Members is null)
+            {
+                statusText.Text = res.Error ?? "Failed to load members.";
+                return;
+            }
+
+            statusText.Visibility = Visibility.Collapsed;
+            membersList.Visibility = Visibility.Visible;
+
+            foreach (var m in res.Members)
+            {
+                var row = new Border
+                {
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    CornerRadius = new CornerRadius(8)
+                };
+                row.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+
+                var rowGrid = new Grid();
+                var nameBlock = new TextBlock
+                {
+                    Text = m.Username,
+                    FontSize = 14,
+                    FontWeight = FontWeights.Medium,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                nameBlock.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+                var dateBlock = new TextBlock
+                {
+                    Text = m.JoinedAtUtc.ToLocalTime().ToString("dd.MM HH:mm"),
+                    FontSize = 12,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                dateBlock.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+                rowGrid.Children.Add(nameBlock);
+                rowGrid.Children.Add(dateBlock);
+                row.Child = rowGrid;
+
+                membersList.Items.Add(row);
+            }
+        };
+
+        dialog.ShowDialog();
+    }
+
+    private void ShowAddMemberDialog(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var dialog = CreateChatDialog(
+            "Add member",
+            $"Enter username to add to {chat.Name}.",
+            out var panel);
+
+        var input = new TextBox
+        {
+            Height = 40,
+            FontSize = 15,
+            Padding = new Thickness(10, 6, 10, 6),
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        ApplyChatTheme(input);
+        panel.Children.Add(input);
+
+        var errorText = new TextBlock
+        {
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFF718D");
+        panel.Children.Add(errorText);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var add = CreateDialogButton("Add", true);
+        add.IsDefault = true;
+        add.Click += async (_, _) =>
+        {
+            string username = input.Text.Trim();
+            if (string.IsNullOrEmpty(username))
+            {
+                errorText.Text = "Enter a username.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            add.IsEnabled = false;
+            try
+            {
+                var res = await UchatClientService.Instance.AddGroupMemberAsync(chatId, username);
+                if (!res.Success)
+                {
+                    errorText.Text = res.Error ?? "Failed to add member.";
+                    errorText.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                dialog.Close();
+                _ = ShowGroupMembersDialogAsync(chat);
+            }
+            finally
+            {
+                add.IsEnabled = true;
+            }
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(add);
+        panel.Children.Add(buttons);
+
+        dialog.Loaded += (_, _) => input.Focus();
+        dialog.ShowDialog();
     }
 }
 

@@ -178,11 +178,14 @@ public partial class ChatWindow : FluentWindow
             {
                 chat = new ChatEntry
                 {
+                    Id = dto.ChatId,
                     ChatId = dto.ChatId,
                     Name = !string.IsNullOrWhiteSpace(dto.Title)
                         ? dto.Title
                         : (pendingChatUsername ?? $"Chat #{dto.ChatId}"),
-                    Type = "Private"
+                    Type = !dto.IsGroup
+                        ? "Private"
+                        : dto.IsStudyGroup ? "Study group" : "Regular group"
                 };
                 chats.Insert(0, chat);
             }

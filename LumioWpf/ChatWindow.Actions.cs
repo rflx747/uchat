@@ -79,6 +79,13 @@ public partial class ChatWindow
         });
 
         if (chat.Type != "Private")
+        {
+            AddMenuAction(menu, "Add member",
+                () => ShowAddMemberDialog(chat));
+
+            AddMenuAction(menu, "Rename group",
+                () => ShowRenameDialog(chat));
+        }
     AddMenuAction(menu, "Rename group",
         () => ShowRenameDialog(chat));
 

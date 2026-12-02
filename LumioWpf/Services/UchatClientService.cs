@@ -275,6 +275,15 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<GetMessagesResponseDto>() is { } msgRes)
                                     Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetResult(msgRes);
                                 break;
+                            case PacketType.AddGroupMemberResponse:
+                                if (packet.GetPayload<AddGroupMemberResponseDto>() is { } addMemberRes)
+                                    Interlocked.Exchange(ref _addGroupMemberTcs, null)?.TrySetResult(addMemberRes);
+                                break;
+
+                            case PacketType.GetGroupMembersResponse:
+                                if (packet.GetPayload<GetGroupMembersResponseDto>() is { } membersRes)
+                                    Interlocked.Exchange(ref _getGroupMembersTcs, null)?.TrySetResult(membersRes);
+                                break;
                         }
                     }
                 }
@@ -286,6 +295,8 @@ public sealed class UchatClientService
             Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _addGroupMemberTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _getGroupMembersTcs, null)?.TrySetCanceled();
 
             if (token.IsCancellationRequested)
             {
@@ -484,6 +495,59 @@ public sealed class UchatClientService
         catch
         {
             return new GetMessagesResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    private TaskCompletionSource<AddGroupMemberResponseDto>? _addGroupMemberTcs;
+    private TaskCompletionSource<GetGroupMembersResponseDto>? _getGroupMembersTcs;
+
+    public async Task<AddGroupMemberResponseDto> AddGroupMemberAsync(int chatId, string username)
+    {
+        var tcs = new TaskCompletionSource<AddGroupMemberResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _addGroupMemberTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.AddGroupMemberRequest,
+            new AddGroupMemberRequestDto(chatId, username));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _addGroupMemberTcs, null);
+            return new AddGroupMemberResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new AddGroupMemberResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<GetGroupMembersResponseDto> GetGroupMembersAsync(int chatId)
+    {
+        var tcs = new TaskCompletionSource<GetGroupMembersResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getGroupMembersTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.GetGroupMembersRequest,
+            new GetGroupMembersRequestDto(chatId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getGroupMembersTcs, null);
+            return new GetGroupMembersResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new GetGroupMembersResponseDto(false, "Server response timeout.");
         }
     }
 }
