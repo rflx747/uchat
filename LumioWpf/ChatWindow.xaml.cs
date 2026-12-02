@@ -41,6 +41,8 @@ public partial class ChatWindow : FluentWindow
         client.NewMessage += OnNewMessage;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
+        client.GroupRenamed += OnGroupRenamed;
+        client.ChatDeleted += OnChatDeleted;
 
         Closed += (_, _) =>
         {
@@ -48,6 +50,8 @@ public partial class ChatWindow : FluentWindow
             client.NewMessage -= OnNewMessage;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
+            client.GroupRenamed -= OnGroupRenamed;
+            client.ChatDeleted -= OnChatDeleted;
         };
     }
 
@@ -252,8 +256,82 @@ public partial class ChatWindow : FluentWindow
         Dispatcher.InvokeAsync(() =>
             ShowError("Connection to the server was lost. Restart the application to reconnect."));
 
+    private async Task TogglePinAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var res = await UchatClientService.Instance.SetChatPinAsync(chatId, !chat.IsPinned);
+        if (!res.Success)
+        {
+            ShowError(res.Error ?? "Failed to update pin state.");
+            return;
+        }
+
+        chat.IsPinned = res.IsPinned;
+        chat.PinnedAtUtc = res.PinnedAtUtc;
+        RefreshChats();
+        RefreshPinnedChats();
+    }
+
+    private async Task ToggleMuteAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var res = await UchatClientService.Instance.SetChatMuteAsync(chatId, !chat.IsMuted);
+        if (!res.Success)
+        {
+            ShowError(res.Error ?? "Failed to update notifications.");
+            return;
+        }
+
+        chat.IsMuted = res.IsMuted;
+        RefreshChatInformation();
+        RefreshChats();
+        RefreshPinnedChats();
+    }
+
+    private void RemoveChatFromUi(int chatId)
+    {
+        var chat = chats.FirstOrDefault(c => c.ChatId == chatId);
+        if (chat == null)
+            return;
+
+        var wasSelected = ReferenceEquals(chat, selectedChat);
+        chats.Remove(chat);
+
+        if (wasSelected)
+        {
+            selectedChat = null;
+            ShowConversation();
+            RefreshChatInformation();
+        }
+
+        RefreshChats();
+        RefreshPinnedChats();
+    }
+
+    private void OnGroupRenamed(GroupRenamedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            if (chat == null)
+                return;
+
+            chat.Name = dto.Title;
+            RefreshChats();
+            RefreshPinnedChats();
+
+            if (ReferenceEquals(chat, selectedChat))
+                RefreshChatInformation();
+        });
+
+    private void OnChatDeleted(ChatDeletedDto dto) =>
+        Dispatcher.InvokeAsync(() => RemoveChatFromUi(dto.ChatId));
+
   private void ShowError(string text)
-{
+  {
     var dialog = new NotificationWindow(text)
     {
         Owner = this
@@ -319,7 +397,7 @@ private async System.Threading.Tasks.Task OpenChatAsync(ChatEntry? chatEntry)
         InfoNotificationStatus.Text = selectedChat == null
             ? "Select a chat"
             : selectedChat.IsMuted
-                ? "Muted (local)"
+                ? "Muted"
                 : "Enabled";
 
         NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
@@ -427,11 +505,15 @@ private async System.Threading.Tasks.Task OpenChatAsync(ChatEntry? chatEntry)
                 Name = c.Title,
                 Type = !c.IsGroup
                     ? "Private"
-                    : c.IsStudyGroup ? "Study group" : "Regular group"
+                    : c.IsStudyGroup ? "Study group" : "Regular group",
+                IsPinned = c.IsPinned,
+                PinnedAtUtc = c.PinnedAtUtc,
+                IsMuted = c.IsMuted
             });
         }
 
         RefreshChats();
+        RefreshPinnedChats();
     }
 
     private void ChatSearch_Changed(
@@ -489,11 +571,10 @@ private void RefreshPinnedChats()
 {
     var pinned = new ObservableCollection<PinnedChat>();
 
-    foreach (var chat in chats)
-    {
-        if (!chat.IsPinned)
-            continue;
-
+    foreach (var chat in chats
+            .Where(c => c.IsPinned)
+            .OrderBy(c => c.PinnedAtUtc ?? DateTime.MaxValue))
+        {
         var icon = chat.Type switch
         {
             "Study group" => SymbolRegular.HatGraduation24,
@@ -589,31 +670,23 @@ private ChatEntry? GetMenuChat(object sender)
     return null;
 }
 
-private void PinChat_Click(object sender, RoutedEventArgs e)
-{
-    var chat = GetMenuChat(sender);
+private async void PinChat_Click(object sender, RoutedEventArgs e)
+    {
+        var chat = GetMenuChat(sender);
+        if (chat == null)
+            return;
 
-    if (chat == null)
-        return;
+        await TogglePinAsync(chat);
+    }
 
-    chat.IsPinned = !chat.IsPinned;
+    private async void MuteChat_Click(object sender, RoutedEventArgs e)
+    {
+        var chat = GetMenuChat(sender);
+        if (chat == null)
+            return;
 
-    RefreshChats();
-    RefreshPinnedChats();
-}
-
-private void MuteChat_Click(object sender, RoutedEventArgs e)
-{
-    var chat = GetMenuChat(sender);
-
-    if (chat == null)
-        return;
-
-    chat.IsMuted = !chat.IsMuted;
-    RefreshChatInformation();
-    RefreshChats();
-    RefreshPinnedChats();
-}
+        await ToggleMuteAsync(chat);
+    }
 
 private async void PinnedChat_Click(object sender, RoutedEventArgs e)
 {
@@ -719,9 +792,10 @@ public class ChatEntry : INotifyPropertyChanged
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
-  public bool IsHistoryLoaded { get; set; }
-public bool IsPinned { get; set; }
-public bool IsMuted { get; set; }
+    public bool IsHistoryLoaded { get; set; }
+    public bool IsPinned { get; set; }
+    public DateTime? PinnedAtUtc { get; set; }
+    public bool IsMuted { get; set; }
 
     public string Name
     {

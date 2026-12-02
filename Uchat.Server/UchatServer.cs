@@ -260,6 +260,110 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     await SendToUsersAsync(sessions, res.Value!.MemberIds,
                         Packet.Create(PacketType.NewMessage, res.Value.Dto));
                 }
+
+                if (packet.Type == PacketType.SetChatPinRequest)
+                {
+                    SetChatPinResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new SetChatPinResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<SetChatPinRequestDto>();
+                        res = req is null
+                            ? new SetChatPinResponseDto(false, "Invalid request payload.")
+                            : await chatService.SetChatPinAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SetChatPinResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.SetChatMuteRequest)
+                {
+                    SetChatMuteResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new SetChatMuteResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<SetChatMuteRequestDto>();
+                        res = req is null
+                            ? new SetChatMuteResponseDto(false, "Invalid request payload.")
+                            : await chatService.SetChatMuteAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SetChatMuteResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.RenameGroupRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<RenameGroupRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.RenameGroupAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                        new RenameGroupResponseDto(true, null, res.Value!.Dto.ChatId, res.Value.Dto.Title)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.GroupRenamed, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DeleteChatRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteChatResponse,
+                            new DeleteChatResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<DeleteChatRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteChatResponse,
+                            new DeleteChatResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.DeleteChatAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteChatResponse,
+                            new DeleteChatResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteChatResponse,
+                        new DeleteChatResponseDto(true, null, res.Value!.Dto.ChatId)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.ChatDeleted, res.Value.Dto));
+                    continue;
+                }
             }
         }
         catch

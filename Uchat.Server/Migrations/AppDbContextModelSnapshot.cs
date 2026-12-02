@@ -48,7 +48,16 @@ namespace Uchat.Server.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsMuted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("JoinedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PinnedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.HasKey("ChatId", "UserId");

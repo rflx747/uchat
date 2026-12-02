@@ -53,24 +53,12 @@ public partial class ChatWindow
 
         AddMenuAction(menu,
             chat.IsPinned ? "Unpin chat" : "Pin chat",
-            () =>
-            {
-                chat.IsPinned = !chat.IsPinned;
-                RefreshChats();
-                RefreshPinnedChats();
-            });
+            () => _ = TogglePinAsync(chat));
 
         AddMenuAction(menu,
-            chat.IsMuted
-                ? "Unmute notifications"
-                : "Mute notifications",
-            () =>
-{
-    chat.IsMuted = !chat.IsMuted;
-    RefreshChatInformation();
-    RefreshChats();
-    RefreshPinnedChats();
-});
+            chat.IsMuted ? "Unmute notifications" : "Mute notifications",
+            () => _ = ToggleMuteAsync(chat));
+
 
         AddMenuAction(menu, "Chat information", () =>
         {

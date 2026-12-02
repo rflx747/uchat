@@ -22,7 +22,17 @@ public enum PacketType
     SendMessageRequest,
     NewMessage,
     GetMessagesRequest,
-    GetMessagesResponse
+    GetMessagesResponse,
+    SetChatPinRequest,
+    SetChatPinResponse,
+    SetChatMuteRequest,
+    SetChatMuteResponse,
+    RenameGroupRequest,
+    RenameGroupResponse,
+    GroupRenamed,
+    DeleteChatRequest,
+    DeleteChatResponse,
+    ChatDeleted
 }
 
 public class Packet

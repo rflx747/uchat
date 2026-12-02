@@ -18,6 +18,8 @@ public sealed class UchatClientService
     // События от сервера. Вызываются из фонового потока - в UI их нужно переводить через Dispatcher.
     public event Action<ChatCreatedDto>? ChatCreated;
     public event Action<NewMessageDto>? NewMessage;
+    public event Action<GroupRenamedDto>? GroupRenamed;
+    public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
@@ -275,6 +277,36 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<GetMessagesResponseDto>() is { } msgRes)
                                     Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetResult(msgRes);
                                 break;
+
+                            case PacketType.SetChatPinResponse:
+                        if (packet.GetPayload<SetChatPinResponseDto>() is { } pinRes)
+                            Interlocked.Exchange(ref _setChatPinTcs, null)?.TrySetResult(pinRes);
+                        break;
+
+                    case PacketType.SetChatMuteResponse:
+                        if (packet.GetPayload<SetChatMuteResponseDto>() is { } muteRes)
+                            Interlocked.Exchange(ref _setChatMuteTcs, null)?.TrySetResult(muteRes);
+                        break;
+
+                    case PacketType.RenameGroupResponse:
+                        if (packet.GetPayload<RenameGroupResponseDto>() is { } renameRes)
+                            Interlocked.Exchange(ref _renameGroupTcs, null)?.TrySetResult(renameRes);
+                        break;
+
+                    case PacketType.GroupRenamed:
+                        if (packet.GetPayload<GroupRenamedDto>() is { } renamed)
+                            GroupRenamed?.Invoke(renamed);
+                        break;
+
+                    case PacketType.DeleteChatResponse:
+                        if (packet.GetPayload<DeleteChatResponseDto>() is { } delRes)
+                            Interlocked.Exchange(ref _deleteChatTcs, null)?.TrySetResult(delRes);
+                        break;
+
+                    case PacketType.ChatDeleted:
+                        if (packet.GetPayload<ChatDeletedDto>() is { } deleted)
+                            ChatDeleted?.Invoke(deleted);
+                        break;
                         }
                     }
                 }
@@ -286,6 +318,10 @@ public sealed class UchatClientService
             Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _setChatPinTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _setChatMuteTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _renameGroupTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _deleteChatTcs, null)?.TrySetCanceled();
 
             if (token.IsCancellationRequested)
             {
@@ -388,6 +424,10 @@ public sealed class UchatClientService
     private TaskCompletionSource<CreateGroupResponseDto>? _createGroupTcs;
     private TaskCompletionSource<GetChatsResponseDto>? _getChatsTcs;
     private TaskCompletionSource<GetMessagesResponseDto>? _getMessagesTcs;
+    private TaskCompletionSource<SetChatPinResponseDto>? _setChatPinTcs;
+    private TaskCompletionSource<SetChatMuteResponseDto>? _setChatMuteTcs;
+    private TaskCompletionSource<RenameGroupResponseDto>? _renameGroupTcs;
+    private TaskCompletionSource<DeleteChatResponseDto>? _deleteChatTcs;
 
     private static void SaveToken(string token)
     {
@@ -484,6 +524,105 @@ public sealed class UchatClientService
         catch
         {
             return new GetMessagesResponseDto(false, "Server response timeout.");
+        }
+    }
+    public async Task<SetChatPinResponseDto> SetChatPinAsync(int chatId, bool isPinned)
+    {
+        var tcs = new TaskCompletionSource<SetChatPinResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _setChatPinTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.SetChatPinRequest,
+            new SetChatPinRequestDto(chatId, isPinned));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _setChatPinTcs, null);
+            return new SetChatPinResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new SetChatPinResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<SetChatMuteResponseDto> SetChatMuteAsync(int chatId, bool isMuted)
+    {
+        var tcs = new TaskCompletionSource<SetChatMuteResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _setChatMuteTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.SetChatMuteRequest,
+            new SetChatMuteRequestDto(chatId, isMuted));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _setChatMuteTcs, null);
+            return new SetChatMuteResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new SetChatMuteResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<RenameGroupResponseDto> RenameGroupAsync(int chatId, string title)
+    {
+        var tcs = new TaskCompletionSource<RenameGroupResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _renameGroupTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.RenameGroupRequest,
+            new RenameGroupRequestDto(chatId, title));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _renameGroupTcs, null);
+            return new RenameGroupResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new RenameGroupResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<DeleteChatResponseDto> DeleteChatAsync(int chatId)
+    {
+        var tcs = new TaskCompletionSource<DeleteChatResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _deleteChatTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.DeleteChatRequest,
+            new DeleteChatRequestDto(chatId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _deleteChatTcs, null);
+            return new DeleteChatResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new DeleteChatResponseDto(false, "Server response timeout.");
         }
     }
 }

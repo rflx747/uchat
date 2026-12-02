@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LumioWpf.Services;
 
 namespace LumioWpf;
 
@@ -181,16 +182,12 @@ public partial class ChatWindow
         }
     }
 
-    private void ToggleNotifications_Click(
-        object sender, RoutedEventArgs e)
+    private async void ToggleNotifications_Click(object sender, RoutedEventArgs e)
     {
         if (selectedChat == null)
             return;
 
-        selectedChat.IsMuted = !selectedChat.IsMuted;
-        RefreshChatInformation();
-        RefreshChats();
-        RefreshPinnedChats();
+        await ToggleMuteAsync(selectedChat);
     }
 
     private void RefreshChatInformation()
@@ -204,7 +201,7 @@ public partial class ChatWindow
         InfoNotificationStatus.Text = selectedChat == null
             ? "Select a chat"
             : selectedChat.IsMuted
-                ? "Muted (local)"
+                ? "Muted"
                 : "Enabled (local)";
 
         InfoMembers.Visibility =
@@ -251,8 +248,43 @@ public partial class ChatWindow
         cancel.IsCancel = true;
 
         var save = CreateDialogButton("Save", true);
-        save.IsEnabled = false;
-        save.ToolTip = "Server integration required";
+        save.IsDefault = true;
+
+        void UpdateSaveState()
+        {
+            var text = input.Text.Trim();
+            save.IsEnabled = text.Length > 0 && text.Length <= 60;
+        }
+
+        input.TextChanged += (_, _) => UpdateSaveState();
+        UpdateSaveState();
+
+        save.Click += async (_, _) =>
+        {
+            if (chat.ChatId is not int chatId)
+                return;
+
+            var newTitle = input.Text.Trim();
+            if (string.IsNullOrWhiteSpace(newTitle))
+                return;
+
+            save.IsEnabled = false;
+            var res = await UchatClientService.Instance.RenameGroupAsync(chatId, newTitle);
+            if (!res.Success)
+            {
+                UpdateSaveState();
+                ShowError(res.Error ?? "Failed to rename group.");
+                return;
+            }
+
+            chat.Name = res.Title ?? newTitle;
+            RefreshChats();
+            RefreshPinnedChats();
+            if (ReferenceEquals(chat, selectedChat))
+                RefreshChatInformation();
+
+            dialog.Close();
+        };
 
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);
@@ -294,13 +326,24 @@ public partial class ChatWindow
 
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
-
         var delete = CreateDialogButton("Delete", true);
-        delete.Background = new SolidColorBrush(
-            Color.FromRgb(181, 22, 64));
+        delete.Click += async (_, _) =>
+        {
+            if (chat.ChatId is not int chatId)
+                return;
 
-        delete.IsEnabled = false;
-        delete.ToolTip = "Server integration required";
+            delete.IsEnabled = false;
+            var res = await UchatClientService.Instance.DeleteChatAsync(chatId);
+            if (!res.Success)
+            {
+                delete.IsEnabled = true;
+                ShowError(res.Error ?? "Failed to delete chat.");
+                return;
+            }
+
+            RemoveChatFromUi(chatId);
+            dialog.Close();
+        };
 
         buttons.Children.Add(cancel);
         buttons.Children.Add(delete);

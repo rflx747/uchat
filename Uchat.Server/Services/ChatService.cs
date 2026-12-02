@@ -15,6 +15,10 @@ public sealed record ChatCreatedResult(ChatCreatedDto Dto, int[] MemberIds);
 
 public sealed record NewMessageResult(NewMessageDto Dto, int[] MemberIds);
 
+public sealed record GroupRenameResult(GroupRenamedDto Dto, int[] MemberIds);
+
+public sealed record ChatDeleteResult(ChatDeletedDto Dto, int[] MemberIds);
+
 public class ChatService
 {
     private const int MaxMessageLength = 4000;
@@ -56,16 +60,19 @@ public class ChatService
     {
         await using var db = new AppDbContext();
 
-        var rawChats = await db.Chats
-            .Where(c => c.Members.Any(m => m.UserId == userId))
-            .Select(c => new
+        var rawChats = await db.ChatMembers
+            .Where(cm => cm.UserId == userId)
+            .Select(cm => new
             {
-                c.Id,
-                c.Title,
-                c.IsGroup,
-                c.IsStudyGroup,
-                c.CreatedAtUtc,
-                OtherUserId = c.Members
+                cm.Chat.Id,
+                cm.Chat.Title,
+                cm.Chat.IsGroup,
+                cm.Chat.IsStudyGroup,
+                cm.Chat.CreatedAtUtc,
+                cm.IsPinned,
+                cm.PinnedAtUtc,
+                cm.IsMuted,
+                OtherUserId = cm.Chat.Members
                     .Where(m => m.UserId != userId)
                     .Select(m => m.UserId)
                     .FirstOrDefault()
@@ -103,7 +110,7 @@ public class ChatService
                     ? partnerName
                     : c.Title)) ?? $"Chat #{c.Id}";
 
-                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup);
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted);
             })
             .ToList();
 
@@ -202,5 +209,102 @@ public class ChatService
 
         var result = new NewMessageDto(message.ChatId, username, message.Content, message.SentAtUtc);
         return new(new NewMessageResult(result, memberIds), null);
+    }
+
+    public async Task<SetChatPinResponseDto> SetChatPinAsync(int userId, SetChatPinRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var member = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
+
+        if (member is null)
+            return new SetChatPinResponseDto(false, "You are not a member of this chat.");
+
+        member.IsPinned = req.IsPinned;
+        member.PinnedAtUtc = req.IsPinned ? (member.PinnedAtUtc ?? DateTime.UtcNow) : null;
+
+        await db.SaveChangesAsync();
+
+        return new SetChatPinResponseDto(true, null, member.ChatId, member.IsPinned, member.PinnedAtUtc);
+    }
+
+    public async Task<SetChatMuteResponseDto> SetChatMuteAsync(int userId, SetChatMuteRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var member = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
+
+        if (member is null)
+            return new SetChatMuteResponseDto(false, "You are not a member of this chat.");
+
+        member.IsMuted = req.IsMuted;
+
+        await db.SaveChangesAsync();
+
+        return new SetChatMuteResponseDto(true, null, member.ChatId, member.IsMuted);
+    }
+
+    public async Task<ChatResult<GroupRenameResult>> RenameGroupAsync(int userId, RenameGroupRequestDto req)
+    {
+        var title = req.Title?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(title))
+            return new(null, "Group name cannot be empty.");
+
+        if (title.Length > 60)
+            return new(null, "Group name is too long (max 60).");
+
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
+        if (chat is null)
+            return new(null, "Chat not found.");
+
+        if (!chat.IsGroup)
+            return new(null, "Only group chats can be renamed.");
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, "Access denied.");
+
+        chat.Title = title;
+        await db.SaveChangesAsync();
+
+        var dto = new GroupRenamedDto(chat.Id, title);
+        return new(new GroupRenameResult(dto, memberIds), null);
+    }
+
+    public async Task<ChatResult<ChatDeleteResult>> DeleteChatAsync(int userId, DeleteChatRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
+        if (chat is null)
+            return new(null, "Chat not found.");
+
+        var members = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .ToListAsync();
+
+        var memberIds = members.Select(m => m.UserId).ToArray();
+        if (!memberIds.Contains(userId))
+            return new(null, "Access denied.");
+
+        var messages = await db.Messages
+            .Where(m => m.ChatId == req.ChatId)
+            .ToListAsync();
+
+        db.Messages.RemoveRange(messages);
+        db.ChatMembers.RemoveRange(members);
+        db.Chats.Remove(chat);
+        await db.SaveChangesAsync();
+
+        var dto = new ChatDeletedDto(chat.Id);
+        return new(new ChatDeleteResult(dto, memberIds), null);
     }
 }
