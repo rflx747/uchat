@@ -339,6 +339,58 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     continue;
                 }
 
+                if (packet.Type == PacketType.SendFileRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.SendFileResponse,
+                            new SendFileResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<SendFileRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.SendFileResponse,
+                            new SendFileResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.SendFileAsync(userId, session.Username, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.SendFileResponse,
+                            new SendFileResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SendFileResponse,
+                        new SendFileResponseDto(true)));
+
+                    await SendToUsersAsync(sessions, res.Value!.MemberIds,
+                        Packet.Create(PacketType.NewMessage, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DownloadFileRequest)
+                {
+                    DownloadFileResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DownloadFileResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<DownloadFileRequestDto>();
+                        res = req is null
+                            ? new DownloadFileResponseDto(false, "Invalid request payload.")
+                            : await chatService.DownloadFileAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DownloadFileResponse, res));
+                    continue;
+                }
+
                 if (packet.Type == PacketType.EditMessageRequest)
                 {
                     if (session.UserId is not int userId)

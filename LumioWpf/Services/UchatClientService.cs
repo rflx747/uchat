@@ -335,6 +335,15 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<ChatDeletedDto>() is { } deleted)
                                     ChatDeleted?.Invoke(deleted);
                                 break;
+                            case PacketType.SendFileResponse:
+                                if (packet.GetPayload<SendFileResponseDto>() is { } sendFileRes)
+                                    Interlocked.Exchange(ref _sendFileTcs, null)?.TrySetResult(sendFileRes);
+                                break;
+
+                            case PacketType.DownloadFileResponse:
+                                if (packet.GetPayload<DownloadFileResponseDto>() is { } downloadFileRes)
+                                    Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
+                                break;
                         }
                     }
                 }
@@ -346,6 +355,8 @@ public sealed class UchatClientService
             Interlocked.Exchange(ref _createGroupTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getChatsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMessagesTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _sendFileTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _editMessageTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteMessageTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _addGroupMemberTcs, null)?.TrySetCanceled();
@@ -456,6 +467,8 @@ public sealed class UchatClientService
     private TaskCompletionSource<CreateGroupResponseDto>? _createGroupTcs;
     private TaskCompletionSource<GetChatsResponseDto>? _getChatsTcs;
     private TaskCompletionSource<GetMessagesResponseDto>? _getMessagesTcs;
+    private TaskCompletionSource<SendFileResponseDto>? _sendFileTcs;
+    private TaskCompletionSource<DownloadFileResponseDto>? _downloadFileTcs;
     private TaskCompletionSource<EditMessageResponseDto>? _editMessageTcs;
     private TaskCompletionSource<DeleteMessageResponseDto>? _deleteMessageTcs;
     private TaskCompletionSource<SetChatPinResponseDto>? _setChatPinTcs;
@@ -612,6 +625,56 @@ public sealed class UchatClientService
         catch
         {
             return new DeleteMessageResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<SendFileResponseDto> SendFileAsync(int chatId, string fileName, string base64Data, string? caption)
+    {
+        var tcs = new TaskCompletionSource<SendFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _sendFileTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.SendFileRequest,
+            new SendFileRequestDto(chatId, fileName, base64Data, caption));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _sendFileTcs, null);
+            return new SendFileResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        catch
+        {
+            return new SendFileResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<DownloadFileResponseDto> DownloadFileAsync(int chatId, int messageId)
+    {
+        var tcs = new TaskCompletionSource<DownloadFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _downloadFileTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.DownloadFileRequest,
+            new DownloadFileRequestDto(chatId, messageId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _downloadFileTcs, null);
+            return new DownloadFileResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        catch
+        {
+            return new DownloadFileResponseDto(false, "Server response timeout.");
         }
     }
 

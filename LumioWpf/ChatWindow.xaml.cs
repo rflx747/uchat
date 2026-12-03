@@ -234,7 +234,10 @@ public partial class ChatWindow : FluentWindow
                 dto.Text,
                 dto.SentAt.ToLocalTime(),
                 isMine,
-                dto.EditedAtUtc?.ToLocalTime()));
+                dto.EditedAtUtc?.ToLocalTime(),
+                dto.AttachmentName,
+                dto.AttachmentSize,
+                dto.IsMedia));
 
             MoveChatToTop(chat);
 
@@ -338,6 +341,7 @@ public partial class ChatWindow : FluentWindow
         if (wasSelected)
         {
             CancelEdit();
+            ClearAttachment();
             selectedChat = null;
             ShowConversation();
             RefreshChatInformation();
@@ -386,7 +390,10 @@ public partial class ChatWindow : FluentWindow
     private async Task OpenChatAsync(ChatEntry? chatEntry)
     {
         if (!ReferenceEquals(selectedChat, chatEntry))
+        {
             CancelEdit();
+            ClearAttachment();
+        }
 
         selectedChat = chatEntry;
         ShowConversation();
@@ -407,7 +414,10 @@ public partial class ChatWindow : FluentWindow
                         m.Text,
                         m.SentAt.ToLocalTime(),
                         isMine,
-                        m.EditedAtUtc?.ToLocalTime()));
+                        m.EditedAtUtc?.ToLocalTime(),
+                        m.AttachmentName,
+                        m.AttachmentSize,
+                        m.IsMedia));
                 }
                 chat.IsHistoryLoaded = true;
 
@@ -471,6 +481,7 @@ public partial class ChatWindow : FluentWindow
         if (!message.IsMine || message.MessageId <= 0)
             return;
 
+        ClearAttachment();
         editingMessage = message;
         EditMessagePreview.Text = message.Text;
         EditMessageBanner.Visibility = Visibility.Visible;
@@ -518,12 +529,52 @@ public partial class ChatWindow : FluentWindow
             return;
 
         string text = MessageInput.Text.Trim();
-        if (text.Length == 0)
+
+        if (!string.IsNullOrEmpty(selectedAttachmentPath))
+        {
+            var filePath = selectedAttachmentPath;
+            if (!System.IO.File.Exists(filePath))
+            {
+                ClearAttachment();
+                ShowError("Selected file no longer exists.");
+                return;
+            }
+
+            try
+            {
+                byte[] bytes = await System.IO.File.ReadAllBytesAsync(filePath);
+                if (bytes.Length > 10 * 1024 * 1024)
+                {
+                    ShowError("File size cannot exceed 10 MB.");
+                    return;
+                }
+
+                string fileName = System.IO.Path.GetFileName(filePath);
+                string base64 = Convert.ToBase64String(bytes);
+
+                var fileRes = await UchatClientService.Instance.SendFileAsync(chatId, fileName, base64, text);
+                if (!fileRes.Success)
+                {
+                    ShowError(fileRes.Error ?? "Failed to send file.");
+                    return;
+                }
+
+                ClearAttachment();
+                MessageInput.Text = "";
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex.Message);
+            }
             return;
+        }
 
         if (editingMessage != null)
         {
             var target = editingMessage;
+            if (text.Length == 0 && !target.HasAttachment)
+                return;
+
             if (text == target.Text)
             {
                 CancelEdit();
@@ -544,6 +595,9 @@ public partial class ChatWindow : FluentWindow
             CancelEdit();
             return;
         }
+
+        if (text.Length == 0)
+            return;
 
         if (await UchatClientService.Instance.SendMessageAsync(chatId, text))
             MessageInput.Text = "";
@@ -878,8 +932,28 @@ public partial class ChatWindow : FluentWindow
 
     private string? selectedAttachmentPath;
 
+    private void ClearAttachment()
+    {
+        selectedAttachmentPath = null;
+        if (AttachmentFileName != null)
+            AttachmentFileName.Text = string.Empty;
+        if (AttachmentFileSize != null)
+            AttachmentFileSize.Text = string.Empty;
+        if (AttachmentBanner != null)
+            AttachmentBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void RemoveAttachment_Click(object sender, RoutedEventArgs e)
+    {
+        ClearAttachment();
+        MessageInput.Focus();
+    }
+
     private void AttachFile_Click(object sender, RoutedEventArgs e)
     {
+        if (selectedChat?.ChatId is not int)
+            return;
+
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Attach file",
@@ -890,7 +964,102 @@ public partial class ChatWindow : FluentWindow
 
         if (dialog.ShowDialog(this) == true)
         {
+            var info = new System.IO.FileInfo(dialog.FileName);
+            if (info.Length == 0)
+            {
+                ShowError("Selected file is empty.");
+                return;
+            }
+
+            if (info.Length > 10 * 1024 * 1024)
+            {
+                ShowError("File size cannot exceed 10 MB.");
+                return;
+            }
+
+            CancelEdit();
             selectedAttachmentPath = dialog.FileName;
+            AttachmentFileName.Text = info.Name;
+            AttachmentFileSize.Text = ChatMessageItem.FormatFileSize(info.Length);
+            AttachmentBanner.Visibility = Visibility.Visible;
+            MessageInput.Focus();
+        }
+    }
+
+    private async void MessageAttachment_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (selectedChat?.ChatId is int chatId &&
+            sender is FrameworkElement element &&
+            element.DataContext is ChatMessageItem message &&
+            message.HasAttachment &&
+            message.MessageId > 0)
+        {
+            e.Handled = true;
+            await OpenAttachmentAsync(chatId, message.MessageId, message.AttachmentName!);
+        }
+    }
+
+    private async Task OpenAttachmentAsync(int chatId, int messageId, string fileName)
+    {
+        var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+        if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+        {
+            ShowError(res.Error ?? "Failed to download file.");
+            return;
+        }
+
+        try
+        {
+            byte[] bytes = Convert.FromBase64String(res.Base64Data);
+            string downloadsDir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Lumio",
+                "Downloads");
+            System.IO.Directory.CreateDirectory(downloadsDir);
+
+            string safeName = System.IO.Path.GetFileName(res.FileName ?? fileName);
+            string targetPath = System.IO.Path.Combine(downloadsDir, $"{messageId}_{safeName}");
+            await System.IO.File.WriteAllBytesAsync(targetPath, bytes);
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = targetPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
+        }
+    }
+
+    private async Task SaveAttachmentAsync(int chatId, int messageId, string fileName)
+    {
+        var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+        if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+        {
+            ShowError(res.Error ?? "Failed to download file.");
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save file",
+            FileName = res.FileName ?? fileName,
+            Filter = "All files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            byte[] bytes = Convert.FromBase64String(res.Base64Data);
+            await System.IO.File.WriteAllBytesAsync(dialog.FileName, bytes);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
         }
     }
 
@@ -970,7 +1139,10 @@ public class ChatMessageItem(
     string text,
     DateTime sentAt,
     bool isMine,
-    DateTime? editedAt = null) : INotifyPropertyChanged
+    DateTime? editedAt = null,
+    string? attachmentName = null,
+    long? attachmentSize = null,
+    bool isMedia = false) : INotifyPropertyChanged
 {
     private string _text = text;
     private DateTime? _editedAt = editedAt;
@@ -979,6 +1151,12 @@ public class ChatMessageItem(
     public string Sender { get; } = sender;
     public DateTime SentAt { get; } = sentAt;
     public bool IsMine { get; } = isMine;
+    public string? AttachmentName { get; } = attachmentName;
+    public long? AttachmentSize { get; } = attachmentSize;
+    public bool IsMedia { get; } = isMedia;
+    public bool HasAttachment => !string.IsNullOrEmpty(AttachmentName);
+    public string AttachmentSizeDisplay =>
+        AttachmentSize.HasValue ? FormatFileSize(AttachmentSize.Value) : string.Empty;
 
     public string Text
     {
@@ -1010,7 +1188,20 @@ public class ChatMessageItem(
 
     public bool IsEdited => _editedAt.HasValue;
 
-    public string Display => $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: {Text}";
+    public string Display => HasAttachment
+        ? (string.IsNullOrEmpty(Text)
+            ? $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: [File: {AttachmentName}]"
+            : $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: [File: {AttachmentName}] {Text}")
+        : $"[{SentAt:HH:mm}] {(IsMine ? "You" : Sender)}: {Text}";
+
+    public static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024)
+            return $"{bytes} B";
+        if (bytes < 1024 * 1024)
+            return $"{bytes / 1024.0:0.#} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.##} MB";
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }

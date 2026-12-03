@@ -73,6 +73,15 @@ namespace Uchat.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AttachmentName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("AttachmentSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AttachmentStoredName")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ChatId")
                         .HasColumnType("INTEGER");
 
@@ -84,6 +93,9 @@ namespace Uchat.Server.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsMedia")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SenderId")

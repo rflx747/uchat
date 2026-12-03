@@ -41,7 +41,11 @@ public enum PacketType
     MessageEdited,
     DeleteMessageRequest,
     DeleteMessageResponse,
-    MessageDeleted
+    MessageDeleted,
+    SendFileRequest,
+    SendFileResponse,
+    DownloadFileRequest,
+    DownloadFileResponse
 }
 
 public class Packet
@@ -90,7 +94,7 @@ public static class PacketTransport
         }
 
         int payloadLength = BinaryPrimitives.ReadInt32BigEndian(lengthPrefix);
-        if (payloadLength <= 0 || payloadLength > 10 * 1024 * 1024)
+        if (payloadLength <= 0 || payloadLength > 25 * 1024 * 1024)
         {
             return null;
         }

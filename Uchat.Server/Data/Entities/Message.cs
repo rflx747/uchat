@@ -14,4 +14,8 @@ public class Message
     public DateTime SentAtUtc { get; set; } = DateTime.UtcNow; 
     public DateTime? EditedAtUtc { get; set; } 
     public bool IsDeleted { get; set; }
+    public string? AttachmentName { get; set; }
+    public string? AttachmentStoredName { get; set; }
+    public long? AttachmentSize { get; set; }
+    public bool IsMedia { get; set; }
 }

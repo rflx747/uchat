@@ -27,7 +27,10 @@ public sealed record NewMessageDto(
     DateTime SentAt,
     int MessageId = 0,
     DateTime? EditedAtUtc = null,
-    bool IsDeleted = false);
+    bool IsDeleted = false,
+    string? AttachmentName = null,
+    long? AttachmentSize = null,
+    bool IsMedia = false);
 
 public sealed record GetMessagesRequestDto(int ChatId);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
@@ -39,6 +42,16 @@ public sealed record MessageEditedDto(int ChatId, int MessageId, string Text, Da
 public sealed record DeleteMessageRequestDto(int ChatId, int MessageId);
 public sealed record DeleteMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0);
 public sealed record MessageDeletedDto(int ChatId, int MessageId);
+
+public sealed record SendFileRequestDto(int ChatId, string FileName, string Base64Data, string? Caption = null);
+public sealed record SendFileResponseDto(bool Success, string? Error = null);
+
+public sealed record DownloadFileRequestDto(int ChatId, int MessageId);
+public sealed record DownloadFileResponseDto(
+    bool Success,
+    string? Error = null,
+    string? FileName = null,
+    string? Base64Data = null);
 
 public sealed record GroupMemberDto(int UserId, string Username, DateTime JoinedAtUtc);
 

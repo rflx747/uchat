@@ -1084,11 +1084,82 @@
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,0,5"/>
 
+                                                        <Border x:Name="AttachmentCard"
+                                                                Background="{DynamicResource Brush26060D}"
+                                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8"
+                                                                Padding="10,8"
+                                                                Margin="0,0,0,6"
+                                                                Cursor="Hand"
+                                                                ToolTip="Click to open file"
+                                                                MouseLeftButtonUp="MessageAttachment_Click">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasAttachment}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <ui:SymbolIcon x:Name="AttachmentIcon"
+                                                                               Grid.Column="0"
+                                                                               Symbol="Document24"
+                                                                               FontSize="22"
+                                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                                               VerticalAlignment="Center"
+                                                                               Margin="0,0,10,0">
+                                                                    <ui:SymbolIcon.Style>
+                                                                        <Style TargetType="ui:SymbolIcon">
+                                                                            <Setter Property="Symbol" Value="Document24"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsMedia}" Value="True">
+                                                                                    <Setter Property="Symbol" Value="Image24"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </ui:SymbolIcon.Style>
+                                                                </ui:SymbolIcon>
+
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding AttachmentName}"
+                                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                                               FontSize="13"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding AttachmentSizeDisplay}"
+                                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                                               FontSize="11"
+                                                                               Margin="0,2,0,0"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+
                                                         <TextBlock x:Name="MessageText"
                                                                    Text="{Binding Text}"
                                                                    Foreground="{DynamicResource BrushFFF5F6}"
                                                                    FontSize="15"
-                                                                   TextWrapping="Wrap"/>
+                                                                   TextWrapping="Wrap">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Text}" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
 
                                                         <StackPanel Orientation="Horizontal"
                                                                     HorizontalAlignment="Right"
@@ -1221,6 +1292,57 @@
                                                            Background="Transparent"
                                                            ToolTip="Cancel editing"
                                                            Click="CancelEdit_Click">
+                                                    <ui:SymbolIcon Symbol="Dismiss24"
+                                                                   FontSize="15"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                </ui:Button>
+                                            </Grid>
+
+                                        </Border>
+
+                                        <Border x:Name="AttachmentBanner"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,6"
+                                                Margin="0,0,0,8">
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <ui:SymbolIcon Grid.Column="0"
+                                                               Symbol="Attach24"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,8,0"/>
+
+                                                <StackPanel Grid.Column="1"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock x:Name="AttachmentFileName"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock x:Name="AttachmentFileSize"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                </StackPanel>
+
+                                                <ui:Button Grid.Column="2"
+                                                           Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="28"
+                                                           Height="28"
+                                                           Padding="0"
+                                                           Background="Transparent"
+                                                           ToolTip="Remove attachment"
+                                                           Click="RemoveAttachment_Click">
                                                     <ui:SymbolIcon Symbol="Dismiss24"
                                                                    FontSize="15"
                                                                    Foreground="{DynamicResource BrushC6A4AD}"/>

@@ -31,6 +31,15 @@ public sealed record ChatDeleteResult(ChatDeletedDto Dto, int[] MemberIds);
 public class ChatService
 {
     private const int MaxMessageLength = 4000;
+    private const int MaxFileSizeBytes = 10 * 1024 * 1024;
+
+    private static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".mp4", ".mov", ".avi", ".mkv", ".webm"
+    };
+
+    private static bool IsMediaFile(string fileName) =>
+        MediaExtensions.Contains(Path.GetExtension(fileName));
 
     public async Task<CreateGroupResponseDto> CreateGroupAsync(int userId, CreateGroupRequestDto req)
     {
@@ -146,7 +155,10 @@ public class ChatService
                 m.SentAtUtc,
                 m.Id,
                 m.EditedAtUtc,
-                m.IsDeleted))
+                m.IsDeleted,
+                m.AttachmentName,
+                m.AttachmentSize,
+                m.IsMedia))
             .ToListAsync();
 
         return new GetMessagesResponseDto(true, null, chatId, messages);
@@ -228,8 +240,6 @@ public class ChatService
     public async Task<ChatResult<MessageEditResult>> EditMessageAsync(int userId, EditMessageRequestDto req)
     {
         var text = req.Text?.Trim() ?? string.Empty;
-        if (text.Length == 0)
-            return new(null, "Message can't be empty.");
         if (text.Length > MaxMessageLength)
             return new(null, $"Message is too long (max {MaxMessageLength} characters).");
 
@@ -249,8 +259,8 @@ public class ChatService
         if (message is null || message.IsDeleted)
             return new(null, "Message not found.");
 
-        if (message.SenderId != userId)
-            return new(null, "You can only edit your own messages.");
+        if (message.AttachmentName is null && text.Length == 0)
+            return new(null, "Message can't be empty.");
 
         message.Content = text;
         message.EditedAtUtc = DateTime.UtcNow;
@@ -288,6 +298,110 @@ public class ChatService
         return new(new MessageDeleteResult(dto, memberIds), null);
     }
 
+    public async Task<ChatResult<NewMessageResult>> SendFileAsync(int userId, string username, SendFileRequestDto req)
+    {
+        var rawFileName = Path.GetFileName(req.FileName?.Trim() ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(rawFileName))
+            return new(null, "Invalid file name.");
+
+        if (string.IsNullOrWhiteSpace(req.Base64Data))
+            return new(null, "File data is empty.");
+
+        var caption = req.Caption?.Trim() ?? string.Empty;
+        if (caption.Length > MaxMessageLength)
+            return new(null, $"Caption is too long (max {MaxMessageLength} characters).");
+
+        byte[] fileBytes;
+        try
+        {
+            fileBytes = Convert.FromBase64String(req.Base64Data);
+        }
+        catch
+        {
+            return new(null, "Corrupted file data.");
+        }
+
+        if (fileBytes.Length == 0)
+            return new(null, "File is empty.");
+
+        if (fileBytes.Length > MaxFileSizeBytes)
+            return new(null, "File size cannot exceed 10 MB.");
+
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, $"You are not a member of chat #{req.ChatId}.");
+
+        var uploadsDir = Path.Combine(AppContext.BaseDirectory, "uploads");
+        Directory.CreateDirectory(uploadsDir);
+
+        var storedName = $"{Guid.NewGuid():N}_{rawFileName}";
+        var fullPath = Path.Combine(uploadsDir, storedName);
+        await File.WriteAllBytesAsync(fullPath, fileBytes);
+
+        bool isMedia = IsMediaFile(rawFileName);
+        var message = new Message
+        {
+            ChatId = req.ChatId,
+            SenderId = userId,
+            Content = caption,
+            SentAtUtc = DateTime.UtcNow,
+            AttachmentName = rawFileName,
+            AttachmentStoredName = storedName,
+            AttachmentSize = fileBytes.Length,
+            IsMedia = isMedia
+        };
+
+        db.Messages.Add(message);
+        await db.SaveChangesAsync();
+
+        var result = new NewMessageDto(
+            message.ChatId,
+            username,
+            message.Content,
+            message.SentAtUtc,
+            message.Id,
+            null,
+            false,
+            message.AttachmentName,
+            message.AttachmentSize,
+            message.IsMedia);
+
+        return new(new NewMessageResult(result, memberIds), null);
+    }
+
+    public async Task<DownloadFileResponseDto> DownloadFileAsync(int userId, DownloadFileRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        bool isMember = await db.ChatMembers
+            .AnyAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
+
+        if (!isMember)
+            return new DownloadFileResponseDto(false, "Access denied.");
+
+        var message = await db.Messages
+            .FirstOrDefaultAsync(m =>
+                m.Id == req.MessageId &&
+                m.ChatId == req.ChatId &&
+                !m.IsDeleted &&
+                m.AttachmentStoredName != null);
+
+        if (message is null || string.IsNullOrEmpty(message.AttachmentStoredName))
+            return new DownloadFileResponseDto(false, "File not found.");
+
+        var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", message.AttachmentStoredName);
+        if (!File.Exists(fullPath))
+            return new DownloadFileResponseDto(false, "File no longer exists on the server.");
+
+        var bytes = await File.ReadAllBytesAsync(fullPath);
+        return new DownloadFileResponseDto(true, null, message.AttachmentName, Convert.ToBase64String(bytes));
+    }
     public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req)
     {
         var login = req.Username?.Trim() ?? string.Empty;
