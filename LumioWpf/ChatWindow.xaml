@@ -199,9 +199,7 @@
            ToolTip="Exit"
            Click="Exit_Click">
 
-    <TextBlock Text="⏻"
-               FontSize="23"
-               Foreground="White"/>
+    <ui:SymbolIcon Symbol="Power24" FontSize="23" Foreground="White"/>
 
 </ui:Button>
 
@@ -355,6 +353,37 @@
                                Height="100"
                                Background="Transparent"
                                BorderThickness="0">
+<ui:Button.Style>
+    <Style TargetType="ui:Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:Button">
+                    <Border x:Name="CardSurface"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="8"
+                            Padding="4">
+                        <ContentPresenter
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CardSurface"
+                                    Property="Background"
+                                    Value="{DynamicResource PinnedChatHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="CardSurface"
+                                    Property="Opacity"
+                                    Value="0.75"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ui:Button.Style>
 
                         <StackPanel>
 
@@ -1353,3 +1382,4 @@ Click="AttachFile_Click">
     </Grid>
 
 </ui:FluentWindow>
+

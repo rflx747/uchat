@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -36,6 +36,41 @@ public partial class ChatWindow
     {
         var item = new MenuItem { Header = title };
 
+        var symbol = title switch
+        {
+            "Pin chat" => Wpf.Ui.Controls.SymbolRegular.Pin24,
+            "Unpin chat" => Wpf.Ui.Controls.SymbolRegular.Pin24,
+            "Mute notifications" => Wpf.Ui.Controls.SymbolRegular.AlertOff24,
+            "Unmute notifications" => Wpf.Ui.Controls.SymbolRegular.Alert24,
+            "Rename group" => Wpf.Ui.Controls.SymbolRegular.Edit24,
+            "Delete chat" => Wpf.Ui.Controls.SymbolRegular.Delete24,
+            "Add members" => Wpf.Ui.Controls.SymbolRegular.People24,
+            "Pinned messages" => Wpf.Ui.Controls.SymbolRegular.Pin24,
+            "Create event" => Wpf.Ui.Controls.SymbolRegular.CalendarMonth24,
+            "Create task" => Wpf.Ui.Controls.SymbolRegular.Edit24,
+            "Export chat" => Wpf.Ui.Controls.SymbolRegular.Document24,
+            "Leave group" => Wpf.Ui.Controls.SymbolRegular.Power24,
+            _ => Wpf.Ui.Controls.SymbolRegular.Chat24
+        };
+
+        var icon = new Wpf.Ui.Controls.SymbolIcon
+        {
+            Symbol = symbol,
+            FontSize = 17
+        };
+
+        var brush = title == "Delete chat" || title == "Leave group"
+            ? "BrushF04B70"
+            : "BrushFFF5F6";
+
+        icon.SetResourceReference(
+            Control.ForegroundProperty, brush);
+
+        item.SetResourceReference(
+            Control.ForegroundProperty, brush);
+
+        item.Icon = icon;
+
         item.Click += (_, _) => action();
 
         menu.Items.Add(item);
@@ -51,48 +86,82 @@ public partial class ChatWindow
         var chat = selectedChat;
         var menu = CreateActionMenu();
 
-        AddMenuAction(menu,
-            chat.IsPinned ? "Unpin chat" : "Pin chat",
-            () =>
-            {
-                chat.IsPinned = !chat.IsPinned;
-                RefreshChats();
-                RefreshPinnedChats();
-            });
+        if (chat.Type != "Private")
+            AddMenuAction(menu, "Add members",
+                () => ShowChatFeatureDialog("Add members", chat));
 
-        AddMenuAction(menu,
-            chat.IsMuted
-                ? "Unmute notifications"
-                : "Mute notifications",
-            () =>
-{
-    chat.IsMuted = !chat.IsMuted;
-    RefreshChatInformation();
-    RefreshChats();
-    RefreshPinnedChats();
-});
+        AddMenuAction(menu, "Pinned messages",
+            () => ShowChatFeatureDialog("Pinned messages", chat));
 
-        AddMenuAction(menu, "Chat information", () =>
-        {
-            if (!isChatInfoExpanded)
-                ToggleChatInfo_Click(button, e);
-        });
+        AddMenuAction(menu, "Create event",
+            () => new AddEventWindow(DateTime.Today) { Owner = this }.ShowDialog());
+
+        AddMenuAction(menu, "Create task",
+            () => ShowChatFeatureDialog("Create task", chat));
+
+        AddMenuAction(menu, "Export chat",
+            () => ExportChatHistory(chat));
 
         if (chat.Type != "Private")
-    AddMenuAction(menu, "Rename group",
-        () => ShowRenameDialog(chat));
+        {
+            menu.Items.Add(new Separator());
 
-menu.Items.Add(new Separator());
+            AddMenuAction(menu, "Leave group",
+                () => ShowChatFeatureDialog("Leave group", chat));
+        }
 
-AddMenuAction(menu, "Delete chat",
-    () => ShowDeleteDialog(chat));
-
-menu.PlacementTarget = button;
+        menu.PlacementTarget = button;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
 
-    private void SearchMessages_Click(
+    private void ShowChatActionPreview(string title)
+    {
+        MessageBox.Show(
+            this,
+            "This feature is not available yet.",
+            title,
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void ExportChatHistory(ChatEntry chat)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export chat",
+            Filter = "Text files (*.txt)|*.txt",
+            FileName = "Lumio-chat.txt"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var lines = new System.Collections.Generic.List<string>();
+
+        lines.Add(chat.Name);
+        lines.Add("");
+
+        foreach (var message in chat.Messages)
+        {
+            lines.Add(
+                $"[{message.SentAt:dd.MM.yyyy HH:mm}] {message.Sender}: {message.Text}");
+        }
+
+        try
+        {
+            System.IO.File.WriteAllLines(
+                dialog.FileName,
+                lines,
+                System.Text.Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Export failed");
+        }
+    }
+
+private void SearchMessages_Click(
         object sender, RoutedEventArgs e)
     {
         if (selectedChat == null ||
