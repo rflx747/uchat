@@ -12,7 +12,7 @@
     Foreground="{DynamicResource BrushFFF5F6}"
     Background="{DynamicResource Brush180307}">
 
-        <ui:FluentWindow.Resources>
+    <ui:FluentWindow.Resources>
         <Style x:Key="NavigationButtonStyle"
                TargetType="ui:Button">
 
@@ -34,18 +34,18 @@
                         </Border>
 
                         <ControlTemplate.Triggers>
-    <Trigger Property="IsMouseOver" Value="True">
-        <Setter TargetName="NavigationBorder"
-                Property="Background"
-                Value="{DynamicResource BrushB51640}"/>
-    </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavigationBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource BrushB51640}"/>
+                            </Trigger>
 
-    <Trigger Property="IsPressed" Value="True">
-        <Setter TargetName="NavigationBorder"
-                Property="Background"
-                Value="{DynamicResource Brush68091F}"/>
-    </Trigger>
-</ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NavigationBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush68091F}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -71,21 +71,20 @@
                 BorderThickness="0,0,0,1">
 
             <Grid Margin="24,0">
-<ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
-           Width="44"
-           Height="44"
-           HorizontalAlignment="Right"
-           VerticalAlignment="Center"
-           Background="Transparent"
-           BorderThickness="0"
-           ToolTip="Switch theme"
-           Click="ThemeToggle_Click">
-    <ui:SymbolIcon x:Name="ThemeIcon"
-                   Symbol="WeatherMoon24"
-                   FontSize="24"
-                   Foreground="{DynamicResource BrushFFF5F6}"/>
-</ui:Button>
-
+                <ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
+                           Width="44"
+                           Height="44"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           ToolTip="Switch theme"
+                           Click="ThemeToggle_Click">
+                    <ui:SymbolIcon x:Name="ThemeIcon"
+                                   Symbol="WeatherMoon24"
+                                   FontSize="24"
+                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                </ui:Button>
 
                 <TextBlock Text="Lumio"
                            FontSize="36"
@@ -97,46 +96,46 @@
                             VerticalAlignment="Center">
 
                     <ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Chats" Width="120"
-           Height="42"
-           Background="{DynamicResource Brush900D30}"
-           BorderThickness="0"
-           Margin="6" Click="TopNavigate_Click">
-    <StackPanel Orientation="Horizontal">
-        <ui:SymbolIcon Symbol="Chat24"
-                       FontSize="20"
-                       Margin="0,0,10,0"/>
-        <TextBlock Text="Chats"
-                   VerticalAlignment="Center"/>
-    </StackPanel>
-</ui:Button>
+                               Height="42"
+                               Background="{DynamicResource Brush900D30}"
+                               BorderThickness="0"
+                               Margin="6" Click="TopNavigate_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Chat24"
+                                           FontSize="20"
+                                           Margin="0,0,10,0"/>
+                            <TextBlock Text="Chats"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ui:Button>
 
-<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Schedule" Width="130"
-           Height="42"
-           Background="Transparent"
-           BorderThickness="0"
-           Margin="6" Click="TopNavigate_Click">
-    <StackPanel Orientation="Horizontal">
-        <ui:SymbolIcon Symbol="CalendarMonth24"
-                       FontSize="20"
-                       Margin="0,0,10,0"/>
-        <TextBlock Text="Schedule"
-                   VerticalAlignment="Center"/>
-    </StackPanel>
-</ui:Button>
+                    <ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Schedule" Width="130"
+                               Height="42"
+                               Background="Transparent"
+                               BorderThickness="0"
+                               Margin="6" Click="TopNavigate_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="CalendarMonth24"
+                                           FontSize="20"
+                                           Margin="0,0,10,0"/>
+                            <TextBlock Text="Schedule"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ui:Button>
 
-<ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Tasks" Width="110"
-           Height="42"
-           Background="Transparent"
-           BorderThickness="0"
-           Margin="6" Click="TopNavigate_Click">
-    <StackPanel Orientation="Horizontal">
-        <ui:SymbolIcon Symbol="ClipboardTask24"
-                       FontSize="20"
-                       Margin="0,0,10,0"/>
-        <TextBlock Text="Tasks"
-                   VerticalAlignment="Center"/>
-    </StackPanel>
-</ui:Button>
+                    <ui:Button Style="{StaticResource NavigationButtonStyle}" Tag="Tasks" Width="110"
+                               Height="42"
+                               Background="Transparent"
+                               BorderThickness="0"
+                               Margin="6" Click="TopNavigate_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ClipboardTask24"
+                                           FontSize="20"
+                                           Margin="0,0,10,0"/>
+                            <TextBlock Text="Tasks"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ui:Button>
 
                 </StackPanel>
 
@@ -160,102 +159,105 @@
                     Margin="0,0,10,0">
 
                 <DockPanel Margin="4,12"
-           LastChildFill="False">
+                           LastChildFill="False">
 
-    <StackPanel DockPanel.Dock="Bottom">
+                    <StackPanel DockPanel.Dock="Bottom">
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}"
-                   Width="44"
-                   Height="44"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Settings"
-                   Tag="Settings"
-                   Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="Settings24"
-                           FontSize="23"/>
-        </ui:Button>
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Background="Transparent"
+                                   BorderThickness="0"
+                                   ToolTip="Settings"
+                                   Tag="Settings"
+                                   Click="Navigate_Click">
+                            <ui:SymbolIcon Symbol="Settings24"
+                                           FontSize="23"/>
+                        </ui:Button>
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}"
-                   Width="44"
-                   Height="44"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Profile"
-                   Tag="Profile"
-                   Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="Person24"
-                           FontSize="23"/>
-        </ui:Button>
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Background="Transparent"
+                                   BorderThickness="0"
+                                   ToolTip="Profile"
+                                   Tag="Profile"
+                                   Click="Navigate_Click">
+                            <ui:SymbolIcon Symbol="Person24"
+                                           FontSize="23"/>
+                        </ui:Button>
 
-       <ui:Button Style="{StaticResource NavigationButtonStyle}"
-           Width="44"
-           Height="44"
-           Padding="0"
-           Margin="0,6,0,0"
-           Background="{DynamicResource Brush900D30}"
-           Foreground="White"
-           BorderThickness="0"
-           ToolTip="Exit"
-           Click="Exit_Click">
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Padding="0"
+                                   Margin="0,6,0,0"
+                                   Background="{DynamicResource Brush900D30}"
+                                   Foreground="White"
+                                   BorderThickness="0"
+                                   ToolTip="Exit"
+                                   Click="Exit_Click">
 
-    <ui:SymbolIcon Symbol="Power24" FontSize="23" Foreground="White"/>
+                            <ui:SymbolIcon Symbol="Power24" FontSize="23" Foreground="White"/>
 
-</ui:Button>
+                        </ui:Button>
 
-    </StackPanel>
+                    </StackPanel>
 
-    <StackPanel DockPanel.Dock="Top">
+                    <StackPanel DockPanel.Dock="Top">
 
-        <ui:Button Style="{StaticResource NavigationButtonStyle}"
-                   Width="44"
-                   Height="44"
-                   Margin="0,0,0,12"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Home"
-                   Tag="Home"
-                   Click="Navigate_Click">
-            <ui:SymbolIcon Symbol="Home24"
-                           FontSize="23"/>
-        </ui:Button>
-<ui:Button Style="{StaticResource NavigationButtonStyle}"
-           Width="44"
-           Height="44"
-           Margin="0,0,0,12"
-           Background="Transparent"
-           BorderThickness="0"
-           ToolTip="Contacts"
-           Tag="Contacts"
-           Click="Navigate_Click">
-    <ui:SymbolIcon Symbol="People24"
-                   FontSize="23"/>
-</ui:Button>
-        <ui:Button Style="{StaticResource NavigationButtonStyle}"
-           Width="44"
-           Height="44"
-           Margin="0,0,0,12"
-           Background="Transparent"
-           BorderThickness="0"
-           ToolTip="Files"
-           Tag="Files"
-           Click="Navigate_Click">
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Margin="0,0,0,12"
+                                   Background="Transparent"
+                                   BorderThickness="0"
+                                   ToolTip="Home"
+                                   Tag="Home"
+                                   Click="Navigate_Click">
+                            <ui:SymbolIcon Symbol="Home24"
+                                           FontSize="23"/>
+                        </ui:Button>
 
-    <ui:SymbolIcon Symbol="Folder24"
-                   FontSize="23"/>
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Margin="0,0,0,12"
+                                   Background="Transparent"
+                                   BorderThickness="0"
+                                   ToolTip="Contacts"
+                                   Tag="Contacts"
+                                   Click="Navigate_Click">
+                            <ui:SymbolIcon Symbol="People24"
+                                           FontSize="23"/>
+                        </ui:Button>
 
-</ui:Button>
-    </StackPanel>
+                        <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                   Width="44"
+                                   Height="44"
+                                   Margin="0,0,0,12"
+                                   Background="Transparent"
+                                   BorderThickness="0"
+                                   ToolTip="Files"
+                                   Tag="Files"
+                                   Click="Navigate_Click">
 
-</DockPanel>
+                            <ui:SymbolIcon Symbol="Folder24"
+                                           FontSize="23"/>
+
+                        </ui:Button>
+                    </StackPanel>
+
+                </DockPanel>
 
             </Border>
 
             <ContentControl x:Name="SectionHost"
-                Grid.Column="1"
-                Grid.ColumnSpan="2"
-                Visibility="Collapsed"/>
-<Grid x:Name="ChatsArea" Grid.Column="1">
+                            Grid.Column="1"
+                            Grid.ColumnSpan="2"
+                            Visibility="Collapsed"/>
+
+            <Grid x:Name="ChatsArea" Grid.Column="1">
 
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -263,261 +265,261 @@
                 </Grid.RowDefinitions>
 
                 <Border x:Name="PinnedChatsPanel"
-        Grid.Row="0"
-        Height="115"
-        Visibility="Collapsed"
-        Background="{DynamicResource Brush26060D}"
-        BorderBrush="{DynamicResource Brush65303D}"
-        BorderThickness="1"
-        CornerRadius="14"
-        Margin="0,0,0,10">
-<ScrollViewer HorizontalScrollBarVisibility="Hidden"
-              VerticalScrollBarVisibility="Disabled"
-              Margin="14,6">
+                        Grid.Row="0"
+                        Height="115"
+                        Visibility="Collapsed"
+                        Background="{DynamicResource Brush26060D}"
+                        BorderBrush="{DynamicResource Brush65303D}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Margin="0,0,0,10">
+                    <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  Margin="14,6">
 
-    <ItemsControl x:Name="PinnedChatsList"
-                  VerticalAlignment="Center">
+                        <ItemsControl x:Name="PinnedChatsList"
+                                      VerticalAlignment="Center">
 
-        <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
 
-        <ItemsControl.ItemTemplate>
-            <DataTemplate>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
 
-                <Grid Margin="5,0" ContextMenuOpening="ChatContextMenu_Opening">
-<Grid.ContextMenu>
-<ContextMenu Background="{DynamicResource Brush26060D}"
-                         Foreground="{DynamicResource BrushFFF5F6}"
-                         BorderBrush="{DynamicResource Brush65303D}"
-                         BorderThickness="1"
-                         Padding="5"
-                         MinWidth="190"
-                         FontSize="14">
+                                    <Grid Margin="5,0" ContextMenuOpening="ChatContextMenu_Opening">
+                                        <Grid.ContextMenu>
+                                            <ContextMenu Background="{DynamicResource Brush26060D}"
+                                                         Foreground="{DynamicResource BrushFFF5F6}"
+                                                         BorderBrush="{DynamicResource Brush65303D}"
+                                                         BorderThickness="1"
+                                                         Padding="5"
+                                                         MinWidth="190"
+                                                         FontSize="14">
 
-                <MenuItem Header="Pin chat">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Pin24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
+                                                <MenuItem Header="Pin chat">
+                                                    <MenuItem.Icon>
+                                                        <ui:SymbolIcon Symbol="Pin24"
+                                                                       FontSize="17"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
 
-                <MenuItem Header="Mute notifications">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="AlertOff24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
+                                                <MenuItem Header="Mute notifications">
+                                                    <MenuItem.Icon>
+                                                        <ui:SymbolIcon Symbol="AlertOff24"
+                                                                       FontSize="17"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
 
-                <MenuItem Header="Rename group">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Edit24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
+                                                <MenuItem Header="Rename group">
+                                                    <MenuItem.Icon>
+                                                        <ui:SymbolIcon Symbol="Edit24"
+                                                                       FontSize="17"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                    </MenuItem.Icon>
 
-                    <MenuItem.Style>
-                        <Style TargetType="MenuItem">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Type}"
-                                             Value="Private">
-                                    <Setter Property="Visibility"
-                                            Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </MenuItem.Style>
-                </MenuItem>
+                                                    <MenuItem.Style>
+                                                        <Style TargetType="MenuItem">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Type}"
+                                                                             Value="Private">
+                                                                    <Setter Property="Visibility"
+                                                                            Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </MenuItem.Style>
+                                                </MenuItem>
 
-                <Separator/>
+                                                <Separator/>
 
-                <MenuItem Header="Delete chat"
-                          Foreground="{DynamicResource BrushF04B70}">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Delete24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushF04B70}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
+                                                <MenuItem Header="Delete chat"
+                                                          Foreground="{DynamicResource BrushF04B70}">
+                                                    <MenuItem.Icon>
+                                                        <ui:SymbolIcon Symbol="Delete24"
+                                                                       FontSize="17"
+                                                                       Foreground="{DynamicResource BrushF04B70}"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
 
-            </ContextMenu>
-</Grid.ContextMenu>
+                                            </ContextMenu>
+                                        </Grid.ContextMenu>
 
-                    <ui:Button x:Name="NormalCard"
-           Click="PinnedChat_Click"
-                               Width="94"
-                               Height="100"
-                               Background="Transparent"
-                               BorderThickness="0">
-<ui:Button.Style>
-    <Style TargetType="ui:Button">
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ui:Button">
-                    <Border x:Name="CardSurface"
-                            Background="{TemplateBinding Background}"
-                            CornerRadius="8"
-                            Padding="4">
-                        <ContentPresenter
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"/>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="CardSurface"
-                                    Property="Background"
-                                    Value="{DynamicResource PinnedChatHoverBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="CardSurface"
-                                    Property="Opacity"
-                                    Value="0.75"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-</ui:Button.Style>
+                                        <ui:Button x:Name="NormalCard"
+                                                   Click="PinnedChat_Click"
+                                                   Width="94"
+                                                   Height="100"
+                                                   Background="Transparent"
+                                                   BorderThickness="0">
+                                            <ui:Button.Style>
+                                                <Style TargetType="ui:Button">
+                                                    <Setter Property="Cursor" Value="Hand"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="ui:Button">
+                                                                <Border x:Name="CardSurface"
+                                                                        Background="{TemplateBinding Background}"
+                                                                        CornerRadius="8"
+                                                                        Padding="4">
+                                                                    <ContentPresenter
+                                                                        HorizontalAlignment="Center"
+                                                                        VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="CardSurface"
+                                                                                Property="Background"
+                                                                                Value="{DynamicResource PinnedChatHoverBrush}"/>
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsPressed" Value="True">
+                                                                        <Setter TargetName="CardSurface"
+                                                                                Property="Opacity"
+                                                                                Value="0.75"/>
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </ui:Button.Style>
 
-                        <StackPanel>
+                                            <StackPanel>
 
-                            <Grid Width="52" Height="52">
+                                                <Grid Width="52" Height="52">
 
-                                <Border CornerRadius="26"
-                                        Background="{DynamicResource Brush381019}"
-                                        BorderBrush="{DynamicResource BrushA53C57}"
-                                        BorderThickness="1">
+                                                    <Border CornerRadius="26"
+                                                            Background="{DynamicResource Brush381019}"
+                                                            BorderBrush="{DynamicResource BrushA53C57}"
+                                                            BorderThickness="1">
 
-                                    <ui:SymbolIcon Symbol="{Binding Icon}"
-                                                   FontSize="27"
-                                                   Foreground="{DynamicResource BrushE8D3D9}"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
+                                                        <ui:SymbolIcon Symbol="{Binding Icon}"
+                                                                       FontSize="27"
+                                                                       Foreground="{DynamicResource BrushE8D3D9}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
 
-                                </Border>
+                                                    </Border>
 
-                                <Ellipse Width="11"
-                                         Height="11"
-                                         Fill="{DynamicResource Brush55BF76}"
-                                         Stroke="{DynamicResource Brush26060D}"
-                                         StrokeThickness="2"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Bottom"
-                                         Visibility="{Binding Online}"/>
+                                                    <Ellipse Width="11"
+                                                             Height="11"
+                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Stroke="{DynamicResource Brush26060D}"
+                                                             StrokeThickness="2"
+                                                             HorizontalAlignment="Right"
+                                                             VerticalAlignment="Bottom"
+                                                             Visibility="{Binding Online}"/>
 
-                            </Grid>
+                                                </Grid>
 
-                            <TextBlock Text="{Binding Name}"
-                                       Foreground="{DynamicResource BrushFFF5F6}" FontSize="12"
-                                       Margin="0,7,0,0"
-                                       HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="{DynamicResource BrushFFF5F6}" FontSize="12"
+                                                           Margin="0,7,0,0"
+                                                           HorizontalAlignment="Center"/>
 
-                        </StackPanel>
+                                            </StackPanel>
 
-                    </ui:Button>
+                                        </ui:Button>
 
-                    <ui:Button x:Name="ExpandedCard"
-           Click="PinnedChat_Click"
-                               Width="190"
-                               Height="70"
-                               Background="{DynamicResource Brush591426}"
-                               BorderBrush="{DynamicResource BrushC72C50}"
-                               BorderThickness="1"
-                               Visibility="Collapsed">
+                                        <ui:Button x:Name="ExpandedCard"
+                                                   Click="PinnedChat_Click"
+                                                   Width="190"
+                                                   Height="70"
+                                                   Background="{DynamicResource Brush591426}"
+                                                   BorderBrush="{DynamicResource BrushC72C50}"
+                                                   BorderThickness="1"
+                                                   Visibility="Collapsed">
 
-                        <StackPanel Orientation="Horizontal">
+                                            <StackPanel Orientation="Horizontal">
 
-                            <Grid Width="46" Height="46">
+                                                <Grid Width="46" Height="46">
 
-                                <Border CornerRadius="23"
-                                        Background="{DynamicResource Brush381019}"
-                                        BorderBrush="{DynamicResource BrushA53C57}"
-                                        BorderThickness="1">
+                                                    <Border CornerRadius="23"
+                                                            Background="{DynamicResource Brush381019}"
+                                                            BorderBrush="{DynamicResource BrushA53C57}"
+                                                            BorderThickness="1">
 
-                                    <ui:SymbolIcon Symbol="{Binding Icon}"
-                                                   FontSize="25"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
+                                                        <ui:SymbolIcon Symbol="{Binding Icon}"
+                                                                       FontSize="25"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
 
-                                </Border>
+                                                    </Border>
 
-                                <Ellipse Width="10"
-                                         Height="10"
-                                         Fill="{DynamicResource Brush55BF76}"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Bottom"
-                                         Visibility="{Binding Online}"/>
+                                                    <Ellipse Width="10"
+                                                             Height="10"
+                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             HorizontalAlignment="Right"
+                                                             VerticalAlignment="Bottom"
+                                                             Visibility="{Binding Online}"/>
 
-                            </Grid>
+                                                </Grid>
 
-                            <StackPanel Width="112"
-                                        Margin="10,0,0,0"
-                                        VerticalAlignment="Center">
+                                                <StackPanel Width="112"
+                                                            Margin="10,0,0,0"
+                                                            VerticalAlignment="Center">
 
-                                <Grid>
+                                                    <Grid>
 
-                                    <TextBlock Text="{Binding Name}"
-                                               Foreground="{DynamicResource BrushFFF5F6}" FontSize="14"
-                                               FontWeight="Medium"/>
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}" FontSize="14"
+                                                                   FontWeight="Medium"/>
 
-                                    <Border Background="{DynamicResource BrushB51640}"
-                                            Width="20"
-                                            Height="20"
-                                            CornerRadius="10"
-                                            HorizontalAlignment="Right">
+                                                        <Border Background="{DynamicResource BrushB51640}"
+                                                                Width="20"
+                                                                Height="20"
+                                                                CornerRadius="10"
+                                                                HorizontalAlignment="Right">
 
-                                        <TextBlock Text="{Binding Unread}"
-                                                   FontSize="11"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding Unread}"
+                                                                       FontSize="11"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
 
-                                    </Border>
+                                                        </Border>
 
-                                </Grid>
+                                                    </Grid>
 
-                                <TextBlock Text="{Binding LastMessage}"
-                                           Foreground="{DynamicResource BrushC6A4AD}"
-                                           FontSize="11"
-                                           Margin="0,5,0,0"
-                                           TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding LastMessage}"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                               FontSize="11"
+                                                               Margin="0,5,0,0"
+                                                               TextTrimming="CharacterEllipsis"/>
 
-                            </StackPanel>
+                                                </StackPanel>
 
-                        </StackPanel>
+                                            </StackPanel>
 
-                    </ui:Button>
+                                        </ui:Button>
 
-                </Grid>
+                                    </Grid>
 
-                <DataTemplate.Triggers>
+                                    <DataTemplate.Triggers>
 
-                    <DataTrigger Binding="{Binding IsExpanded}"
-                                 Value="True">
+                                        <DataTrigger Binding="{Binding IsExpanded}"
+                                                     Value="True">
 
-                        <Setter TargetName="NormalCard"
-                                Property="Visibility"
-                                Value="Collapsed"/>
+                                            <Setter TargetName="NormalCard"
+                                                    Property="Visibility"
+                                                    Value="Collapsed"/>
 
-                        <Setter TargetName="ExpandedCard"
-                                Property="Visibility"
-                                Value="Visible"/>
+                                            <Setter TargetName="ExpandedCard"
+                                                    Property="Visibility"
+                                                    Value="Visible"/>
 
-                    </DataTrigger>
+                                        </DataTrigger>
 
-                </DataTemplate.Triggers>
+                                    </DataTemplate.Triggers>
 
-            </DataTemplate>
-        </ItemsControl.ItemTemplate>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
 
-    </ItemsControl>
+                        </ItemsControl>
 
-</ScrollViewer>
+                    </ScrollViewer>
 
                 </Border>
 
@@ -536,358 +538,358 @@
                             Margin="0,0,10,0">
 
                         <Grid Margin="14">
-    <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-    </Grid.RowDefinitions>
-
-    <Grid Grid.Row="0" Margin="0,0,0,16">
-
-    <Grid.Resources>
-        <Style x:Key="ChatActionButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="34"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Background" Value="{DynamicResource Brush900D30}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-
-                        <Border x:Name="ButtonBorder"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="5">
-
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
-
-                        </Border>
-
-                        <ControlTemplate.Triggers>
-
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource BrushB51640}"/>
-                            </Trigger>
-
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush68091F}"/>
-                            </Trigger>
-
-                        </ControlTemplate.Triggers>
-
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Grid.Resources>
-
-    <TextBlock Text="Chats"
-               FontSize="24"
-               FontWeight="Light"
-               VerticalAlignment="Center"/>
-
-    <Button Style="{StaticResource ChatActionButtonStyle}"
-            Margin="0,0,42,0"
-            ToolTip="New chat"
-            Click="NewChat_Click">
-
-        <ui:SymbolIcon Symbol="Chat24"
-                       Foreground="White"/>
-
-    </Button>
-
-    <Button Style="{StaticResource ChatActionButtonStyle}"
-            ToolTip="Create group"
-            Click="CreateGroup_Click">
-
-        <Path Data="M 2,8 L 14,8 M 8,2 L 8,14"
-              Stroke="White"
-              StrokeThickness="1.6"
-              StrokeStartLineCap="Round"
-              StrokeEndLineCap="Round"
-              Width="15"
-              Height="15"
-              Stretch="Uniform"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center"/>
-
-    </Button>
-
-</Grid>
-
-    <ui:TextBox x:Name="ChatSearch"
-                Grid.Row="1"
-                Height="38"
-                PlaceholderText="Search chats"
-                Icon="{ui:SymbolIcon Search24}"
-                TextChanged="ChatSearch_Changed"
-                Margin="0,0,0,12"/>
-
-    <UniformGrid Grid.Row="2"
-                 Columns="3"
-                 Margin="0,0,0,16">
-
-        <ui:Button Content="All"
-                   Tag="All"
-                   Margin="0,0,4,0"
-                   HorizontalAlignment="Stretch"
-                   Click="ChatFilter_Click"/>
-
-        <ui:Button Content="Private"
-                   Tag="Private"
-                   Margin="2,0,2,0"
-                   HorizontalAlignment="Stretch"
-                   Click="ChatFilter_Click"/>
-
-        <ui:Button Content="Groups"
-                   Tag="Groups"
-                   Margin="4,0,0,0"
-                   HorizontalAlignment="Stretch"
-                   Click="ChatFilter_Click"/>
-
-    </UniformGrid>
-
-    <Grid Grid.Row="3">
-
-        
-<ListBox x:Name="ChatList"
-         Background="Transparent"
-         BorderThickness="0"
-         Foreground="{DynamicResource BrushFFF5F6}"
-         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-         SelectionChanged="ChatList_SelectionChanged">
-
-    <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem">
-    <EventSetter Event="ContextMenuOpening"
-                 Handler="ChatContextMenu_Opening"/>
-
-    <Setter Property="ContextMenu">
-        <Setter.Value>
-            <ContextMenu Background="{DynamicResource Brush26060D}"
-                         Foreground="{DynamicResource BrushFFF5F6}"
-                         BorderBrush="{DynamicResource Brush65303D}"
-                         BorderThickness="1"
-                         Padding="5"
-                         MinWidth="190"
-                         FontSize="14">
-
-                <MenuItem Header="Pin chat">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Pin24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
-
-                <MenuItem Header="Mute notifications">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="AlertOff24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
-
-                <MenuItem Header="Rename group">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Edit24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushFFF5F6}"/>
-                    </MenuItem.Icon>
-
-                    <MenuItem.Style>
-                        <Style TargetType="MenuItem">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Type}"
-                                             Value="Private">
-                                    <Setter Property="Visibility"
-                                            Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </MenuItem.Style>
-                </MenuItem>
-
-                <Separator/>
-
-                <MenuItem Header="Delete chat"
-                          Foreground="{DynamicResource BrushF04B70}">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Delete24"
-                                       FontSize="17"
-                                       Foreground="{DynamicResource BrushF04B70}"/>
-                    </MenuItem.Icon>
-                </MenuItem>
-
-            </ContextMenu>
-        </Setter.Value>
-    </Setter>
-            <Setter Property="Padding" Value="10"/>
-            <Setter Property="Margin" Value="0,0,0,5"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Cursor" Value="Hand"/>
-
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="ChatItemBorder"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}"
-                                CornerRadius="8">
-
-                            <ContentPresenter
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center"/>
-
-                        </Border>
-
-                        <ControlTemplate.Triggers>
-
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChatItemBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush381019}"/>
-                            </Trigger>
-
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ChatItemBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush591426}"/>
-                            </Trigger>
-
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </ListBox.ItemContainerStyle>
-
-    <ListBox.ItemTemplate>
-        <DataTemplate>
-
-            <Grid Height="48">
-
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border Width="44"
-                        Height="44"
-                        CornerRadius="22"
-                        Background="{DynamicResource Brush381019}"
-                        BorderBrush="{DynamicResource BrushA53C57}"
-                        BorderThickness="1"
-                        HorizontalAlignment="Left">
-
-                    <ui:SymbolIcon x:Name="ChatAvatar"
-                                   Symbol="Person24"
-                                   FontSize="23"
-                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
-
-                </Border>
-
-                <StackPanel Grid.Column="1"
-                            Margin="10,0,0,0"
-                            VerticalAlignment="Center">
-
-                    <TextBlock Text="{Binding Name}"
-                               FontSize="15"
-                               FontWeight="Medium"
-                               Foreground="{DynamicResource BrushFFF5F6}"
-                               TextTrimming="CharacterEllipsis"/>
-
-                    <TextBlock Text="{Binding Type}"
-                               FontSize="12"
-                               Foreground="{DynamicResource BrushC6A4AD}"
-                               Margin="0,4,0,0"/>
-<StackPanel Orientation="Horizontal"
-            Margin="0,3,0,0">
-
-    <ui:SymbolIcon Symbol="Pin24"
-                   FontSize="12"
-                   Margin="0,0,6,0"
-                   Foreground="{DynamicResource BrushF04B70}">
-        <ui:SymbolIcon.Style>
-            <Style TargetType="ui:SymbolIcon">
-                <Setter Property="Visibility" Value="Collapsed"/>
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsPinned}"
-                                 Value="True">
-                        <Setter Property="Visibility" Value="Visible"/>
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </ui:SymbolIcon.Style>
-    </ui:SymbolIcon>
-
-    <ui:SymbolIcon Symbol="AlertOff24"
-                   FontSize="12"
-                   Foreground="{DynamicResource BrushC6A4AD}">
-        <ui:SymbolIcon.Style>
-            <Style TargetType="ui:SymbolIcon">
-                <Setter Property="Visibility" Value="Collapsed"/>
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsMuted}"
-                                 Value="True">
-                        <Setter Property="Visibility" Value="Visible"/>
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </ui:SymbolIcon.Style>
-    </ui:SymbolIcon>
-
-</StackPanel>
-
-                </StackPanel>
-
-            </Grid>
-
-            <DataTemplate.Triggers>
-
-                <DataTrigger Binding="{Binding Type}"
-                             Value="Regular group">
-                    <Setter TargetName="ChatAvatar"
-                            Property="Symbol"
-                            Value="People24"/>
-                </DataTrigger>
-
-                <DataTrigger Binding="{Binding Type}"
-                             Value="Study group">
-                    <Setter TargetName="ChatAvatar"
-                            Property="Symbol"
-                            Value="HatGraduation24"/>
-                </DataTrigger>
-
-            </DataTemplate.Triggers>
-
-        </DataTemplate>
-    </ListBox.ItemTemplate>
-
-</ListBox>
-
-<TextBlock x:Name="EmptyChatsText"
-                   Text="No chats yet"
-                   Foreground="{DynamicResource BrushC6A4AD}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   IsHitTestVisible="False"/>
-
-    </Grid>
-</Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,16">
+
+                                <Grid.Resources>
+                                    <Style x:Key="ChatActionButtonStyle" TargetType="Button">
+                                        <Setter Property="Width" Value="34"/>
+                                        <Setter Property="Height" Value="34"/>
+                                        <Setter Property="Background" Value="{DynamicResource Brush900D30}"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+
+                                                    <Border x:Name="ButtonBorder"
+                                                            Background="{TemplateBinding Background}"
+                                                            CornerRadius="5">
+
+                                                        <ContentPresenter
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"/>
+
+                                                    </Border>
+
+                                                    <ControlTemplate.Triggers>
+
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ButtonBorder"
+                                                                    Property="Background"
+                                                                    Value="{DynamicResource BrushB51640}"/>
+                                                        </Trigger>
+
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter TargetName="ButtonBorder"
+                                                                    Property="Background"
+                                                                    Value="{DynamicResource Brush68091F}"/>
+                                                        </Trigger>
+
+                                                    </ControlTemplate.Triggers>
+
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Grid.Resources>
+
+                                <TextBlock Text="Chats"
+                                           FontSize="24"
+                                           FontWeight="Light"
+                                           VerticalAlignment="Center"/>
+
+                                <Button Style="{StaticResource ChatActionButtonStyle}"
+                                        Margin="0,0,42,0"
+                                        ToolTip="New chat"
+                                        Click="NewChat_Click">
+
+                                    <ui:SymbolIcon Symbol="Chat24"
+                                                   Foreground="White"/>
+
+                                </Button>
+
+                                <Button Style="{StaticResource ChatActionButtonStyle}"
+                                        ToolTip="Create group"
+                                        Click="CreateGroup_Click">
+
+                                    <Path Data="M 2,8 L 14,8 M 8,2 L 8,14"
+                                          Stroke="White"
+                                          StrokeThickness="1.6"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Width="15"
+                                          Height="15"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+
+                                </Button>
+
+                            </Grid>
+
+                            <ui:TextBox x:Name="ChatSearch"
+                                        Grid.Row="1"
+                                        Height="38"
+                                        PlaceholderText="Search chats"
+                                        Icon="{ui:SymbolIcon Search24}"
+                                        TextChanged="ChatSearch_Changed"
+                                        Margin="0,0,0,12"/>
+
+                            <UniformGrid Grid.Row="2"
+                                         Columns="3"
+                                         Margin="0,0,0,16">
+
+                                <ui:Button Content="All"
+                                           Tag="All"
+                                           Margin="0,0,4,0"
+                                           HorizontalAlignment="Stretch"
+                                           Click="ChatFilter_Click"/>
+
+                                <ui:Button Content="Private"
+                                           Tag="Private"
+                                           Margin="2,0,2,0"
+                                           HorizontalAlignment="Stretch"
+                                           Click="ChatFilter_Click"/>
+
+                                <ui:Button Content="Groups"
+                                           Tag="Groups"
+                                           Margin="4,0,0,0"
+                                           HorizontalAlignment="Stretch"
+                                           Click="ChatFilter_Click"/>
+
+                            </UniformGrid>
+
+                            <Grid Grid.Row="3">
+
+                                <ListBox x:Name="ChatList"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Foreground="{DynamicResource BrushFFF5F6}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         SelectionChanged="ChatList_SelectionChanged">
+
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <EventSetter Event="ContextMenuOpening"
+                                                         Handler="ChatContextMenu_Opening"/>
+
+                                            <Setter Property="ContextMenu">
+                                                <Setter.Value>
+                                                    <ContextMenu Background="{DynamicResource Brush26060D}"
+                                                                 Foreground="{DynamicResource BrushFFF5F6}"
+                                                                 BorderBrush="{DynamicResource Brush65303D}"
+                                                                 BorderThickness="1"
+                                                                 Padding="5"
+                                                                 MinWidth="190"
+                                                                 FontSize="14">
+
+                                                        <MenuItem Header="Pin chat">
+                                                            <MenuItem.Icon>
+                                                                <ui:SymbolIcon Symbol="Pin24"
+                                                                               FontSize="17"
+                                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+
+                                                        <MenuItem Header="Mute notifications">
+                                                            <MenuItem.Icon>
+                                                                <ui:SymbolIcon Symbol="AlertOff24"
+                                                                               FontSize="17"
+                                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+
+                                                        <MenuItem Header="Rename group">
+                                                            <MenuItem.Icon>
+                                                                <ui:SymbolIcon Symbol="Edit24"
+                                                                               FontSize="17"
+                                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                            </MenuItem.Icon>
+
+                                                            <MenuItem.Style>
+                                                                <Style TargetType="MenuItem">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Type}"
+                                                                                     Value="Private">
+                                                                            <Setter Property="Visibility"
+                                                                                    Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </MenuItem.Style>
+                                                        </MenuItem>
+
+                                                        <Separator/>
+
+                                                        <MenuItem Header="Delete chat"
+                                                                  Foreground="{DynamicResource BrushF04B70}">
+                                                            <MenuItem.Icon>
+                                                                <ui:SymbolIcon Symbol="Delete24"
+                                                                               FontSize="17"
+                                                                               Foreground="{DynamicResource BrushF04B70}"/>
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+
+                                                    </ContextMenu>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Setter Property="Padding" Value="10"/>
+                                            <Setter Property="Margin" Value="0,0,0,5"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Cursor" Value="Hand"/>
+
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="ChatItemBorder"
+                                                                Background="{TemplateBinding Background}"
+                                                                Padding="{TemplateBinding Padding}"
+                                                                CornerRadius="8">
+
+                                                            <ContentPresenter
+                                                                HorizontalAlignment="Stretch"
+                                                                VerticalAlignment="Center"/>
+
+                                                        </Border>
+
+                                                        <ControlTemplate.Triggers>
+
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ChatItemBorder"
+                                                                        Property="Background"
+                                                                        Value="{DynamicResource Brush381019}"/>
+                                                            </Trigger>
+
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="ChatItemBorder"
+                                                                        Property="Background"
+                                                                        Value="{DynamicResource Brush591426}"/>
+                                                            </Trigger>
+
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+
+                                            <Grid Height="48">
+
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="48"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border Width="44"
+                                                        Height="44"
+                                                        CornerRadius="22"
+                                                        Background="{DynamicResource Brush381019}"
+                                                        BorderBrush="{DynamicResource BrushA53C57}"
+                                                        BorderThickness="1"
+                                                        HorizontalAlignment="Left">
+
+                                                    <ui:SymbolIcon x:Name="ChatAvatar"
+                                                                   Symbol="Person24"
+                                                                   FontSize="23"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1"
+                                                            Margin="10,0,0,0"
+                                                            VerticalAlignment="Center">
+
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="15"
+                                                               FontWeight="Medium"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               TextTrimming="CharacterEllipsis"/>
+
+                                                    <TextBlock Text="{Binding Type}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                               Margin="0,4,0,0"/>
+
+                                                    <StackPanel Orientation="Horizontal"
+                                                                Margin="0,3,0,0">
+
+                                                        <ui:SymbolIcon Symbol="Pin24"
+                                                                       FontSize="12"
+                                                                       Margin="0,0,6,0"
+                                                                       Foreground="{DynamicResource BrushF04B70}">
+                                                            <ui:SymbolIcon.Style>
+                                                                <Style TargetType="ui:SymbolIcon">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsPinned}"
+                                                                                     Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ui:SymbolIcon.Style>
+                                                        </ui:SymbolIcon>
+
+                                                        <ui:SymbolIcon Symbol="AlertOff24"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource BrushC6A4AD}">
+                                                            <ui:SymbolIcon.Style>
+                                                                <Style TargetType="ui:SymbolIcon">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsMuted}"
+                                                                                     Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ui:SymbolIcon.Style>
+                                                        </ui:SymbolIcon>
+
+                                                    </StackPanel>
+
+                                                </StackPanel>
+
+                                            </Grid>
+
+                                            <DataTemplate.Triggers>
+
+                                                <DataTrigger Binding="{Binding Type}"
+                                                             Value="Regular group">
+                                                    <Setter TargetName="ChatAvatar"
+                                                            Property="Symbol"
+                                                            Value="People24"/>
+                                                </DataTrigger>
+
+                                                <DataTrigger Binding="{Binding Type}"
+                                                             Value="Study group">
+                                                    <Setter TargetName="ChatAvatar"
+                                                            Property="Symbol"
+                                                            Value="HatGraduation24"/>
+                                                </DataTrigger>
+
+                                            </DataTemplate.Triggers>
+
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+
+                                </ListBox>
+
+                                <TextBlock x:Name="EmptyChatsText"
+                                           Text="No chats yet"
+                                           Foreground="{DynamicResource BrushC6A4AD}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False"/>
+
+                            </Grid>
+                        </Grid>
 
                     </Border>
 
@@ -907,283 +909,391 @@
                         </Border.Background>
 
                         <Grid>
-                        <StackPanel x:Name="NoChatPlaceholder" HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
+                            <StackPanel x:Name="NoChatPlaceholder" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
 
-                            <TextBlock Text="Lumio"
-                                       FontSize="64"
-                                       FontWeight="Light"
-                                       HorizontalAlignment="Center"/>
+                                <TextBlock Text="Lumio"
+                                           FontSize="64"
+                                           FontWeight="Light"
+                                           HorizontalAlignment="Center"/>
 
-                            <TextBlock Text="Select a chat to start messaging"
-                                       Foreground="{DynamicResource BrushC6A4AD}"
-                                       FontSize="16"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,15,0,0"/>
+                                <TextBlock Text="Select a chat to start messaging"
+                                           Foreground="{DynamicResource BrushC6A4AD}"
+                                           FontSize="16"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,15,0,0"/>
 
-                        </StackPanel>
+                            </StackPanel>
 
-                        <Grid x:Name="ConversationPanel"
-                              Visibility="Collapsed"
-                              Margin="16">
+                            <Grid x:Name="ConversationPanel"
+                                  Visibility="Collapsed"
+                                  Margin="16">
 
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                          
-<Border Grid.Row="0"
-        BorderBrush="{DynamicResource Brush65303D}"
-        BorderThickness="0,0,0,1"
-        Padding="0,0,0,10"
-        Margin="0,0,0,8">
+                                <Border Grid.Row="0"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="0,0,0,10"
+                                        Margin="0,0,0,8">
 
-    <Grid Height="44">
+                                    <Grid Height="44">
 
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
 
-        <Border Width="42"
-                Height="42"
-                CornerRadius="21"
-                Background="{DynamicResource Brush381019}"
-                BorderBrush="{DynamicResource BrushA53C57}"
-                BorderThickness="1">
+                                        <Border Width="42"
+                                                Height="42"
+                                                CornerRadius="21"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource BrushA53C57}"
+                                                BorderThickness="1">
 
-            <ui:SymbolIcon Symbol="Chat24"
-                           FontSize="22"
-                           Foreground="{DynamicResource BrushFFF5F6}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"/>
+                                            <ui:SymbolIcon Symbol="Chat24"
+                                                           FontSize="22"
+                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
 
-        </Border>
+                                        </Border>
 
-        <TextBlock x:Name="ConversationTitle"
-                   Grid.Column="1"
-                   FontSize="19"
-                   FontWeight="Medium"
-                   Margin="12,0"
-                   TextTrimming="CharacterEllipsis"
-                   VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ConversationTitle"
+                                                   Grid.Column="1"
+                                                   FontSize="19"
+                                                   FontWeight="Medium"
+                                                   Margin="12,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"/>
 
-        <StackPanel Grid.Column="2"
-                    Orientation="Horizontal">
+                                        <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal">
 
-            <ui:Button Style="{StaticResource NavigationButtonStyle}"
-                       Width="36"
-                       Height="36"
-                       Background="Transparent"
-                       ToolTip="Search messages"
-                   Click="SearchMessages_Click">
-<ui:SymbolIcon Symbol="Search24"
-               FontSize="20"
-               Foreground="{DynamicResource BrushFFF5F6}"/>
-            </ui:Button>
+                                            <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="36"
+                                                       Height="36"
+                                                       Background="Transparent"
+                                                       ToolTip="Search messages"
+                                                       Click="SearchMessages_Click">
+                                                <ui:SymbolIcon Symbol="Search24"
+                                                               FontSize="20"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                            </ui:Button>
 
-            <ui:Button Style="{StaticResource NavigationButtonStyle}"
-                       Width="36"
-                       Height="36"
-                       Background="Transparent"
-                       ToolTip="Chat options"
-                   Click="ChatOptions_Click">
+                                            <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="36"
+                                                       Height="36"
+                                                       Background="Transparent"
+                                                       ToolTip="Chat options"
+                                                       Click="ChatOptions_Click">
 
-        <ui:SymbolIcon Symbol="MoreVertical24"
-               FontSize="22"
-               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                <ui:SymbolIcon Symbol="MoreVertical24"
+                                                               FontSize="22"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
 
-            </ui:Button>
+                                            </ui:Button>
 
-        </StackPanel>
+                                        </StackPanel>
 
-    </Grid>
+                                    </Grid>
 
-</Border>
+                                </Border>
 
+                                <ListBox x:Name="MessagesList"
+                                         Grid.Row="1"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
 
-                            
-<ListBox x:Name="MessagesList"
-         Grid.Row="1"
-         Background="Transparent"
-         BorderThickness="0"
-         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0,3,0,3"/>
+                                            <Setter Property="Background" Value="Transparent"/>
 
-    <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,3,0,3"/>
-            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
 
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <ContentPresenter HorizontalAlignment="Stretch"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
 
-    <ListBox.ItemTemplate>
-        <DataTemplate>
+                                            <Grid Margin="4,2,4,2">
 
-            <Grid Margin="4,2,4,2">
+                                                <Border x:Name="MessageBubble"
+                                                        HorizontalAlignment="Left"
+                                                        Background="{DynamicResource Brush381019}"
+                                                        BorderBrush="{DynamicResource Brush65303D}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="12,12,12,3"
+                                                        Padding="13,9"
+                                                        MaxWidth="340"
+                                                        ContextMenuOpening="MessageContextMenu_Opening">
 
-                <Border x:Name="MessageBubble"
-                        HorizontalAlignment="Left"
-                        Background="{DynamicResource Brush381019}"
-                        BorderBrush="{DynamicResource Brush65303D}"
-                        BorderThickness="1"
-                        CornerRadius="12,12,12,3"
-                        Padding="13,9"
-                        MaxWidth="340">
+                                                    <Border.ContextMenu>
+                                                        <ContextMenu Background="{DynamicResource Brush26060D}"
+                                                                     Foreground="{DynamicResource BrushFFF5F6}"
+                                                                     BorderBrush="{DynamicResource Brush65303D}"
+                                                                     BorderThickness="1"
+                                                                     Padding="5"
+                                                                     MinWidth="170"
+                                                                     FontSize="14">
 
-                    <StackPanel>
+                                                            <MenuItem Header="Edit message"
+                                                                      Click="EditMessage_Click">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="Edit24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
 
-                        <TextBlock x:Name="SenderName"
-                                   Text="{Binding Sender}"
-                                   Foreground="{DynamicResource BrushC6A4AD}"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,5"/>
+                                                            <MenuItem Header="Delete message"
+                                                                      Foreground="{DynamicResource BrushF04B70}"
+                                                                      Click="DeleteMessage_Click">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="Delete24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushF04B70}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
 
-                        <TextBlock x:Name="MessageText"
-                                   Text="{Binding Text}"
-                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                   FontSize="15"
-                                   TextWrapping="Wrap"/>
+                                                        </ContextMenu>
+                                                    </Border.ContextMenu>
 
-                        <TextBlock x:Name="MessageTime"
-                                   Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
-                                   Foreground="{DynamicResource BrushC6A4AD}"
-                                   FontSize="11"
-                                   HorizontalAlignment="Right"
-                                   Margin="15,5,0,0"/>
+                                                    <StackPanel>
 
-                    </StackPanel>
+                                                        <TextBlock x:Name="SenderName"
+                                                                   Text="{Binding Sender}"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Margin="0,0,0,5"/>
 
-                </Border>
+                                                        <TextBlock x:Name="MessageText"
+                                                                   Text="{Binding Text}"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                   FontSize="15"
+                                                                   TextWrapping="Wrap"/>
 
-            </Grid>
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    HorizontalAlignment="Right"
+                                                                    Margin="15,5,0,0">
 
-            <DataTemplate.Triggers>
+                                                            <TextBlock x:Name="EditedLabel"
+                                                                       Text="edited"
+                                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                                       FontSize="11"
+                                                                       FontStyle="Italic"
+                                                                       Margin="0,0,6,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsEdited}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
 
-                <DataTrigger Binding="{Binding IsMine}" Value="True">
+                                                            <TextBlock x:Name="MessageTime"
+                                                                       Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
+                                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                                       FontSize="11"/>
 
-                    <Setter TargetName="MessageBubble"
-                            Property="HorizontalAlignment"
-                            Value="Right"/>
+                                                        </StackPanel>
 
-                    <Setter TargetName="MessageBubble"
-                            Property="Background"
-                            Value="{DynamicResource Brush900D30}"/>
+                                                    </StackPanel>
 
-                    <Setter TargetName="MessageBubble"
-                            Property="BorderThickness"
-                            Value="0"/>
+                                                </Border>
 
-                    <Setter TargetName="MessageBubble"
-                            Property="CornerRadius"
-                            Value="12,12,3,12"/>
+                                            </Grid>
 
-                    <Setter TargetName="SenderName"
-                            Property="Visibility"
-                            Value="Collapsed"/>
+                                            <DataTemplate.Triggers>
 
-                    <Setter TargetName="MessageText"
-                            Property="Foreground"
-                            Value="White"/>
+                                                <DataTrigger Binding="{Binding IsMine}" Value="True">
 
-                    <Setter TargetName="MessageTime"
-                            Property="Foreground"
-                            Value="#E6E6EE"/>
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="HorizontalAlignment"
+                                                            Value="Right"/>
 
-                </DataTrigger>
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="Background"
+                                                            Value="{DynamicResource Brush900D30}"/>
 
-            </DataTemplate.Triggers>
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="BorderThickness"
+                                                            Value="0"/>
 
-        </DataTemplate>
-    </ListBox.ItemTemplate>
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="CornerRadius"
+                                                            Value="12,12,3,12"/>
 
-</ListBox>
+                                                    <Setter TargetName="SenderName"
+                                                            Property="Visibility"
+                                                            Value="Collapsed"/>
 
+                                                    <Setter TargetName="MessageText"
+                                                            Property="Foreground"
+                                                            Value="White"/>
 
-                            
-<Border Grid.Row="2"
-        BorderBrush="{DynamicResource Brush65303D}"
-        BorderThickness="0,1,0,0"
-        Padding="0,10,0,0"
-        Margin="0,8,0,0">
+                                                    <Setter TargetName="EditedLabel"
+                                                            Property="Foreground"
+                                                            Value="#E6E6EE"/>
 
-    <Grid>
+                                                    <Setter TargetName="MessageTime"
+                                                            Property="Foreground"
+                                                            Value="#E6E6EE"/>
 
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
+                                                </DataTrigger>
 
-        <ui:Button Grid.Column="0"
-                   Style="{StaticResource NavigationButtonStyle}"
-                   Width="38"
-                   Height="42"
-                   Background="Transparent"
-                   Margin="0,0,6,0"
-                ToolTip="Attach file"
-Click="AttachFile_Click">
+                                            </DataTemplate.Triggers>
 
-            <ui:SymbolIcon Symbol="Attach24"
-                           FontSize="23"
-                           Foreground="{DynamicResource BrushC6A4AD}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
 
-        </ui:Button>
+                                </ListBox>
 
-        <ui:TextBox x:Name="MessageInput"
-                    Grid.Column="1"
-                    Height="42"
-                    PlaceholderText="Write a message..."
-                    KeyDown="MessageInput_KeyDown"/>
+                                <Border Grid.Row="2"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="0,10,0,0"
+                                        Margin="0,8,0,0">
 
-        <ui:Button Grid.Column="2"
-                   Style="{StaticResource NavigationButtonStyle}"
-                   Width="38"
-                   Height="42"
-                   Margin="6,0"
-                   Background="Transparent"
-                   ToolTip="Emoji and stickers"
-                   Click="EmojiPicker_Click">
+                                    <StackPanel>
 
-            <ui:SymbolIcon Symbol="Emoji24"
-                           FontSize="23"
-                           Foreground="{DynamicResource BrushC6A4AD}"/>
+                                        <Border x:Name="EditMessageBanner"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,6"
+                                                Margin="0,0,0,8">
 
-        </ui:Button>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
 
-        <ui:Button Grid.Column="3"
-                   Style="{StaticResource NavigationButtonStyle}"
-                   Width="44"
-                   Height="42"
-                   Background="{DynamicResource Brush900D30}"
-                   Foreground="White"
-                   ToolTip="Send message"
-                   Click="SendMessage_Click">
+                                                <ui:SymbolIcon Grid.Column="0"
+                                                               Symbol="Edit24"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,8,0"/>
 
-            <ui:SymbolIcon Symbol="Send24"
-                           FontSize="22"
-                           Foreground="White"/>
+                                                <StackPanel Grid.Column="1"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock Text="Editing message"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource BrushF04B70}"/>
+                                                    <TextBlock x:Name="EditMessagePreview"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
 
-        </ui:Button>
+                                                <ui:Button Grid.Column="2"
+                                                           Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="28"
+                                                           Height="28"
+                                                           Padding="0"
+                                                           Background="Transparent"
+                                                           ToolTip="Cancel editing"
+                                                           Click="CancelEdit_Click">
+                                                    <ui:SymbolIcon Symbol="Dismiss24"
+                                                                   FontSize="15"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                </ui:Button>
+                                            </Grid>
 
-    </Grid>
+                                        </Border>
 
-</Border>
+                                        <Grid>
+
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <ui:Button Grid.Column="0"
+                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="38"
+                                                       Height="42"
+                                                       Background="Transparent"
+                                                       Margin="0,0,6,0"
+                                                       ToolTip="Attach file"
+                                                       Click="AttachFile_Click">
+
+                                                <ui:SymbolIcon Symbol="Attach24"
+                                                               FontSize="23"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                            </ui:Button>
+
+                                            <ui:TextBox x:Name="MessageInput"
+                                                        Grid.Column="1"
+                                                        Height="42"
+                                                        PlaceholderText="Write a message..."
+                                                        KeyDown="MessageInput_KeyDown"/>
+
+                                            <ui:Button Grid.Column="2"
+                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="38"
+                                                       Height="42"
+                                                       Margin="6,0"
+                                                       Background="Transparent"
+                                                       ToolTip="Emoji and stickers"
+                                                       Click="EmojiPicker_Click">
+
+                                                <ui:SymbolIcon Symbol="Emoji24"
+                                                               FontSize="23"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                            </ui:Button>
+
+                                            <ui:Button Grid.Column="3"
+                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="44"
+                                                       Height="42"
+                                                       Background="{DynamicResource Brush900D30}"
+                                                       Foreground="White"
+                                                       ToolTip="Send message"
+                                                       Click="SendMessage_Click">
+
+                                                <ui:SymbolIcon Symbol="Send24"
+                                                               FontSize="22"
+                                                               Foreground="White"/>
+
+                                            </ui:Button>
+
+                                        </Grid>
+
+                                    </StackPanel>
+
+                                </Border>
 
                             </Grid>
                         </Grid>
@@ -1194,192 +1304,191 @@ Click="AttachFile_Click">
 
             </Grid>
 
-           <Border x:Name="ChatInformation"
-        Grid.Column="2"
-        Background="{DynamicResource Brush26060D}"
-        BorderBrush="{DynamicResource Brush65303D}"
-        BorderThickness="1"
-        CornerRadius="14"
-        Margin="10,0,0,0">
-
-    <Grid Margin="4">
-
-        <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <ui:Button x:Name="ToggleChatInfoButton"
-                   Grid.Row="0"
-                   Width="28"
-                   Height="30"
-                   Padding="0"
-                   HorizontalAlignment="Right"
-                   Background="Transparent"
-                   BorderThickness="0"
-                   ToolTip="Collapse panel"
-                   Click="ToggleChatInfo_Click">
-
-            <ui:SymbolIcon x:Name="ChatInfoArrow"
-                           Symbol="ChevronRight24"
-                           FontSize="18"
-                           Foreground="{DynamicResource BrushFFF5F6}"/>
-
-        </ui:Button>
-
-        <Grid x:Name="ChatInformationContent" Grid.Row="1">
-
-    <Grid.Resources>
-        <Style x:Key="InfoButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground"
-                    Value="{DynamicResource BrushFFF5F6}"/>
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="8"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush381019}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface"
-                                        Property="Opacity" Value="0.65"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Surface"
-                                        Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Grid.Resources>
-
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
-
-        <StackPanel Margin="14,4,14,20">
-
-            <TextBlock Text="Chat information"
-                       FontSize="17"
-                       FontWeight="Medium"
-                       Foreground="{DynamicResource BrushFFF5F6}"
-                       Margin="0,0,0,24"/>
-
-            <Border Width="82" Height="82"
-                    CornerRadius="41"
-                    Background="{DynamicResource Brush381019}"
+            <Border x:Name="ChatInformation"
+                    Grid.Column="2"
+                    Background="{DynamicResource Brush26060D}"
                     BorderBrush="{DynamicResource Brush65303D}"
                     BorderThickness="1"
-                    HorizontalAlignment="Center">
-                <ui:SymbolIcon x:Name="InfoAvatar"
-                               Symbol="Chat24"
-                               FontSize="36"
-                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                    CornerRadius="14"
+                    Margin="10,0,0,0">
+
+                <Grid Margin="4">
+
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="40"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <ui:Button x:Name="ToggleChatInfoButton"
+                               Grid.Row="0"
+                               Width="28"
+                               Height="30"
+                               Padding="0"
+                               HorizontalAlignment="Right"
+                               Background="Transparent"
+                               BorderThickness="0"
+                               ToolTip="Collapse panel"
+                               Click="ToggleChatInfo_Click">
+
+                        <ui:SymbolIcon x:Name="ChatInfoArrow"
+                                       Symbol="ChevronRight24"
+                                       FontSize="18"
+                                       Foreground="{DynamicResource BrushFFF5F6}"/>
+
+                    </ui:Button>
+
+                    <Grid x:Name="ChatInformationContent" Grid.Row="1">
+
+                        <Grid.Resources>
+                            <Style x:Key="InfoButtonStyle" TargetType="Button">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource BrushFFF5F6}"/>
+                                <Setter Property="Height" Value="42"/>
+                                <Setter Property="Padding" Value="8"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Surface"
+                                                    Background="{TemplateBinding Background}"
+                                                    CornerRadius="7"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Surface"
+                                                            Property="Background"
+                                                            Value="{DynamicResource Brush381019}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Surface"
+                                                            Property="Opacity" Value="0.65"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter TargetName="Surface"
+                                                            Property="Opacity" Value="0.45"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </Grid.Resources>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+
+                            <StackPanel Margin="14,4,14,20">
+
+                                <TextBlock Text="Chat information"
+                                           FontSize="17"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                           Margin="0,0,0,24"/>
+
+                                <Border Width="82" Height="82"
+                                        CornerRadius="41"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="1"
+                                        HorizontalAlignment="Center">
+                                    <ui:SymbolIcon x:Name="InfoAvatar"
+                                                   Symbol="Chat24"
+                                                   FontSize="36"
+                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                </Border>
+
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="20"
+                                           FontWeight="Medium"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                           Margin="0,14,0,5"/>
+
+                                <TextBlock Text="{Binding Type}"
+                                           FontSize="13"
+                                           TextAlignment="Center"
+                                           Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                <Border Height="1"
+                                        Background="{DynamicResource Brush65303D}"
+                                        Margin="0,24,0,14"/>
+
+                                <Button Style="{StaticResource InfoButtonStyle}"
+                                        Click="ToggleNotifications_Click"
+                                        Height="58">
+                                    <StackPanel>
+                                        <TextBlock Text="Notifications" FontSize="14"/>
+                                        <TextBlock x:Name="InfoNotificationStatus"
+                                                   Text="Select a chat"
+                                                   FontSize="12"
+                                                   Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Border Height="1"
+                                        Background="{DynamicResource Brush65303D}"
+                                        Margin="0,14,0,18"/>
+
+                                <TextBlock Text="Shared content"
+                                           FontSize="15"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                           Margin="0,0,0,12"/>
+
+                                <Button x:Name="InfoMembers"
+                                        Style="{StaticResource InfoButtonStyle}"
+                                        Tag="Members"
+                                        Click="SharedContent_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="People24" FontSize="20"/>
+                                        <TextBlock Text="Members" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource InfoButtonStyle}"
+                                        Tag="Media"
+                                        Click="SharedContent_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Image24" FontSize="20"/>
+                                        <TextBlock Text="Media" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource InfoButtonStyle}"
+                                        Tag="Files"
+                                        Click="SharedContent_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Document24" FontSize="20"/>
+                                        <TextBlock Text="Files" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource InfoButtonStyle}"
+                                        Tag="Links"
+                                        Click="SharedContent_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Link24" FontSize="20"/>
+                                        <TextBlock Text="Links" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+
+                </Grid>
+
             </Border>
-
-            <TextBlock Text="{Binding Name}"
-                       FontSize="20"
-                       FontWeight="Medium"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource BrushFFF5F6}"
-                       Margin="0,14,0,5"/>
-
-            <TextBlock Text="{Binding Type}"
-                       FontSize="13"
-                       TextAlignment="Center"
-                       Foreground="{DynamicResource BrushC6A4AD}"/>
-
-            <Border Height="1"
-                    Background="{DynamicResource Brush65303D}"
-                    Margin="0,24,0,14"/>
-
-            <Button Style="{StaticResource InfoButtonStyle}"
-                    Click="ToggleNotifications_Click"
-                    Height="58">
-                <StackPanel>
-                    <TextBlock Text="Notifications" FontSize="14"/>
-                    <TextBlock x:Name="InfoNotificationStatus"
-                               Text="Select a chat"
-                               FontSize="12"
-                               Margin="0,4,0,0"
-                               Foreground="{DynamicResource BrushC6A4AD}"/>
-                </StackPanel>
-            </Button>
-
-            <Border Height="1"
-                    Background="{DynamicResource Brush65303D}"
-                    Margin="0,14,0,18"/>
-
-            <TextBlock Text="Shared content"
-                       FontSize="15"
-                       FontWeight="Medium"
-                       Foreground="{DynamicResource BrushFFF5F6}"
-                       Margin="0,0,0,12"/>
-
-            <Button x:Name="InfoMembers"
-                    Style="{StaticResource InfoButtonStyle}"
-                    Tag="Members"
-                    Click="SharedContent_Click">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="People24" FontSize="20"/>
-                    <TextBlock Text="Members" Margin="12,0,0,0"/>
-                </StackPanel>
-            </Button>
-
-            <Button Style="{StaticResource InfoButtonStyle}"
-                    Tag="Media"
-                    Click="SharedContent_Click">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="Image24" FontSize="20"/>
-                    <TextBlock Text="Media" Margin="12,0,0,0"/>
-                </StackPanel>
-            </Button>
-
-            <Button Style="{StaticResource InfoButtonStyle}"
-                    Tag="Files"
-                    Click="SharedContent_Click">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="Document24" FontSize="20"/>
-                    <TextBlock Text="Files" Margin="12,0,0,0"/>
-                </StackPanel>
-            </Button>
-
-            <Button Style="{StaticResource InfoButtonStyle}"
-                    Tag="Links"
-                    Click="SharedContent_Click">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="Link24" FontSize="20"/>
-                    <TextBlock Text="Links" Margin="12,0,0,0"/>
-                </StackPanel>
-            </Button>
-
-        </StackPanel>
-    </ScrollViewer>
-</Grid>
-
-    </Grid>
-
-</Border>
 
         </Grid>
 
     </Grid>
 
 </ui:FluentWindow>
-

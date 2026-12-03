@@ -673,4 +673,61 @@ public partial class ChatWindow
         panel.Children.Add(buttons);
         dialog.ShowDialog();
     }
+
+    private void ShowDeleteMessageDialog(ChatEntry chat, ChatMessageItem message)
+    {
+        if (chat.ChatId is not int chatId || message.MessageId <= 0)
+            return;
+
+        var dialog = CreateChatDialog(
+            "Delete message?",
+            "Are you sure you want to delete this message?",
+            out var panel);
+
+        var warning = new TextBlock
+        {
+            Text = "This message will be permanently removed for everyone in the chat.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 24)
+        };
+
+        warning.SetResourceReference(
+            TextBlock.ForegroundProperty, "BrushF04B70");
+
+        panel.Children.Add(warning);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var delete = CreateDialogButton("Delete", true);
+        delete.Click += async (_, _) =>
+        {
+            delete.IsEnabled = false;
+            var res = await UchatClientService.Instance.DeleteMessageAsync(chatId, message.MessageId);
+            if (!res.Success)
+            {
+                delete.IsEnabled = true;
+                ShowError(res.Error ?? "Failed to delete message.");
+                return;
+            }
+
+            if (ReferenceEquals(editingMessage, message))
+                CancelEdit();
+
+            chat.Messages.Remove(message);
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(delete);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
+    }
 }

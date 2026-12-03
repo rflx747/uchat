@@ -57,19 +57,19 @@ if (!isDaemon)
 
 await using (var db = new AppDbContext())
 {
-    await db.Database.MigrateAsync();  // При старте демона автоматически создаём файл БД и применяем все миграции (развёртывания БД в "один клик")
+    await db.Database.MigrateAsync();
 }
 
 var sessions = new ConcurrentDictionary<Guid, ClientSession>();
 var authService = new AuthService();
-var chatService = new ChatService(); 
+var chatService = new ChatService();
 var listener = new TcpListener(IPAddress.Any, port);
 listener.Start();
 
 while (true)
 {
     TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions, authService, chatService); 
+    _ = HandleClientAsync(tcpClient, sessions, authService, chatService);
 }
 
 static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService)
@@ -149,147 +149,140 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     continue;
                 }
 
-                if (packet.Type == PacketType.LogoutRequest)
+                if (packet.Type == PacketType.CreateGroupRequest)
                 {
-                    session.UserId = null;
-                    session.Username = string.Empty;
-                    continue;
-                }
-
-            if (packet.Type == PacketType.CreateGroupRequest)
-            {
-                CreateGroupResponseDto res;
-                if (session.UserId is null)
-                {
-                    res = new CreateGroupResponseDto(false, "Not authorized.");
-                }
-                else
-                {
-                    var req = packet.GetPayload<CreateGroupRequestDto>();
-                    res = req is null
-                        ? new CreateGroupResponseDto(false, "Invalid request payload.")
-                        : await chatService.CreateGroupAsync(session.UserId.Value, req);
-                }
-
-                await session.SendSafeAsync(Packet.Create(PacketType.CreateGroupResponse, res));
-                continue;
-            }
-
-            if (packet.Type == PacketType.AddGroupMemberRequest)
-            {
-                AddGroupMemberResponseDto res;
-                if (session.UserId is not int userId)
-                {
-                    res = new AddGroupMemberResponseDto(false, "Not authorized.");
-                }
-                else
-                {
-                    var req = packet.GetPayload<AddGroupMemberRequestDto>();
-                    if (req is null)
+                    CreateGroupResponseDto res;
+                    if (session.UserId is null)
                     {
-                        res = new AddGroupMemberResponseDto(false, "Invalid request payload.");
+                        res = new CreateGroupResponseDto(false, "Not authorized.");
                     }
                     else
                     {
-                        var addRes = await chatService.AddGroupMemberAsync(userId, req);
-                        res = addRes.Response;
+                        var req = packet.GetPayload<CreateGroupRequestDto>();
+                        res = req is null
+                            ? new CreateGroupResponseDto(false, "Invalid request payload.")
+                            : await chatService.CreateGroupAsync(session.UserId.Value, req);
+                    }
 
-                        if (res.Success && addRes.AddedUserId is int addedId)
+                    await session.SendSafeAsync(Packet.Create(PacketType.CreateGroupResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.AddGroupMemberRequest)
+                {
+                    AddGroupMemberResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new AddGroupMemberResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<AddGroupMemberRequestDto>();
+                        if (req is null)
                         {
-                            await SendToUsersAsync(sessions, [addedId],
-                                Packet.Create(PacketType.ChatCreated,
-                                    new ChatCreatedDto(req.ChatId, addRes.ChatTitle, true, addRes.IsStudyGroup)));
+                            res = new AddGroupMemberResponseDto(false, "Invalid request payload.");
+                        }
+                        else
+                        {
+                            var addRes = await chatService.AddGroupMemberAsync(userId, req);
+                            res = addRes.Response;
+
+                            if (res.Success && addRes.AddedUserId is int addedId)
+                            {
+                                await SendToUsersAsync(sessions, [addedId],
+                                    Packet.Create(PacketType.ChatCreated,
+                                        new ChatCreatedDto(req.ChatId, addRes.ChatTitle, true, addRes.IsStudyGroup)));
+                            }
                         }
                     }
-                }
 
-                await session.SendSafeAsync(Packet.Create(PacketType.AddGroupMemberResponse, res));
-                continue;
-            }
-
-            if (packet.Type == PacketType.GetGroupMembersRequest)
-            {
-                GetGroupMembersResponseDto res;
-                if (session.UserId is not int userId)
-                {
-                    res = new GetGroupMembersResponseDto(false, "Not authorized.");
-                }
-                else
-                {
-                    var req = packet.GetPayload<GetGroupMembersRequestDto>();
-                    res = req is null
-                        ? new GetGroupMembersResponseDto(false, "Invalid request payload.")
-                        : await chatService.GetGroupMembersAsync(userId, req.ChatId);
-                }
-
-                await session.SendSafeAsync(Packet.Create(PacketType.GetGroupMembersResponse, res));
-                continue;
-            }
-
-            if (packet.Type == PacketType.RenameGroupRequest)
-            {
-                if (session.UserId is not int userId)
-                {
-                    await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                        new RenameGroupResponseDto(false, "Not authorized.")));
+                    await session.SendSafeAsync(Packet.Create(PacketType.AddGroupMemberResponse, res));
                     continue;
                 }
 
-                var req = packet.GetPayload<RenameGroupRequestDto>();
-                if (req is null)
+                if (packet.Type == PacketType.GetGroupMembersRequest)
                 {
-                    await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                        new RenameGroupResponseDto(false, "Invalid request payload.")));
+                    GetGroupMembersResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new GetGroupMembersResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<GetGroupMembersRequestDto>();
+                        res = req is null
+                            ? new GetGroupMembersResponseDto(false, "Invalid request payload.")
+                            : await chatService.GetGroupMembersAsync(userId, req.ChatId);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetGroupMembersResponse, res));
                     continue;
                 }
 
-                var res = await chatService.RenameGroupAsync(userId, req);
-                if (!res.Success)
+                if (packet.Type == PacketType.RenameGroupRequest)
                 {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<RenameGroupRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.RenameGroupAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
+                            new RenameGroupResponseDto(false, res.Error)));
+                        continue;
+                    }
+
                     await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                        new RenameGroupResponseDto(false, res.Error)));
+                        new RenameGroupResponseDto(true, null, res.Value!.Dto.ChatId, res.Value.Dto.Title)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.GroupRenamed, res.Value.Dto));
                     continue;
                 }
 
-                await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                    new RenameGroupResponseDto(true, null, res.Value!.Dto.ChatId, res.Value.Dto.Title)));
-
-                await SendToUsersAsync(sessions, res.Value.MemberIds,
-                    Packet.Create(PacketType.GroupRenamed, res.Value.Dto));
-                continue;
-            }
-            
-            if (packet.Type == PacketType.GetChatsRequest)
-            {
-                var res = session.UserId is null
-                    ? new GetChatsResponseDto(false, "Not authorized.")
-                    : await chatService.GetUserChatsAsync(session.UserId.Value);
-
-                await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
-                continue;
-            }
-
-            if (packet.Type == PacketType.GetMessagesRequest)
-            {
-                GetMessagesResponseDto res;
-                if (session.UserId is null)
+                if (packet.Type == PacketType.GetChatsRequest)
                 {
-                    res = new GetMessagesResponseDto(false, "Not authorized.");
-                }
-                else
-                {
-                    var req = packet.GetPayload<GetMessagesRequestDto>();
-                    res = req is null
-                        ? new GetMessagesResponseDto(false, "Invalid request payload.")
-                        : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId);
+                    var res = session.UserId is null
+                        ? new GetChatsResponseDto(false, "Not authorized.")
+                        : await chatService.GetUserChatsAsync(session.UserId.Value);
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
+                    continue;
                 }
 
-                await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
-                continue;
-            }
-            
-            if (packet.Type == PacketType.CreateChatRequest)
-            {
+                if (packet.Type == PacketType.GetMessagesRequest)
+                {
+                    GetMessagesResponseDto res;
+                    if (session.UserId is null)
+                    {
+                        res = new GetMessagesResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<GetMessagesRequestDto>();
+                        res = req is null
+                            ? new GetMessagesResponseDto(false, "Invalid request payload.")
+                            : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.CreateChatRequest)
+                {
                     if (session.UserId is not int userId)
                     {
                         await session.SendSafeAsync(NotAuthenticated());
@@ -343,6 +336,83 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
 
                     await SendToUsersAsync(sessions, res.Value!.MemberIds,
                         Packet.Create(PacketType.NewMessage, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.EditMessageRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.EditMessageResponse,
+                            new EditMessageResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<EditMessageRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.EditMessageResponse,
+                            new EditMessageResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.EditMessageAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.EditMessageResponse,
+                            new EditMessageResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.EditMessageResponse,
+                        new EditMessageResponseDto(
+                            true,
+                            null,
+                            res.Value!.Dto.ChatId,
+                            res.Value.Dto.MessageId,
+                            res.Value.Dto.Text,
+                            res.Value.Dto.EditedAtUtc)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.MessageEdited, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DeleteMessageRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteMessageResponse,
+                            new DeleteMessageResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<DeleteMessageRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteMessageResponse,
+                            new DeleteMessageResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.DeleteMessageAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.DeleteMessageResponse,
+                            new DeleteMessageResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteMessageResponse,
+                        new DeleteMessageResponseDto(
+                            true,
+                            null,
+                            res.Value!.Dto.ChatId,
+                            res.Value.Dto.MessageId)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.MessageDeleted, res.Value.Dto));
+                    continue;
                 }
 
                 if (packet.Type == PacketType.SetChatPinRequest)
@@ -380,39 +450,6 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.SetChatMuteResponse, res));
-                    continue;
-                }
-
-                if (packet.Type == PacketType.RenameGroupRequest)
-                {
-                    if (session.UserId is not int userId)
-                    {
-                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                            new RenameGroupResponseDto(false, "Not authorized.")));
-                        continue;
-                    }
-
-                    var req = packet.GetPayload<RenameGroupRequestDto>();
-                    if (req is null)
-                    {
-                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                            new RenameGroupResponseDto(false, "Invalid request payload.")));
-                        continue;
-                    }
-
-                    var res = await chatService.RenameGroupAsync(userId, req);
-                    if (!res.Success)
-                    {
-                        await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                            new RenameGroupResponseDto(false, res.Error)));
-                        continue;
-                    }
-
-                    await session.SendSafeAsync(Packet.Create(PacketType.RenameGroupResponse,
-                        new RenameGroupResponseDto(true, null, res.Value!.Dto.ChatId, res.Value.Dto.Title)));
-
-                    await SendToUsersAsync(sessions, res.Value.MemberIds,
-                        Packet.Create(PacketType.GroupRenamed, res.Value.Dto));
                     continue;
                 }
 
@@ -470,8 +507,6 @@ static Packet Notice(string text) => new()
 
 static Packet NotAuthenticated() => Notice("You must log in or register first.");
 
-// Отправляет пакет всем активным сессиям перечисленных пользователей
-// (у одного пользователя может быть несколько подключений)
 static async Task SendToUsersAsync(ConcurrentDictionary<Guid, ClientSession> sessions, IReadOnlyCollection<int> userIds, Packet packet)
 {
     foreach (ClientSession session in sessions.Values)

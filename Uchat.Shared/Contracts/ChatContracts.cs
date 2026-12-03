@@ -9,23 +9,36 @@ public sealed record CreateGroupResponseDto(bool Success, string? Error = null, 
 public sealed record GetChatsRequestDto();
 
 public sealed record GetChatsResponseDto(bool Success, string? Error = null, List<ChatDto>? Chats = null);
-// Клиент -> сервер: создать личный чат с пользователем с таким логином
+
 public sealed record CreateChatRequestDto(string Username);
 
-// Сервер -> клиенту: чат создан (получают оба участника, каждому со своим Title)
 public sealed record ChatCreatedDto(
     int ChatId,
     string? Title = null,
     bool IsGroup = false,
     bool IsStudyGroup = false);
 
-// Клиент -> сервер: отправить сообщение в чат
 public sealed record SendMessageRequestDto(int ChatId, string Text);
 
-// Сервер -> клиенты: новое сообщение в чате (получают все участники чата)
-public sealed record NewMessageDto(int ChatId, string Sender, string Text, DateTime SentAt);
+public sealed record NewMessageDto(
+    int ChatId,
+    string Sender,
+    string Text,
+    DateTime SentAt,
+    int MessageId = 0,
+    DateTime? EditedAtUtc = null,
+    bool IsDeleted = false);
+
 public sealed record GetMessagesRequestDto(int ChatId);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
+
+public sealed record EditMessageRequestDto(int ChatId, int MessageId, string Text);
+public sealed record EditMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0, string? Text = null, DateTime? EditedAtUtc = null);
+public sealed record MessageEditedDto(int ChatId, int MessageId, string Text, DateTime EditedAtUtc);
+
+public sealed record DeleteMessageRequestDto(int ChatId, int MessageId);
+public sealed record DeleteMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0);
+public sealed record MessageDeletedDto(int ChatId, int MessageId);
 
 public sealed record GroupMemberDto(int UserId, string Username, DateTime JoinedAtUtc);
 

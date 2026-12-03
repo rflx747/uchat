@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 
 namespace Uchat.Shared;
@@ -36,7 +35,13 @@ public enum PacketType
     GroupRenamed,
     DeleteChatRequest,
     DeleteChatResponse,
-    ChatDeleted
+    ChatDeleted,
+    EditMessageRequest,
+    EditMessageResponse,
+    MessageEdited,
+    DeleteMessageRequest,
+    DeleteMessageResponse,
+    MessageDeleted
 }
 
 public class Packet

@@ -5,7 +5,6 @@ using Uchat.Shared.Contracts;
 
 namespace Uchat.Server.Services;
 
-// Результат операции: либо данные, либо текст ошибки для отправителя запроса
 public sealed record ChatResult<T>(T? Value, string? Error)
 {
     public bool Success => Error is null;
@@ -14,6 +13,10 @@ public sealed record ChatResult<T>(T? Value, string? Error)
 public sealed record ChatCreatedResult(ChatCreatedDto Dto, int[] MemberIds);
 
 public sealed record NewMessageResult(NewMessageDto Dto, int[] MemberIds);
+
+public sealed record MessageEditResult(MessageEditedDto Dto, int[] MemberIds);
+
+public sealed record MessageDeleteResult(MessageDeletedDto Dto, int[] MemberIds);
 
 public sealed record AddMemberResult(
     AddGroupMemberResponseDto Response,
@@ -88,7 +91,7 @@ public class ChatService
         var chatIds = rawChats.Select(c => c.Id).ToList();
 
         var lastMessageTimes = await db.Messages
-            .Where(m => chatIds.Contains(m.ChatId))
+            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted)
             .GroupBy(m => m.ChatId)
             .Select(g => new { ChatId = g.Key, LastSentAt = g.Max(m => m.SentAtUtc) })
             .ToDictionaryAsync(x => x.ChatId, x => x.LastSentAt);
@@ -134,15 +137,21 @@ public class ChatService
             return new GetMessagesResponseDto(false, "Access denied.");
 
         var messages = await db.Messages
-            .Where(m => m.ChatId == chatId)
+            .Where(m => m.ChatId == chatId && !m.IsDeleted)
             .OrderBy(m => m.SentAtUtc)
-            .Select(m => new NewMessageDto(m.ChatId, m.Sender.Username, m.Content, m.SentAtUtc))
+            .Select(m => new NewMessageDto(
+                m.ChatId,
+                m.Sender.Username,
+                m.Content,
+                m.SentAtUtc,
+                m.Id,
+                m.EditedAtUtc,
+                m.IsDeleted))
             .ToListAsync();
 
         return new GetMessagesResponseDto(true, null, chatId, messages);
     }
 
-    // Находит собеседника по логину, сохраняет Chat и двух ChatMember
     public async Task<ChatResult<ChatCreatedResult>> CreateChatAsync(int userId, CreateChatRequestDto dto)
     {
         var login = dto.Username?.Trim() ?? string.Empty;
@@ -159,7 +168,6 @@ public class ChatService
         if (partner.Id == userId)
             return new(null, "You can't create a chat with yourself.");
 
-        // Если личный чат с этим человеком уже есть — не плодим дубликаты, возвращаем его
         var existingChatId = await db.Chats
             .Where(c => !c.IsGroup
                         && c.Members.Any(m => m.UserId == userId)
@@ -169,6 +177,7 @@ public class ChatService
 
         if (existingChatId is int existingId)
             return new(new ChatCreatedResult(new ChatCreatedDto(existingId, partner.Username), [userId, partner.Id]), null);
+
         var chat = new Chat
         {
             IsGroup = false,
@@ -183,7 +192,6 @@ public class ChatService
         return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id, partner.Username), [userId, partner.Id]), null);
     }
 
-    // Проверяет, что отправитель — участник чата, и сохраняет Message
     public async Task<ChatResult<NewMessageResult>> SendMessageAsync(int userId, string username, SendMessageRequestDto dto)
     {
         var text = dto.Text?.Trim() ?? string.Empty;
@@ -213,11 +221,74 @@ public class ChatService
         db.Messages.Add(message);
         await db.SaveChangesAsync();
 
-        var result = new NewMessageDto(message.ChatId, username, message.Content, message.SentAtUtc);
+        var result = new NewMessageDto(message.ChatId, username, message.Content, message.SentAtUtc, message.Id);
         return new(new NewMessageResult(result, memberIds), null);
     }
 
-public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req)
+    public async Task<ChatResult<MessageEditResult>> EditMessageAsync(int userId, EditMessageRequestDto req)
+    {
+        var text = req.Text?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+            return new(null, "Message can't be empty.");
+        if (text.Length > MaxMessageLength)
+            return new(null, $"Message is too long (max {MaxMessageLength} characters).");
+
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, "Access denied.");
+
+        var message = await db.Messages
+            .FirstOrDefaultAsync(m => m.Id == req.MessageId && m.ChatId == req.ChatId);
+
+        if (message is null || message.IsDeleted)
+            return new(null, "Message not found.");
+
+        if (message.SenderId != userId)
+            return new(null, "You can only edit your own messages.");
+
+        message.Content = text;
+        message.EditedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var dto = new MessageEditedDto(message.ChatId, message.Id, message.Content, message.EditedAtUtc.Value);
+        return new(new MessageEditResult(dto, memberIds), null);
+    }
+
+    public async Task<ChatResult<MessageDeleteResult>> DeleteMessageAsync(int userId, DeleteMessageRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, "Access denied.");
+
+        var message = await db.Messages
+            .FirstOrDefaultAsync(m => m.Id == req.MessageId && m.ChatId == req.ChatId);
+
+        if (message is null || message.IsDeleted)
+            return new(null, "Message not found.");
+
+        if (message.SenderId != userId)
+            return new(null, "You can only delete your own messages.");
+
+        message.IsDeleted = true;
+        await db.SaveChangesAsync();
+
+        var dto = new MessageDeletedDto(message.ChatId, message.Id);
+        return new(new MessageDeleteResult(dto, memberIds), null);
+    }
+
+    public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req)
     {
         var login = req.Username?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(login))
