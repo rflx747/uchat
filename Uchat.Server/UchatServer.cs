@@ -63,16 +63,17 @@ await using (var db = new AppDbContext())
 var sessions = new ConcurrentDictionary<Guid, ClientSession>();
 var authService = new AuthService();
 var chatService = new ChatService();
+var eventService = new EventService(); 
 var listener = new TcpListener(IPAddress.Any, port);
 listener.Start();
 
 while (true)
 {
     TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions, authService, chatService);
+    _ = HandleClientAsync(tcpClient, sessions, authService, chatService, eventService); 
 }
 
-static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService)
+static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService, EventService eventService)
 {
     var sessionId = Guid.NewGuid();
     using (tcpClient)
@@ -278,6 +279,73 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
+                    continue;
+                }
+                
+                if (packet.Type == PacketType.CreateEventRequest)
+                {
+                    CreateEventResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new CreateEventResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<CreateEventRequestDto>();
+                        res = req is null
+                            ? new CreateEventResponseDto(false, "Invalid request payload.")
+                            : await eventService.CreateAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.CreateEventResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.GetEventsRequest)
+                {
+                    GetEventsResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new GetEventsResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<GetEventsRequestDto>();
+                        res = req is null
+                            ? new GetEventsResponseDto(false, "Invalid request payload.")
+                            : await eventService.GetAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetEventsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DeleteEventRequest)
+                {
+                    DeleteEventResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DeleteEventResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<DeleteEventRequestDto>();
+                        res = req is null
+                            ? new DeleteEventResponseDto(false, "Invalid request payload.")
+                            : await eventService.DeleteAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteEventResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.GetMyGroupsRequest)
+                {
+                    var res = session.UserId is not int userId
+                        ? new GetMyGroupsResponseDto(false, "Not authorized.")
+                        : await eventService.GetMyGroupsAsync(userId);
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetMyGroupsResponse, res));
                     continue;
                 }
 

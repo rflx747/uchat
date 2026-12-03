@@ -228,11 +228,10 @@
                             PlaceholderText="Add a few details..."
                             Margin="0,0,0,14"/>
 
-                <Button Content="Create event"
+                <Button x:Name="CreateButton"
+                        Content="Create event"
                         Style="{StaticResource EventButtonStyle}"
-                        IsEnabled="False"
-                        ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Event creation is not available yet"/>
+                        Click="Create_Click"/>
 
                 <Button Content="Cancel"
         Height="32"

@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     public DbSet<Chat> Chats => Set<Chat>();
     public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -30,5 +31,17 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Message>()
             .HasIndex(m => new { m.ChatId, m.SentAtUtc });
+
+        modelBuilder.Entity<CalendarEvent>()
+            .HasIndex(e => new { e.UserId, e.StartUtc });
+
+        modelBuilder.Entity<CalendarEvent>()
+            .HasIndex(e => new { e.ChatId, e.StartUtc });
+
+        modelBuilder.Entity<CalendarEvent>()
+            .HasOne(e => e.Chat)
+            .WithMany()
+            .HasForeignKey(e => e.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

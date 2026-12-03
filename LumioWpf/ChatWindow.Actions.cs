@@ -101,7 +101,8 @@ public partial class ChatWindow
             () => ShowChatFeatureDialog("Pinned messages", chat));
 
         AddMenuAction(menu, "Create event",
-            () => new AddEventWindow(DateTime.Today) { Owner = this }.ShowDialog());
+            // Из группового чата событие создаётся сразу в календаре этой группы
+            () => new AddEventWindow(DateTime.Today, chat.Type != "Private" ? chat.ChatId : null) { Owner = this }.ShowDialog());
 
         AddMenuAction(menu, "Create task",
             () => ShowChatFeatureDialog("Create task", chat));

@@ -45,7 +45,15 @@ public enum PacketType
     SendFileRequest,
     SendFileResponse,
     DownloadFileRequest,
-    DownloadFileResponse
+    DownloadFileResponse,
+    CreateEventRequest,
+    CreateEventResponse,
+    GetEventsRequest,
+    GetEventsResponse,
+    DeleteEventRequest,
+    DeleteEventResponse,
+    GetMyGroupsRequest,
+    GetMyGroupsResponse
 }
 
 public class Packet
