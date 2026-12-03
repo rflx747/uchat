@@ -64,4 +64,6 @@
     <SolidColorBrush x:Key="BrushFFF0F3" Color="{StaticResource ColorFFF0F3}"/>
     <Color x:Key="ColorFFF5F6">#253F69</Color>
     <SolidColorBrush x:Key="BrushFFF5F6" Color="{StaticResource ColorFFF5F6}"/>
+    <SolidColorBrush x:Key="PinnedChatHoverBrush" Color="#CCDDF3"/>
 </ResourceDictionary>
+

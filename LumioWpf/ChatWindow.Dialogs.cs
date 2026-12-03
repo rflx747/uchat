@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -386,8 +386,7 @@ public partial class ChatWindow
         if (chat != null)
             ShowDeleteDialog(chat);
     }
-
-    private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
+private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)
             return;
@@ -563,6 +562,113 @@ public partial class ChatWindow
         panel.Children.Add(buttons);
 
         dialog.Loaded += (_, _) => input.Focus();
+        dialog.ShowDialog();
+    }
+
+    private void ShowChatFeatureDialog(string feature, ChatEntry chat)
+    {
+        var dialog = CreateChatDialog(
+            feature == "Leave group" ? "Leave group?" : feature,
+            feature == "Leave group"
+                ? $"Are you sure you want to leave {chat.Name}?"
+                : chat.Name,
+            out var panel);
+
+        void AddInput(string placeholder)
+        {
+            var label = new TextBlock
+            {
+                Text = placeholder,
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+
+            label.SetResourceReference(
+                TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+            var input = new TextBox
+            {
+                Height = 36,
+                FontSize = 14,
+                Padding = new Thickness(8),
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+
+            ApplyChatTheme(input);
+            panel.Children.Add(label);
+            panel.Children.Add(input);
+        }
+
+        string action = "";
+
+        switch (feature)
+        {
+            case "Add members":
+                AddInput("Search by username");
+                action = "Add";
+                break;
+
+            case "Pinned messages":
+                var empty = new TextBlock
+                {
+                    Text = "Pinned messages will appear here.",
+                    TextAlignment = TextAlignment.Center,
+                    Margin = new Thickness(0, 40, 0, 20),
+                    FontSize = 15
+                };
+
+                empty.SetResourceReference(
+                    TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+                panel.Children.Add(empty);
+                break;
+
+            case "Create task":
+                dialog.Height = 460;
+                AddInput("Task title");
+                AddInput("Description");
+                AddInput("Due date");
+                action = "Create task";
+                break;
+
+            case "Leave group":
+                var warning = new TextBlock
+                {
+                    Text = "You may lose access to this conversation.",
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 14
+                };
+
+                warning.SetResourceReference(
+                    TextBlock.ForegroundProperty, "BrushF04B70");
+
+                panel.Children.Add(warning);
+                action = "Leave";
+                break;
+        }
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var cancel = CreateDialogButton(
+            action == "" ? "Close" : "Cancel",
+            action == "");
+
+        cancel.IsCancel = true;
+        buttons.Children.Add(cancel);
+
+        if (action != "")
+        {
+            var confirm = CreateDialogButton(action, true);
+            confirm.IsEnabled = false;
+            confirm.ToolTip = "Server integration required";
+            buttons.Children.Add(confirm);
+        }
+
+        panel.Children.Add(buttons);
         dialog.ShowDialog();
     }
 }
