@@ -88,7 +88,7 @@ public partial class ChatWindow
 
         if (chat.Type != "Private")
             AddMenuAction(menu, "Add members",
-                () => ShowChatFeatureDialog("Add members", chat));
+                () => ShowAddMemberDialog(chat));
 
         AddMenuAction(menu, "Pinned messages",
             () => ShowChatFeatureDialog("Pinned messages", chat));
@@ -335,6 +335,3 @@ if (MessagesList.Items.Count > 0)
         popup.IsOpen = true;
     }
 }
-
-
-

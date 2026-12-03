@@ -41,6 +41,7 @@ public partial class ChatWindow : FluentWindow
         client.NewMessage += OnNewMessage;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
+        client.GroupRenamed += OnGroupRenamed;
 
         Closed += (_, _) =>
         {
@@ -48,6 +49,7 @@ public partial class ChatWindow : FluentWindow
             client.NewMessage -= OnNewMessage;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
+            client.GroupRenamed -= OnGroupRenamed;
         };
     }
 
@@ -178,11 +180,14 @@ public partial class ChatWindow : FluentWindow
             {
                 chat = new ChatEntry
                 {
+                    Id = dto.ChatId,
                     ChatId = dto.ChatId,
                     Name = !string.IsNullOrWhiteSpace(dto.Title)
                         ? dto.Title
                         : (pendingChatUsername ?? $"Chat #{dto.ChatId}"),
-                    Type = "Private"
+                    Type = !dto.IsGroup
+                        ? "Private"
+                        : dto.IsStudyGroup ? "Study group" : "Regular group"
                 };
                 chats.Insert(0, chat);
             }
@@ -197,6 +202,17 @@ public partial class ChatWindow : FluentWindow
 
             if (createdByMe)
                 ChatList.SelectedItem = chat;
+        });
+
+    private void OnGroupRenamed(GroupRenamedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            if (chat != null)
+            {
+                chat.Name = dto.NewTitle;
+                RefreshPinnedChats();
+            }
         });
 
     private void OnNewMessage(NewMessageDto dto) =>
