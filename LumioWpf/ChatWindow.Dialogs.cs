@@ -189,16 +189,12 @@ public partial class ChatWindow
         }
     }
 
-    private void ToggleNotifications_Click(
-        object sender, RoutedEventArgs e)
+    private async void ToggleNotifications_Click(object sender, RoutedEventArgs e)
     {
         if (selectedChat == null)
             return;
 
-        selectedChat.IsMuted = !selectedChat.IsMuted;
-        RefreshChatInformation();
-        RefreshChats();
-        RefreshPinnedChats();
+        await ToggleMuteAsync(selectedChat);
     }
 
     private void RefreshChatInformation()
@@ -212,7 +208,7 @@ public partial class ChatWindow
         InfoNotificationStatus.Text = selectedChat == null
             ? "Select a chat"
             : selectedChat.IsMuted
-                ? "Muted (local)"
+                ? "Muted"
                 : "Enabled (local)";
 
         InfoMembers.Visibility =
@@ -273,41 +269,38 @@ public partial class ChatWindow
 
         var save = CreateDialogButton("Save", true);
         save.IsDefault = true;
+
+        void UpdateSaveState()
+        {
+            var text = input.Text.Trim();
+            save.IsEnabled = text.Length > 0 && text.Length <= 60;
+        }
+
+        input.TextChanged += (_, _) => UpdateSaveState();
+        UpdateSaveState();
+
         save.Click += async (_, _) =>
         {
-            string newTitle = input.Text.Trim();
-            if (string.IsNullOrEmpty(newTitle))
-            {
-                errorText.Text = "Group name cannot be empty.";
-                errorText.Visibility = Visibility.Visible;
+            var newTitle = input.Text.Trim();
+            if (string.IsNullOrWhiteSpace(newTitle))
                 return;
-            }
-
-            if (newTitle == chat.Name)
-            {
-                dialog.Close();
-                return;
-            }
 
             save.IsEnabled = false;
-            try
+            var res = await UchatClientService.Instance.RenameGroupAsync(chatId, newTitle);
+            if (!res.Success)
             {
-                var res = await UchatClientService.Instance.RenameGroupAsync(chatId, newTitle);
-                if (!res.Success)
-                {
-                    errorText.Text = res.Error ?? "Failed to rename group.";
-                    errorText.Visibility = Visibility.Visible;
-                    return;
-                }
+                UpdateSaveState();
+                ShowError(res.Error ?? "Failed to rename group.");
+                return;
+            }
 
-                chat.Name = res.NewTitle ?? newTitle;
-                RefreshPinnedChats();
-                dialog.Close();
-            }
-            finally
-            {
-                save.IsEnabled = true;
-            }
+            chat.Name = res.Title ?? newTitle;
+            RefreshChats();
+            RefreshPinnedChats();
+            if (ReferenceEquals(chat, selectedChat))
+                RefreshChatInformation();
+
+            dialog.Close();
         };
 
         buttons.Children.Add(cancel);
@@ -350,13 +343,24 @@ public partial class ChatWindow
 
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
-
         var delete = CreateDialogButton("Delete", true);
-        delete.Background = new SolidColorBrush(
-            Color.FromRgb(181, 22, 64));
+        delete.Click += async (_, _) =>
+        {
+            if (chat.ChatId is not int chatId)
+                return;
 
-        delete.IsEnabled = false;
-        delete.ToolTip = "Server integration required";
+            delete.IsEnabled = false;
+            var res = await UchatClientService.Instance.DeleteChatAsync(chatId);
+            if (!res.Success)
+            {
+                delete.IsEnabled = true;
+                ShowError(res.Error ?? "Failed to delete chat.");
+                return;
+            }
+
+            RemoveChatFromUi(chatId);
+            dialog.Close();
+        };
 
         buttons.Children.Add(cancel);
         buttons.Children.Add(delete);

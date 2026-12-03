@@ -27,9 +27,16 @@ public enum PacketType
     AddGroupMemberResponse,
     GetGroupMembersRequest,
     GetGroupMembersResponse,
+    SetChatPinRequest,
+    SetChatPinResponse,
+    SetChatMuteRequest,
+    SetChatMuteResponse,
     RenameGroupRequest,
     RenameGroupResponse,
-    GroupRenamed
+    GroupRenamed,
+    DeleteChatRequest,
+    DeleteChatResponse,
+    ChatDeleted
 }
 
 public class Packet

@@ -1,6 +1,6 @@
 namespace Uchat.Shared.Contracts;
 
-public sealed record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup);
+public sealed record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup, bool IsPinned = false, DateTime? PinnedAtUtc = null, bool IsMuted = false);
 
 public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
 
@@ -43,11 +43,16 @@ public sealed record GetGroupMembersResponseDto(
     string? Error = null,
     List<GroupMemberDto>? Members = null);
 
-public sealed record RenameGroupRequestDto(int ChatId, string NewTitle);
+public sealed record SetChatPinRequestDto(int ChatId, bool IsPinned);
+public sealed record SetChatPinResponseDto(bool Success, string? Error = null, int ChatId = 0, bool IsPinned = false, DateTime? PinnedAtUtc = null);
 
-public sealed record RenameGroupResponseDto(
-    bool Success,
-    string? Error = null,
-    string? NewTitle = null);
+public sealed record SetChatMuteRequestDto(int ChatId, bool IsMuted);
+public sealed record SetChatMuteResponseDto(bool Success, string? Error = null, int ChatId = 0, bool IsMuted = false);
 
-public sealed record GroupRenamedDto(int ChatId, string NewTitle);
+public sealed record RenameGroupRequestDto(int ChatId, string Title);
+public sealed record RenameGroupResponseDto(bool Success, string? Error = null, int ChatId = 0, string? Title = null);
+public sealed record GroupRenamedDto(int ChatId, string Title);
+
+public sealed record DeleteChatRequestDto(int ChatId);
+public sealed record DeleteChatResponseDto(bool Success, string? Error = null, int ChatId = 0);
+public sealed record ChatDeletedDto(int ChatId);

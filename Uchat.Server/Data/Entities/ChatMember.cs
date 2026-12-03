@@ -9,4 +9,8 @@ public class ChatMember
     public User User { get; set; } = null!;
 
     public DateTime JoinedAtUtc { get; set; } = DateTime.UtcNow; 
+
+    public bool IsPinned { get; set; }
+    public DateTime? PinnedAtUtc { get; set; }
+    public bool IsMuted { get; set; }
 }
