@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -255,7 +256,7 @@ public partial class ChatWindow
             Visibility = Visibility.Collapsed,
             Margin = new Thickness(0, 0, 0, 8)
         };
-        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFF718D");
+        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
         panel.Children.Add(errorText);
 
         var buttons = new StackPanel
@@ -386,7 +387,8 @@ public partial class ChatWindow
         if (chat != null)
             ShowDeleteDialog(chat);
     }
-private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
+
+    private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)
             return;
@@ -513,7 +515,7 @@ private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
             Visibility = Visibility.Collapsed,
             Margin = new Thickness(0, 0, 0, 8)
         };
-        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFF718D");
+        errorText.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
         panel.Children.Add(errorText);
 
         var buttons = new StackPanel
@@ -672,5 +674,3 @@ private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
         dialog.ShowDialog();
     }
 }
-
-

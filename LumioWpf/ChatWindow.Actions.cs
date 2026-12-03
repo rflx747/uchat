@@ -348,6 +348,3 @@ if (MessagesList.Items.Count > 0)
         popup.IsOpen = true;
     }
 }
-
-
-

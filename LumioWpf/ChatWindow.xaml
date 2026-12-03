@@ -414,7 +414,7 @@
                             </Grid>
 
                             <TextBlock Text="{Binding Name}"
-                                       FontSize="12"
+                                       Foreground="{DynamicResource BrushFFF5F6}" FontSize="12"
                                        Margin="0,7,0,0"
                                        HorizontalAlignment="Center"/>
 
@@ -463,7 +463,7 @@
                                 <Grid>
 
                                     <TextBlock Text="{Binding Name}"
-                                               FontSize="14"
+                                               Foreground="{DynamicResource BrushFFF5F6}" FontSize="14"
                                                FontWeight="Medium"/>
 
                                     <Border Background="{DynamicResource BrushB51640}"

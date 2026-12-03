@@ -152,7 +152,46 @@
 
                 </Grid>
 
-                <TextBlock Text="Event type"
+                <TextBlock Text="Calendar"
+           Style="{StaticResource FieldLabelStyle}"/>
+
+<ComboBox x:Name="CalendarTypeInput"
+          Height="40"
+          FontSize="14"
+          SelectedIndex="0"
+          Margin="0,0,0,16">
+
+    <ComboBoxItem Content="Personal calendar"/>
+    <ComboBoxItem Content="Group calendar"/>
+
+</ComboBox>
+
+<StackPanel Margin="0,0,0,16">
+    <StackPanel.Style>
+        <Style TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedIndex, ElementName=CalendarTypeInput}"
+                             Value="1">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </StackPanel.Style>
+
+    <TextBlock Text="Group"
+               Style="{StaticResource FieldLabelStyle}"/>
+
+    <ComboBox x:Name="EventGroupInput"
+              Height="40"
+              FontSize="14"
+              SelectedIndex="0">
+        <ComboBoxItem Content="Select a group"
+                      IsEnabled="False"/>
+    </ComboBox>
+</StackPanel>
+
+<TextBlock Text="Event type"
                            Style="{StaticResource FieldLabelStyle}"/>
 
                 <ComboBox x:Name="EventTypeInput"
