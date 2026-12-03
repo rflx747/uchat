@@ -36,7 +36,15 @@ public enum PacketType
     GroupRenamed,
     DeleteChatRequest,
     DeleteChatResponse,
-    ChatDeleted
+    ChatDeleted,
+    CreateEventRequest,
+    CreateEventResponse,
+    GetEventsRequest,
+    GetEventsResponse,
+    DeleteEventRequest,
+    DeleteEventResponse,
+    GetMyGroupsRequest,
+    GetMyGroupsResponse
 }
 
 public class Packet

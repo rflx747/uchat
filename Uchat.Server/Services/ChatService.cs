@@ -5,7 +5,6 @@ using Uchat.Shared.Contracts;
 
 namespace Uchat.Server.Services;
 
-// Результат операции: либо данные, либо текст ошибки для отправителя запроса
 public sealed record ChatResult<T>(T? Value, string? Error)
 {
     public bool Success => Error is null;
@@ -142,7 +141,6 @@ public class ChatService
         return new GetMessagesResponseDto(true, null, chatId, messages);
     }
 
-    // Находит собеседника по логину, сохраняет Chat и двух ChatMember
     public async Task<ChatResult<ChatCreatedResult>> CreateChatAsync(int userId, CreateChatRequestDto dto)
     {
         var login = dto.Username?.Trim() ?? string.Empty;
@@ -159,7 +157,6 @@ public class ChatService
         if (partner.Id == userId)
             return new(null, "You can't create a chat with yourself.");
 
-        // Если личный чат с этим человеком уже есть — не плодим дубликаты, возвращаем его
         var existingChatId = await db.Chats
             .Where(c => !c.IsGroup
                         && c.Members.Any(m => m.UserId == userId)
@@ -183,7 +180,6 @@ public class ChatService
         return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id, partner.Username), [userId, partner.Id]), null);
     }
 
-    // Проверяет, что отправитель — участник чата, и сохраняет Message
     public async Task<ChatResult<NewMessageResult>> SendMessageAsync(int userId, string username, SendMessageRequestDto dto)
     {
         var text = dto.Text?.Trim() ?? string.Empty;
