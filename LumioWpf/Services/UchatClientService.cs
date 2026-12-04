@@ -5,7 +5,7 @@ using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Services;
 
-public sealed class UchatClientService
+public sealed partial class UchatClientService
 {
     public static UchatClientService Instance { get; } = new();
 
@@ -364,6 +364,10 @@ public sealed class UchatClientService
                                 if (packet.GetPayload<DownloadFileResponseDto>() is { } downloadFileRes)
                                     Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
                                 break;
+
+                                default:
+                                    TryHandleTaskPacket(packet);
+                                    break;
                         }
                     }
                 }
@@ -389,6 +393,7 @@ public sealed class UchatClientService
             Interlocked.Exchange(ref _getEventsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteEventTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMyGroupsTcs, null)?.TrySetCanceled();
+            CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
             {

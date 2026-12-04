@@ -175,6 +175,47 @@ namespace Uchat.Server.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Uchat.Server.Data.Entities.UserTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Attachment")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Submitted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "DueDate");
+
+                    b.ToTable("Tasks");
+                });
+
             modelBuilder.Entity("Uchat.Server.Data.Entities.CalendarEvent", b =>
                 {
                     b.HasOne("Uchat.Server.Data.Entities.Chat", "Chat")
@@ -229,6 +270,17 @@ namespace Uchat.Server.Migrations
                     b.Navigation("Chat");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Uchat.Server.Data.Entities.UserTask", b =>
+                {
+                    b.HasOne("Uchat.Server.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.Chat", b =>

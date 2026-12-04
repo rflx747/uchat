@@ -53,7 +53,17 @@ public enum PacketType
     DeleteEventRequest,
     DeleteEventResponse,
     GetMyGroupsRequest,
-    GetMyGroupsResponse
+    GetMyGroupsResponse,
+    GetTasksRequest,
+    GetTasksResponse,
+    CreateTaskRequest,
+    CreateTaskResponse,
+    UpdateTaskRequest,
+    UpdateTaskResponse,
+    DeleteTaskRequest,
+    DeleteTaskResponse,
+    SubmitTaskRequest,
+    SubmitTaskResponse
 }
 
 public class Packet

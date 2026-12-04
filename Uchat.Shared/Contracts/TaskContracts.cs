@@ -1,0 +1,57 @@
+namespace Uchat.Shared.Contracts;
+
+public sealed record TaskItemDto(
+    int Id,
+    string Title,
+    string Subject,
+    string Description,
+    DateTime DueDate,
+    bool Submitted,
+    string Attachment);
+
+public sealed record GetTasksRequestDto();
+
+public sealed record GetTasksResponseDto(
+    bool Success,
+    string? Error,
+    List<TaskItemDto> Tasks);
+
+public sealed record CreateTaskRequestDto(
+    string Title,
+    string Subject,
+    string Description,
+    DateTime DueDate);
+
+public sealed record CreateTaskResponseDto(
+    bool Success,
+    string? Error,
+    TaskItemDto? Task);
+
+public sealed record UpdateTaskRequestDto(
+    int TaskId,
+    string Title,
+    string Subject,
+    string Description,
+    DateTime DueDate,
+    string Attachment);
+
+public sealed record UpdateTaskResponseDto(
+    bool Success,
+    string? Error,
+    TaskItemDto? Task);
+
+public sealed record DeleteTaskRequestDto(int TaskId);
+
+public sealed record DeleteTaskResponseDto(
+    bool Success,
+    string? Error,
+    int TaskId);
+
+public sealed record SubmitTaskRequestDto(
+    int TaskId,
+    string Attachment);
+
+public sealed record SubmitTaskResponseDto(
+    bool Success,
+    string? Error,
+    TaskItemDto? Task);

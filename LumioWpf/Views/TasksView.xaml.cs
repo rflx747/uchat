@@ -1,27 +1,36 @@
-
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LumioWpf.Services;
+using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Views;
 
 public partial class TasksView : UserControl
 {
-    private static readonly List<TaskItem> tasks = new();
+    private readonly List<TaskItem> tasks = new();
     private string category = "Active";
+    private bool _isLoading;
 
     public TasksView()
     {
         InitializeComponent();
         ActiveButton.IsChecked = true;
+
+
+        Loaded += async (_, _) => await LoadTasksAsync();
         RefreshTasks();
     }
 
     private sealed class TaskItem
     {
+        public int Id { get; set; }
         public string Title { get; set; } = "";
         public string Subject { get; set; } = "";
         public string Description { get; set; } = "";
@@ -31,9 +40,44 @@ public partial class TasksView : UserControl
 
         public string Status => Submitted
             ? "Submitted"
-            : DueDate.Date < DateTime.Today
+            : (DueDate.Date < DateTime.Today
                 ? "Overdue"
-                : "Active";
+                : "Active");
+
+        public static TaskItem FromDto(TaskItemDto dto) => new()
+        {
+            Id = dto.Id,
+            Title = dto.Title,
+            Subject = dto.Subject,
+            Description = dto.Description,
+            DueDate = DateTime.SpecifyKind(dto.DueDate.Date, DateTimeKind.Unspecified),
+            Submitted = dto.Submitted,
+            Attachment = dto.Attachment
+        };
+    }
+
+    private async Task LoadTasksAsync()
+    {
+        if (_isLoading)
+            return;
+
+        _isLoading = true;
+        try
+        {
+            var res = await UchatClientService.Instance.GetTasksAsync();
+            if (!res.Success)
+                return;
+
+            tasks.Clear();
+            foreach (var dto in res.Tasks)
+                tasks.Add(TaskItem.FromDto(dto));
+
+            RefreshTasks();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private void Category_Checked(object sender, RoutedEventArgs e)
@@ -51,14 +95,14 @@ public partial class TasksView : UserControl
             return;
 
         CategoryTitle.Text = $"{category} tasks";
-        EmptyTasksText.Text =
-            $"No {category.ToLowerInvariant()} tasks";
+        EmptyTasksText.Text = $"No {category.ToLowerInvariant()} tasks";
 
         TaskCards.Children.Clear();
 
         var visible = tasks
             .Where(t => t.Status == category)
             .OrderBy(t => t.DueDate)
+            .ThenBy(t => t.Id)
             .ToList();
 
         EmptyTasksPanel.Visibility = visible.Count == 0
@@ -79,8 +123,7 @@ public partial class TasksView : UserControl
             Control.BorderBrushProperty, "Brush65303D");
     }
 
-    private TextBlock Text(string value, double size = 14,
-        bool muted = false)
+    private TextBlock Text(string value, double size = 14, bool muted = false)
     {
         var text = new TextBlock
         {
@@ -102,14 +145,15 @@ public partial class TasksView : UserControl
         var button = new Button
         {
             Content = title,
-            MinWidth = 90,
+            MinWidth = 100,
             Height = 36,
             Padding = new Thickness(12, 0, 12, 0),
-            Margin = new Thickness(6, 0, 0, 0),
+            Margin = new Thickness(8, 0, 0, 0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
 
-        ApplyTheme(button); button.Style = (Style)FindResource("TaskActionButtonStyle");
+        ApplyTheme(button);
+        button.Style = (Style)FindResource("TaskActionButtonStyle");
 
         if (primary)
         {
@@ -143,7 +187,7 @@ public partial class TasksView : UserControl
         DockPanel.SetDock(view, Dock.Right);
         footer.Children.Add(view);
 
-        var date = Text($"Due: {task.DueDate.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))}", 13, true);
+        var date = Text($"Due: {task.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}", 13, true);
         date.VerticalAlignment = VerticalAlignment.Center;
         footer.Children.Add(date);
 
@@ -183,8 +227,7 @@ public partial class TasksView : UserControl
             Child = new ScrollViewer
             {
                 Content = panel,
-                VerticalScrollBarVisibility =
-                    ScrollBarVisibility.Auto
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             }
         };
 
@@ -210,10 +253,9 @@ public partial class TasksView : UserControl
         };
     }
 
-    private TextBox AddField(StackPanel panel,
-        string label, string value = "", bool multiline = false)
+    private TextBox AddField(StackPanel panel, string label, string value = "", bool multiline = false)
     {
-        panel.Children.Add(Text(label));
+        panel.Children.Add(Text(label, 13, true));
 
         var input = new TextBox
         {
@@ -255,25 +297,20 @@ public partial class TasksView : UserControl
             existing == null ? "Create task" : "Edit task",
             out var panel);
 
-        var title = AddField(panel, "Task title",
-            existing?.Title ?? "");
+        var title = AddField(panel, "Task title", existing?.Title ?? "");
+        var subject = AddField(panel, "Subject", existing?.Subject ?? "");
+        var description = AddField(panel, "Description", existing?.Description ?? "", true);
 
-        var subject = AddField(panel, "Subject",
-            existing?.Subject ?? "");
-
-        var description = AddField(panel, "Description",
-            existing?.Description ?? "", true);
-
-        panel.Children.Add(Text("Due date"));
+        panel.Children.Add(Text("Due date", 13, true));
 
         var date = new DatePicker
         {
-            SelectedDate = existing?.DueDate
-                ?? DateTime.Today.AddDays(1),
+            SelectedDate = existing?.DueDate ?? DateTime.Today.AddDays(1),
             Height = 38
         };
 
-        date.Language = System.Windows.Markup.XmlLanguage.GetLanguage("en-GB"); ApplyTheme(date);
+        date.Language = System.Windows.Markup.XmlLanguage.GetLanguage("en-GB");
+        ApplyTheme(date);
         panel.Children.Add(date);
 
         var error = Text("");
@@ -288,24 +325,60 @@ public partial class TasksView : UserControl
         var save = ActionButton(
             existing == null ? "Create task" : "Save", true);
 
-        save.Click += (_, _) =>
+        save.Click += async (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(title.Text)
-                || date.SelectedDate == null)
+            if (string.IsNullOrWhiteSpace(title.Text) || date.SelectedDate == null)
             {
                 error.Text = "Enter a task title and due date.";
                 return;
             }
 
-            var task = existing ?? new TaskItem();
+            save.IsEnabled = false;
+            error.Text = "";
 
-            task.Title = title.Text.Trim();
-            task.Subject = subject.Text.Trim();
-            task.Description = description.Text.Trim();
-            task.DueDate = date.SelectedDate.Value;
+            var dueDate = DateTime.SpecifyKind(date.SelectedDate.Value.Date, DateTimeKind.Unspecified);
 
             if (existing == null)
-                tasks.Add(task);
+            {
+                var res = await UchatClientService.Instance.CreateTaskAsync(
+                    title.Text.Trim(),
+                    subject.Text.Trim(),
+                    description.Text.Trim(),
+                    dueDate);
+
+                if (!res.Success || res.Task is null)
+                {
+                    error.Text = res.Error ?? "Failed to create task.";
+                    save.IsEnabled = true;
+                    return;
+                }
+
+                tasks.Add(TaskItem.FromDto(res.Task));
+            }
+            else
+            {
+                var res = await UchatClientService.Instance.UpdateTaskAsync(
+                    existing.Id,
+                    title.Text.Trim(),
+                    subject.Text.Trim(),
+                    description.Text.Trim(),
+                    dueDate,
+                    existing.Attachment);
+
+                if (!res.Success || res.Task is null)
+                {
+                    error.Text = res.Error ?? "Failed to update task.";
+                    save.IsEnabled = true;
+                    return;
+                }
+
+                existing.Title = res.Task.Title;
+                existing.Subject = res.Task.Subject;
+                existing.Description = res.Task.Description;
+                existing.DueDate = DateTime.SpecifyKind(res.Task.DueDate.Date, DateTimeKind.Unspecified);
+                existing.Submitted = res.Task.Submitted;
+                existing.Attachment = res.Task.Attachment;
+            }
 
             dialog.Close();
             RefreshTasks();
@@ -323,42 +396,119 @@ public partial class TasksView : UserControl
 
         panel.Children.Add(Text(task.Subject, 15, true));
         panel.Children.Add(Text(task.Description));
-        panel.Children.Add(Text(
-            $"Due: {task.DueDate.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))}", 14, true));
-        panel.Children.Add(Text($"Status: {task.Status}"));
+        panel.Children.Add(Text($"Due: {task.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}", 14, true));
+        panel.Children.Add(Text($"Status: {task.Status}", 14, true));
 
-        var attachment = Text(
+       var attachment = Text(
             string.IsNullOrEmpty(task.Attachment)
-                ? "No attachment"
-                : System.IO.Path.GetFileName(task.Attachment),
-            13, true);
+                ? "No file attached"
+                : Path.GetFileName(task.Attachment),
+            13,
+            true);
 
+        var error = Text("");
+        error.SetResourceReference(
+            TextBlock.ForegroundProperty, "BrushD84870");
+
+        void OpenAttachment()
+        {
+            error.Text = "";
+            if (string.IsNullOrWhiteSpace(task.Attachment) || !File.Exists(task.Attachment))
+            {
+                error.Text = "File not found on this device.";
+                return;
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = task.Attachment,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                error.Text = $"Cannot open file: {ex.Message}";
+            }
+        }
+
+        void UpdateAttachmentUi()
+        {
+            var hasFile = !string.IsNullOrWhiteSpace(task.Attachment);
+            attachment.Text = hasFile ? Path.GetFileName(task.Attachment) : "No file attached";
+            attachment.TextDecorations = hasFile ? TextDecorations.Underline : null;
+            attachment.Cursor = hasFile
+                ? System.Windows.Input.Cursors.Hand
+                : System.Windows.Input.Cursors.Arrow;
+        }
+
+        attachment.MouseLeftButtonUp += (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(task.Attachment))
+                OpenAttachment();
+        };
+
+        UpdateAttachmentUi();
         panel.Children.Add(attachment);
 
         var attach = ActionButton("Attach file");
-        attach.HorizontalAlignment = HorizontalAlignment.Left;
+        attach.Margin = new Thickness(0);
         attach.IsEnabled = !task.Submitted;
 
-        attach.Click += (_, _) =>
+        var openFile = ActionButton("Open file");
+        openFile.IsEnabled = !string.IsNullOrWhiteSpace(task.Attachment);
+        openFile.Click += (_, _) => OpenAttachment();
+
+        attach.Click += async (_, _) =>
         {
             var picker = new Microsoft.Win32.OpenFileDialog
             {
                 Filter = "All files (*.*)|*.*"
             };
 
-            if (picker.ShowDialog(dialog) == true)
+            if (picker.ShowDialog() == true)
             {
-                task.Attachment = picker.FileName;
-                attachment.Text =
-                    System.IO.Path.GetFileName(picker.FileName);
+                attach.IsEnabled = false;
+                error.Text = "";
+
+                var res = await UchatClientService.Instance.UpdateTaskAsync(
+                    task.Id,
+                    task.Title,
+                    task.Subject,
+                    task.Description,
+                    task.DueDate,
+                    picker.FileName);
+
+                if (!res.Success || res.Task is null)
+                {
+                    error.Text = res.Error ?? "Failed to save attachment.";
+                    attach.IsEnabled = !task.Submitted;
+                    return;
+                }
+
+                task.Attachment = res.Task.Attachment;
+                UpdateAttachmentUi();
+                openFile.IsEnabled = true;
+                attach.IsEnabled = !task.Submitted;
             }
         };
 
-        panel.Children.Add(attach);
+        var fileButtons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 4, 0, 8)
+        };
+        fileButtons.Children.Add(attach);
+        fileButtons.Children.Add(openFile);
+
+        panel.Children.Add(fileButtons);
+        panel.Children.Add(error);
 
         var row = ButtonRow(panel);
 
         var edit = ActionButton("Edit");
+        edit.IsEnabled = !task.Submitted;
         edit.Click += (_, _) =>
         {
             dialog.Close();
@@ -377,9 +527,21 @@ public partial class TasksView : UserControl
 
         var submit = ActionButton("Submit task", true);
         submit.IsEnabled = !task.Submitted;
-        submit.Click += (_, _) =>
+        submit.Click += async (_, _) =>
         {
-            task.Submitted = true;
+            submit.IsEnabled = false;
+            error.Text = "";
+
+            var res = await UchatClientService.Instance.SubmitTaskAsync(task.Id, task.Attachment);
+            if (!res.Success || res.Task is null)
+            {
+                error.Text = res.Error ?? "Failed to submit task.";
+                submit.IsEnabled = !task.Submitted;
+                return;
+            }
+
+            task.Submitted = res.Task.Submitted;
+            task.Attachment = res.Task.Attachment;
             dialog.Close();
             RefreshTasks();
         };
@@ -394,8 +556,13 @@ public partial class TasksView : UserControl
 
     private void ConfirmDelete(TaskItem task)
     {
-        var dialog = CreateDialog("Delete task?", out var panel);
-        panel.Children.Add(Text($"Delete {task.Title}?"));
+        var dialog = CreateDialog("Delete task", out var panel);
+        panel.Children.Add(Text($"Delete \"{task.Title}\"?"));
+
+        var error = Text("");
+        error.SetResourceReference(
+            TextBlock.ForegroundProperty, "BrushD84870");
+        panel.Children.Add(error);
 
         var row = ButtonRow(panel);
 
@@ -403,11 +570,21 @@ public partial class TasksView : UserControl
         cancel.IsCancel = true;
 
         var delete = ActionButton("Delete", true);
-        delete.Background = new SolidColorBrush(
-            Color.FromRgb(181, 22, 64));
+        delete.Background = new SolidColorBrush(Color.FromRgb(161, 22, 64));
 
-        delete.Click += (_, _) =>
+        delete.Click += async (_, _) =>
         {
+            delete.IsEnabled = false;
+            error.Text = "";
+
+            var res = await UchatClientService.Instance.DeleteTaskAsync(task.Id);
+            if (!res.Success)
+            {
+                error.Text = res.Error ?? "Failed to delete task.";
+                delete.IsEnabled = true;
+                return;
+            }
+
             tasks.Remove(task);
             dialog.Close();
             RefreshTasks();

@@ -64,16 +64,17 @@ var sessions = new ConcurrentDictionary<Guid, ClientSession>();
 var authService = new AuthService();
 var chatService = new ChatService();
 var eventService = new EventService(); 
+var taskService = new TaskService();
 var listener = new TcpListener(IPAddress.Any, port);
 listener.Start();
 
 while (true)
 {
     TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions, authService, chatService, eventService); 
+    _ = HandleClientAsync(tcpClient, sessions, authService, chatService, eventService, taskService); 
 }
 
-static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService, EventService eventService)
+static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService, EventService eventService, TaskService taskService)
 {
     var sessionId = Guid.NewGuid();
     using (tcpClient)
@@ -346,6 +347,94 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         : await eventService.GetMyGroupsAsync(userId);
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMyGroupsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.GetTasksRequest)
+                {
+                    GetTasksResponseDto res;
+                    if (session.UserId is not int userId)
+                        res = new GetTasksResponseDto(false, "Not authorized.", new List<TaskItemDto>());
+                    else
+                        res = await taskService.GetTasksAsync(userId);
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetTasksResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.CreateTaskRequest)
+                {
+                    CreateTaskResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new CreateTaskResponseDto(false, "Not authorized.", null);
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<CreateTaskRequestDto>();
+                        res = req is null
+                            ? new CreateTaskResponseDto(false, "Invalid request payload.", null)
+                            : await taskService.CreateTaskAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.CreateTaskResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.UpdateTaskRequest)
+                {
+                    UpdateTaskResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UpdateTaskResponseDto(false, "Not authorized.", null);
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UpdateTaskRequestDto>();
+                        res = req is null
+                            ? new UpdateTaskResponseDto(false, "Invalid request payload.", null)
+                            : await taskService.UpdateTaskAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UpdateTaskResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DeleteTaskRequest)
+                {
+                    DeleteTaskResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DeleteTaskResponseDto(false, "Not authorized.", 0);
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<DeleteTaskRequestDto>();
+                        res = req is null
+                            ? new DeleteTaskResponseDto(false, "Invalid request payload.", 0)
+                            : await taskService.DeleteTaskAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteTaskResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.SubmitTaskRequest)
+                {
+                    SubmitTaskResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new SubmitTaskResponseDto(false, "Not authorized.", null);
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<SubmitTaskRequestDto>();
+                        res = req is null
+                            ? new SubmitTaskResponseDto(false, "Invalid request payload.", null)
+                            : await taskService.SubmitTaskAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SubmitTaskResponse, res));
                     continue;
                 }
 
