@@ -460,6 +460,37 @@ public partial class TasksView : UserControl
         openFile.IsEnabled = !string.IsNullOrWhiteSpace(task.Attachment);
         openFile.Click += (_, _) => OpenAttachment();
 
+        var removeFile = ActionButton("Remove file");
+        removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+        removeFile.Click += async (_, _) =>
+        {
+            removeFile.IsEnabled = false;
+            attach.IsEnabled = false;
+            error.Text = "";
+
+            var res = await UchatClientService.Instance.UpdateTaskAsync(
+                task.Id,
+                task.Title,
+                task.Subject,
+                task.Description,
+                task.DueDate,
+                "");
+
+            if (!res.Success || res.Task is null)
+            {
+                error.Text = res.Error ?? "Failed to remove attachment.";
+                removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+                attach.IsEnabled = !task.Submitted;
+                return;
+            }
+
+            task.Attachment = res.Task.Attachment;
+            UpdateAttachmentUi();
+            openFile.IsEnabled = false;
+            removeFile.IsEnabled = false;
+            attach.IsEnabled = !task.Submitted;
+        };
+
         attach.Click += async (_, _) =>
         {
             var picker = new Microsoft.Win32.OpenFileDialog
@@ -490,6 +521,7 @@ public partial class TasksView : UserControl
                 task.Attachment = res.Task.Attachment;
                 UpdateAttachmentUi();
                 openFile.IsEnabled = true;
+                removeFile.IsEnabled = !task.Submitted; 
                 attach.IsEnabled = !task.Submitted;
             }
         };
@@ -501,7 +533,7 @@ public partial class TasksView : UserControl
         };
         fileButtons.Children.Add(attach);
         fileButtons.Children.Add(openFile);
-
+        fileButtons.Children.Add(removeFile); 
         panel.Children.Add(fileButtons);
         panel.Children.Add(error);
 
