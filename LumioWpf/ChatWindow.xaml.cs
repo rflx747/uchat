@@ -1026,6 +1026,12 @@ public partial class ChatWindow : FluentWindow
 
     private async Task OpenAttachmentAsync(int chatId, int messageId, string fileName)
     {
+        if (IsImageFile(fileName))
+        {
+            await ShowImagePreviewAsync(chatId, messageId, fileName);
+            return;
+        }
+
         var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
         if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
         {
@@ -1057,7 +1063,7 @@ public partial class ChatWindow : FluentWindow
             ShowError(ex.Message);
         }
     }
-
+    
     private async Task SaveAttachmentAsync(int chatId, int messageId, string fileName)
     {
         var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);

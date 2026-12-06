@@ -1340,4 +1340,178 @@ public partial class ChatWindow
 
         dialog.ShowDialog();
     }
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"
+    };
+
+    private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapImage> _imageCache = new();
+
+    private static bool IsImageFile(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return false;
+
+        var ext = System.IO.Path.GetExtension(fileName);
+        return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
+    }
+
+    private async Task ShowImagePreviewAsync(int chatId, int messageId, string fileName)
+    {
+        var overlay = new Window
+        {
+            Owner = this,
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            AllowsTransparency = true,
+            Background = new SolidColorBrush(Color.FromArgb(220, 14, 3, 6)),
+            ShowInTaskbar = false,
+            Left = Left,
+            Top = Top,
+            Width = ActualWidth,
+            Height = ActualHeight
+        };
+
+        var root = new Grid
+        {
+            Background = Brushes.Transparent
+        };
+
+        root.MouseLeftButtonDown += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, root))
+                overlay.Close();
+        };
+
+        overlay.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape)
+                overlay.Close();
+        };
+
+        var topBar = new Border
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Padding = new Thickness(20, 14, 20, 14),
+            Background = Brushes.Transparent
+        };
+
+        var topGrid = new Grid();
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var titleText = new TextBlock
+        {
+            Text = fileName,
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(titleText, 0);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var saveBtn = CreateDialogButton("Save", false);
+        saveBtn.MinWidth = 80;
+        saveBtn.Height = 34;
+        saveBtn.Click += async (_, _) =>
+        {
+            saveBtn.IsEnabled = false;
+            try
+            {
+                await SaveAttachmentAsync(chatId, messageId, fileName);
+            }
+            finally
+            {
+                saveBtn.IsEnabled = true;
+            }
+        };
+
+        var closeBtn = CreateDialogButton("Close", true);
+        closeBtn.MinWidth = 80;
+        closeBtn.Height = 34;
+        closeBtn.Click += (_, _) => overlay.Close();
+
+        actions.Children.Add(saveBtn);
+        actions.Children.Add(closeBtn);
+        Grid.SetColumn(actions, 1);
+
+        topGrid.Children.Add(titleText);
+        topGrid.Children.Add(actions);
+        topBar.Child = topGrid;
+
+        var statusText = new TextBlock
+        {
+            Text = "Loading image...",
+            FontSize = 16,
+            Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var imageControl = new Image
+        {
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(40, 75, 40, 30),
+            Visibility = Visibility.Collapsed
+        };
+
+        RenderOptions.SetBitmapScalingMode(imageControl, BitmapScalingMode.HighQuality);
+
+        root.Children.Add(imageControl);
+        root.Children.Add(statusText);
+        root.Children.Add(topBar);
+        overlay.Content = root;
+
+        overlay.Loaded += async (_, _) =>
+        {
+            if (_imageCache.TryGetValue(messageId, out var cached))
+            {
+                imageControl.Source = cached;
+                statusText.Visibility = Visibility.Collapsed;
+                imageControl.Visibility = Visibility.Visible;
+                return;
+            }
+
+            var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+            if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+            {
+                statusText.Text = res.Error ?? "Failed to load image.";
+                return;
+            }
+
+            try
+            {
+                byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                using var ms = new System.IO.MemoryStream(bytes);
+
+                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = ms;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                _imageCache[messageId] = bitmap;
+
+                imageControl.Source = bitmap;
+                statusText.Visibility = Visibility.Collapsed;
+                imageControl.Visibility = Visibility.Visible;
+            }
+            catch (Exception ex)
+            {
+                statusText.Text = $"Invalid image data: {ex.Message}";
+            }
+        };
+
+        overlay.ShowDialog();
+    }
 }
