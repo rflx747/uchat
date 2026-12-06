@@ -97,6 +97,10 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime?>("PinnedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("ChatId", "UserId");
 
                     b.HasIndex("UserId");

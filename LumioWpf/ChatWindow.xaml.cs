@@ -45,6 +45,8 @@ public partial class ChatWindow : FluentWindow
         client.ConnectionLost += OnConnectionLost;
         client.GroupRenamed += OnGroupRenamed;
         client.ChatDeleted += OnChatDeleted;
+        client.GroupRoleUpdated += OnGroupRoleUpdated;
+
 
         Closed += (_, _) =>
         {
@@ -56,6 +58,7 @@ public partial class ChatWindow : FluentWindow
             client.ConnectionLost -= OnConnectionLost;
             client.GroupRenamed -= OnGroupRenamed;
             client.ChatDeleted -= OnChatDeleted;
+            client.GroupRoleUpdated -= OnGroupRoleUpdated;
         };
     }
 
@@ -186,7 +189,8 @@ public partial class ChatWindow : FluentWindow
                         : (pendingChatUsername ?? $"Chat #{dto.ChatId}"),
                     Type = !dto.IsGroup
                         ? "Private"
-                        : dto.IsStudyGroup ? "Study group" : "Regular group"
+                        : dto.IsStudyGroup ? "Study group" : "Regular group",
+                     Role = string.IsNullOrWhiteSpace(dto.Role) ? "Member" : dto.Role
                 };
                 chats.Insert(0, chat);
             }
@@ -368,6 +372,18 @@ public partial class ChatWindow : FluentWindow
 
     private void OnChatDeleted(ChatDeletedDto dto) =>
         Dispatcher.InvokeAsync(() => RemoveChatFromUi(dto.ChatId));
+
+    private void OnGroupRoleUpdated(GroupRoleUpdatedDto dto)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            if (chat == null)
+                return;
+
+            chat.Role = dto.Role;
+        });
+    }
 
     private void ShowError(string text)
     {
@@ -675,7 +691,8 @@ public partial class ChatWindow : FluentWindow
                 Type = res.Chat.IsStudyGroup
                     ? "Study group"
                     : "Regular group",
-                IsHistoryLoaded = true
+                IsHistoryLoaded = true,
+                Role = res.Chat.Role,
             };
 
             chats.Insert(0, newGroup);
@@ -706,7 +723,8 @@ public partial class ChatWindow : FluentWindow
                     : c.IsStudyGroup ? "Study group" : "Regular group",
                 IsPinned = c.IsPinned,
                 PinnedAtUtc = c.PinnedAtUtc,
-                IsMuted = c.IsMuted
+                IsMuted = c.IsMuted,
+                Role = c.Role,
             });
         }
 
@@ -814,6 +832,9 @@ public partial class ChatWindow : FluentWindow
         menu.PlacementTarget = container;
         menu.DataContext = chat;
 
+        bool isGroup = chat.Type != "Private";
+        bool isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
         foreach (var entry in menu.Items)
         {
             if (entry is not System.Windows.Controls.MenuItem item)
@@ -823,9 +844,9 @@ public partial class ChatWindow : FluentWindow
 
             if (header == "Rename group")
             {
-                item.Visibility = chat.Type == "Private"
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
+                item.Visibility = isGroup && isAdmin
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
 
                 item.Click -= RenameGroup_Click;
                 item.Click += RenameGroup_Click;
@@ -833,6 +854,10 @@ public partial class ChatWindow : FluentWindow
 
             if (header == "Delete chat")
             {
+                item.Visibility = !isGroup || isAdmin
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
                 item.Click -= DeleteChat_Click;
                 item.Click += DeleteChat_Click;
             }
@@ -854,7 +879,7 @@ public partial class ChatWindow : FluentWindow
                 item.Click += MuteChat_Click;
             }
         }
-    }
+ }
 
     private ChatEntry? GetMenuChat(object sender)
     {
@@ -1109,6 +1134,7 @@ public class ChatEntry : INotifyPropertyChanged
     public bool IsPinned { get; set; }
     public DateTime? PinnedAtUtc { get; set; }
     public bool IsMuted { get; set; }
+    public string Role { get; set; } = "Member";
 
     public string Name
     {

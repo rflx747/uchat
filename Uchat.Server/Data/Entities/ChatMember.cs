@@ -7,6 +7,7 @@ public class ChatMember
 
     public int UserId { get; set; } 
     public User User { get; set; } = null!;
+    public string Role { get; set; } = "Member";
 
     public DateTime JoinedAtUtc { get; set; } = DateTime.UtcNow; 
 

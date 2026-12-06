@@ -692,6 +692,23 @@ public partial class ChatWindow
             ShowDeleteDialog(chat);
     }
 
+    private static string GetRoleDisplayName(string? role, string chatType)
+    {
+        var isAdmin = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+        if (chatType == "Study group")
+            return isAdmin ? "Teacher" : "Student";
+        return isAdmin ? "Admin" : "Member";
+    }
+
+    private Brush DialogBrush(string key, string fallbackHex)
+    {
+        if (TryFindResource(key) is Brush brush)
+            return brush;
+
+        var color = (Color)ColorConverter.ConvertFromString(fallbackHex);
+        return new SolidColorBrush(color);
+    }
+
     private async Task ShowGroupMembersDialogAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)
@@ -736,7 +753,8 @@ public partial class ChatWindow
         var closeBtn = CreateDialogButton("Close", false);
         closeBtn.IsCancel = true;
 
-        buttons.Children.Add(addBtn);
+        if (string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            buttons.Children.Add(addBtn);
         buttons.Children.Add(closeBtn);
         panel.Children.Add(buttons);
 
@@ -762,26 +780,66 @@ public partial class ChatWindow
                 };
                 row.SetResourceReference(Border.BackgroundProperty, "Brush381019");
 
+                var isAdmin = string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+                var roleLabel = GetRoleDisplayName(m.Role, chat.Type);
+
                 var rowGrid = new Grid();
+
+                var leftStack = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
                 var nameBlock = new TextBlock
                 {
                     Text = m.Username,
                     FontSize = 14,
                     FontWeight = FontWeights.Medium,
+                    Foreground = DialogBrush("BrushFFF5F4", "#FFF5F4"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
-                nameBlock.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+                var roleText = new TextBlock
+                {
+                    Text = roleLabel,
+                    FontSize = 11,
+                    FontWeight = isAdmin ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = isAdmin
+                        ? Brushes.White
+                        : DialogBrush("BrushE0C6C4", "#EAD6D5"),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var roleBadge = new Border
+                {
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(7, 2, 7, 2),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = isAdmin
+                        ? DialogBrush("Brush900B38", "#900B38")
+                        : DialogBrush("Brush38141B", "#38141B"),
+                    BorderThickness = isAdmin ? new Thickness(0) : new Thickness(1),
+                    BorderBrush = isAdmin
+                        ? Brushes.Transparent
+                        : DialogBrush("Brush633B3D", "#6E3E44"),
+                    Child = roleText
+                };
+
+                leftStack.Children.Add(nameBlock);
+                leftStack.Children.Add(roleBadge);
 
                 var dateBlock = new TextBlock
                 {
                     Text = m.JoinedAtUtc.ToLocalTime().ToString("dd.MM HH:mm"),
                     FontSize = 12,
+                    Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA"),
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center
                 };
-                dateBlock.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
 
-                rowGrid.Children.Add(nameBlock);
+                rowGrid.Children.Add(leftStack);
                 rowGrid.Children.Add(dateBlock);
                 row.Child = rowGrid;
 
@@ -873,6 +931,19 @@ public partial class ChatWindow
 
     private void ShowChatFeatureDialog(string feature, ChatEntry chat)
     {
+
+        if (feature == "Create task")
+        {
+            ShowCreateTaskDialog(chat);
+            return;
+        }
+
+        if (feature == "Leave group")
+        {
+            ShowLeaveGroupDialog(chat);
+            return;
+        }
+        
         var dialog = CreateChatDialog(
             feature == "Leave group" ? "Leave group?" : feature,
             feature == "Leave group"
@@ -929,14 +1000,6 @@ public partial class ChatWindow
                 panel.Children.Add(empty);
                 break;
 
-            case "Create task":
-                dialog.Height = 460;
-                AddInput("Task title");
-                AddInput("Description");
-                AddInput("Due date");
-                action = "Create task";
-                break;
-
             case "Leave group":
                 var warning = new TextBlock
                 {
@@ -975,6 +1038,249 @@ public partial class ChatWindow
         }
 
         panel.Children.Add(buttons);
+        dialog.ShowDialog();
+    }
+
+    private void ShowCreateTaskDialog(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var isGroup = chat.Type != "Private";
+        var isStudyGroup = chat.Type == "Study group";
+        var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+        var dialog = CreateChatDialog("Create task", chat.Name, out var panel);
+        dialog.Width = 430;
+        dialog.Width = 440;
+        dialog.Height = 590;
+
+        TextBox AddField(string title, string initialText = "", bool multiline = false)
+        {
+            var label = new TextBlock
+            {
+                Text = title,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            label.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+
+            var input = new TextBox
+            {
+                Text = initialText,
+                Height = multiline ? 76 : 40,
+                FontSize = 14,
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 0, 0, 12),
+                AcceptsReturn = multiline,
+                TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                VerticalContentAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center
+            };
+            ApplyChatTheme(input);
+
+            panel.Children.Add(label);
+            panel.Children.Add(input);
+            return input;
+        }
+
+        var titleInput = AddField("Task title");
+        var subjectInput = AddField("Subject", isGroup ? chat.Name : "");
+        var descInput = AddField("Description", "", multiline: true);
+
+        var dateLabel = new TextBlock
+        {
+            Text = "Due date",
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+
+        dateLabel.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+        var dueDatePicker = new DatePicker
+        {
+            SelectedDate = DateTime.Today.AddDays(1),
+            Height = 40,
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 12),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        ApplyChatTheme(dueDatePicker);
+
+        panel.Children.Add(dateLabel);
+        panel.Children.Add(dueDatePicker);
+
+        CheckBox? assignAllCheck = null;
+
+        if (isStudyGroup && isAdmin)
+        {
+            var info = new TextBlock
+            {
+                Text = "Will be assigned to all students in this study group.",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            info.Foreground = DialogBrush("BrushF08CA8", "#F28BA8");
+            panel.Children.Add(info);
+        }
+        else if (isGroup && !isStudyGroup && isAdmin)
+        {
+            assignAllCheck = new CheckBox
+            {
+                Content = "Assign to all group members",
+                IsChecked = false,
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            assignAllCheck.Foreground = DialogBrush("BrushFFF5F4", "#FFF5F4");
+            panel.Children.Add(assignAllCheck);
+        }
+        else
+        {
+            var info = new TextBlock
+            {
+                Text = "Task will be created for you only.",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            info.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+            panel.Children.Add(info);
+        }
+
+        var errorText = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        errorText.Foreground = DialogBrush("BrushFF8A9E", "#FF8A9E");
+        panel.Children.Add(errorText);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var create = CreateDialogButton("Create task", true);
+        create.Click += async (_, _) =>
+        {
+            var title = titleInput.Text.Trim();
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                errorText.Text = "Task title is required.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (dueDatePicker.SelectedDate is not DateTime selectedDate)
+            {
+                errorText.Text = "Please select a due date.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            errorText.Visibility = Visibility.Collapsed;
+            create.IsEnabled = false;
+
+            try
+            {
+                var assignToGroup = assignAllCheck?.IsChecked == true;
+                var res = await UchatClientService.Instance.CreateTaskAsync(
+                    title,
+                    subjectInput.Text.Trim(),
+                    descInput.Text.Trim(),
+                    selectedDate,
+                    chatId,
+                    assignToGroup);
+
+                if (!res.Success)
+                {
+                    errorText.Text = res.Error ?? "Failed to create task.";
+                    errorText.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                dialog.Close();
+            }
+            finally
+            {
+                create.IsEnabled = true;
+            }
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(create);
+        panel.Children.Add(buttons);
+
+        dialog.Loaded += (_, _) => titleInput.Focus();
+        dialog.ShowDialog();
+    }
+
+    private void ShowLeaveGroupDialog(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        var subtitle = isAdmin
+            ? $"Leave \"{chat.Name}\"? Admin role will pass to the next member (or the group will be deleted if you are the last member)."
+            : $"Are you sure you want to leave \"{chat.Name}\"?";
+
+        var dialog = CreateChatDialog("Leave group", subtitle, out var panel);
+
+        var errorText = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = DialogBrush("BrushFF8A9E", "#FF8A9E"),
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(errorText);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var leave = CreateDialogButton("Leave", true);
+        leave.Click += async (_, _) =>
+        {
+            errorText.Visibility = Visibility.Collapsed;
+            leave.IsEnabled = false;
+
+            try
+            {
+                var res = await UchatClientService.Instance.LeaveGroupAsync(chatId);
+                if (!res.Success)
+                {
+                    errorText.Text = res.Error ?? "Failed to leave group.";
+                    errorText.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                RemoveChatFromUi(chatId);
+                dialog.Close();
+            }
+            finally
+            {
+                leave.IsEnabled = true;
+            }
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(leave);
+        panel.Children.Add(buttons);
+
         dialog.ShowDialog();
     }
 

@@ -1,7 +1,6 @@
 namespace Uchat.Shared.Contracts;
 
-public sealed record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup, bool IsPinned = false, DateTime? PinnedAtUtc = null, bool IsMuted = false);
-
+public sealed record ChatDto(int Id, string Title, bool IsGroup, bool IsStudyGroup, bool IsPinned = false, DateTime? PinnedAtUtc = null, bool IsMuted = false, string Role = "Member");
 public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
 
 public sealed record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);
@@ -16,7 +15,8 @@ public sealed record ChatCreatedDto(
     int ChatId,
     string? Title = null,
     bool IsGroup = false,
-    bool IsStudyGroup = false);
+    bool IsStudyGroup = false,
+    string Role = "Member");
 
 public sealed record SendMessageRequestDto(int ChatId, string Text);
 
@@ -53,8 +53,7 @@ public sealed record DownloadFileResponseDto(
     string? FileName = null,
     string? Base64Data = null);
 
-public sealed record GroupMemberDto(int UserId, string Username, DateTime JoinedAtUtc);
-
+public sealed record GroupMemberDto(int UserId, string Username, DateTime JoinedAtUtc, string Role = "Member");
 public sealed record AddGroupMemberRequestDto(int ChatId, string Username);
 
 public sealed record AddGroupMemberResponseDto(
@@ -82,3 +81,7 @@ public sealed record GroupRenamedDto(int ChatId, string Title);
 public sealed record DeleteChatRequestDto(int ChatId);
 public sealed record DeleteChatResponseDto(bool Success, string? Error = null, int ChatId = 0);
 public sealed record ChatDeletedDto(int ChatId);
+
+public record LeaveGroupRequestDto(int ChatId);
+public record LeaveGroupResponseDto(bool Success, string? Error = null, int? ChatId = null);
+public record GroupRoleUpdatedDto(int ChatId, string Role);

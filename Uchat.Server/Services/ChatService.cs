@@ -66,11 +66,12 @@ public class ChatService
         db.ChatMembers.Add(new ChatMember
         {
             ChatId = chat.Id,
-            UserId = userId
+            UserId = userId,
+            Role = "Admin"
         });
         await db.SaveChangesAsync();
 
-        var dto = new ChatDto(chat.Id, chat.Title, chat.IsGroup, chat.IsStudyGroup);
+        var dto = new ChatDto(chat.Id, chat.Title, chat.IsGroup, chat.IsStudyGroup, Role: "Admin");
         return new CreateGroupResponseDto(true, null, dto);
     }
 
@@ -90,6 +91,7 @@ public class ChatService
                 cm.IsPinned,
                 cm.PinnedAtUtc,
                 cm.IsMuted,
+                cm.Role,
                 OtherUserId = cm.Chat.Members
                     .Where(m => m.UserId != userId)
                     .Select(m => m.UserId)
@@ -128,7 +130,7 @@ public class ChatService
                     ? partnerName
                     : c.Title)) ?? $"Chat #{c.Id}";
 
-                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted);
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role);
             })
             .ToList();
 
@@ -414,10 +416,12 @@ public class ChatService
         if (chat is null)
             return new(new AddGroupMemberResponseDto(false, "Group not found."));
 
-        bool isRequesterMember = await db.ChatMembers
-            .AnyAsync(cm => cm.ChatId == req.ChatId && cm.UserId == requesterId);
-        if (!isRequesterMember)
+        var requesterMember = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == requesterId);
+        if (requesterMember is null)
             return new(new AddGroupMemberResponseDto(false, "You are not a member of this group."));
+        if (!string.Equals(requesterMember.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(new AddGroupMemberResponseDto(false, "Only group admins can add members."));
 
         var loginLower = login.ToLower();
         var targetUser = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == loginLower);
@@ -433,13 +437,14 @@ public class ChatService
         {
             ChatId = req.ChatId,
             UserId = targetUser.Id,
-            JoinedAtUtc = DateTime.UtcNow
+            JoinedAtUtc = DateTime.UtcNow,
+            Role = "Member"
         };
 
         db.ChatMembers.Add(member);
         await db.SaveChangesAsync();
 
-        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc);
+        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role);
         return new AddMemberResult(
             new AddGroupMemberResponseDto(true, null, memberDto),
             targetUser.Id,
@@ -458,8 +463,9 @@ public class ChatService
 
         var members = await db.ChatMembers
             .Where(cm => cm.ChatId == chatId)
-            .OrderBy(cm => cm.JoinedAtUtc)
-            .Select(cm => new GroupMemberDto(cm.UserId, cm.User.Username, cm.JoinedAtUtc))
+            .OrderByDescending(cm => cm.Role == "Admin")
+            .ThenBy(cm => cm.JoinedAtUtc)
+            .Select(cm => new GroupMemberDto(cm.UserId, cm.User.Username, cm.JoinedAtUtc, cm.Role))
             .ToListAsync();
 
         return new GetGroupMembersResponseDto(true, null, members);
@@ -518,14 +524,16 @@ public class ChatService
         if (!chat.IsGroup)
             return new(null, "Only group chats can be renamed.");
 
-        var memberIds = await db.ChatMembers
+        var members = await db.ChatMembers
             .Where(cm => cm.ChatId == req.ChatId)
-            .Select(cm => cm.UserId)
-            .ToArrayAsync();
-
-        if (!memberIds.Contains(userId))
+            .ToListAsync();
+        var requester = members.FirstOrDefault(cm => cm.UserId == userId);
+        if (requester is null)
             return new(null, "Access denied.");
+        if (!string.Equals(requester.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(null, "Only group admins can rename the group.");
 
+        var memberIds = members.Select(cm => cm.UserId).ToArray();
         chat.Title = title;
         await db.SaveChangesAsync();
 
@@ -545,10 +553,13 @@ public class ChatService
             .Where(cm => cm.ChatId == req.ChatId)
             .ToListAsync();
 
-        var memberIds = members.Select(m => m.UserId).ToArray();
-        if (!memberIds.Contains(userId))
+        var requester = members.FirstOrDefault(m => m.UserId == userId);
+        if (requester is null)
             return new(null, "Access denied.");
+        if (chat.IsGroup && !string.Equals(requester.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(null, "Only group admins can delete the group.");
 
+        var memberIds = members.Select(m => m.UserId).ToArray();
         var messages = await db.Messages
             .Where(m => m.ChatId == req.ChatId)
             .ToListAsync();
@@ -560,5 +571,62 @@ public class ChatService
 
         var dto = new ChatDeletedDto(chat.Id);
         return new(new ChatDeleteResult(dto, memberIds), null);
+    }
+
+    public record LeaveGroupResult(int ChatId, bool GroupDeleted, int? NewAdminUserId);
+
+    public record LeaveGroupServiceResult(LeaveGroupResult? Value, string? Error)
+    {
+        public bool Success => Error is null && Value is not null;
+    }
+
+    public async Task<LeaveGroupServiceResult> LeaveGroupAsync(int userId, LeaveGroupRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
+        if (chat is null)
+            return new(null, "Chat not found.");
+
+        if (!chat.IsGroup)
+            return new(null, "You can only leave group chats.");
+
+        var members = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .OrderBy(cm => cm.JoinedAtUtc)
+            .ToListAsync();
+
+        var requester = members.FirstOrDefault(cm => cm.UserId == userId);
+        if (requester is null)
+            return new(null, "You are not a member of this group.");
+
+        var wasAdmin = string.Equals(requester.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+        db.ChatMembers.Remove(requester);
+
+        var remaining = members.Where(cm => cm.UserId != userId).ToList();
+        int? newAdminUserId = null;
+        var groupDeleted = false;
+
+        if (remaining.Count == 0)
+        {
+            var messages = await db.Messages
+                .Where(m => m.ChatId == req.ChatId)
+                .ToListAsync();
+
+            db.Messages.RemoveRange(messages);
+            db.Chats.Remove(chat);
+            groupDeleted = true;
+        }
+        else if (wasAdmin && !remaining.Any(cm => string.Equals(cm.Role, "Admin", StringComparison.OrdinalIgnoreCase)))
+        {
+            var nextAdmin = remaining[0]; // самый ранний участник по JoinedAtUtc
+            nextAdmin.Role = "Admin";
+            newAdminUserId = nextAdmin.UserId;
+        }
+
+        await db.SaveChangesAsync();
+
+        return new(new LeaveGroupResult(req.ChatId, groupDeleted, newAdminUserId), null);
     }
 }

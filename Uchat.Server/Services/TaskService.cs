@@ -34,22 +34,97 @@ public class TaskService
 
         await using var db = new AppDbContext();
 
-        var entity = new UserTask
+        List<int> targetUserIds;
+
+        if (dto.ChatId.HasValue)
         {
-            UserId = userId,
+            var chat = await db.Chats
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == dto.ChatId.Value);
+
+            if (chat is null)
+                return new CreateTaskResponseDto(false, "Chat not found.", null);
+
+            var members = await db.ChatMembers
+                .AsNoTracking()
+                .Where(m => m.ChatId == chat.Id)
+                .ToListAsync();
+
+            var currentMember = members.FirstOrDefault(m => m.UserId == userId);
+            if (currentMember is null)
+                return new CreateTaskResponseDto(false, "Access denied.", null);
+
+            var isAdmin = string.Equals(currentMember.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+            // Если предмет не указан, для группы подставляем её название
+            if (chat.IsGroup && string.IsNullOrWhiteSpace(subject) && !string.IsNullOrWhiteSpace(chat.Title))
+            {
+                subject = chat.Title.Trim();
+                if (subject.Length > MaxSubjectLength)
+                    subject = subject[..MaxSubjectLength];
+            }
+
+            if (!chat.IsGroup)
+            {
+                // Личка — только для себя
+                targetUserIds = new List<int> { userId };
+            }
+            else if (chat.IsStudyGroup)
+            {
+                // Study group: Admin (Teacher) -> всем студентам; Student -> только себе
+                if (isAdmin)
+                {
+                    targetUserIds = members
+                        .Where(m => !string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+                        .Select(m => m.UserId)
+                        .Distinct()
+                        .ToList();
+
+                    if (targetUserIds.Count == 0)
+                        return new CreateTaskResponseDto(false, "There are no students in this study group yet.", null);
+                }
+                else
+                {
+                    targetUserIds = new List<int> { userId };
+                }
+            }
+            else
+            {
+                // Regular group: Admin + галочка -> всей группе; иначе -> только себе
+                targetUserIds = isAdmin && dto.AssignToGroup
+                    ? members.Select(m => m.UserId).Distinct().ToList()
+                    : new List<int> { userId };
+            }
+        }
+        else
+        {
+            targetUserIds = new List<int> { userId };
+        }
+
+        var dueDate = NormalizeDate(dto.DueDate);
+        var now = DateTime.UtcNow;
+
+        var entities = targetUserIds.Select(targetId => new UserTask
+        {
+            UserId = targetId,
             Title = title,
             Subject = subject,
             Description = description,
-            DueDate = NormalizeDate(dto.DueDate),
+            DueDate = dueDate,
             Submitted = false,
             Attachment = string.Empty,
-            CreatedAtUtc = DateTime.UtcNow
-        };
+            CreatedAtUtc = now
+        }).ToList();
 
-        db.Tasks.Add(entity);
+        db.Tasks.AddRange(entities);
         await db.SaveChangesAsync();
 
-        return new CreateTaskResponseDto(true, null, ToDto(entity));
+        var ownEntity = entities.FirstOrDefault(e => e.UserId == userId);
+        return new CreateTaskResponseDto(
+            true,
+            null,
+            ownEntity is null ? null : ToDto(ownEntity),
+            entities.Count);
     }
 
     public async Task<UpdateTaskResponseDto> UpdateTaskAsync(int userId, UpdateTaskRequestDto dto)

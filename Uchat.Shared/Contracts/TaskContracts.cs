@@ -20,12 +20,15 @@ public sealed record CreateTaskRequestDto(
     string Title,
     string Subject,
     string Description,
-    DateTime DueDate);
+    DateTime DueDate,
+    int? ChatId = null,
+    bool AssignToGroup = false);
 
 public sealed record CreateTaskResponseDto(
     bool Success,
-    string? Error,
-    TaskItemDto? Task);
+    string? Error = null,
+    TaskItemDto? Task = null,
+    int CreatedCount = 0);
 
 public sealed record UpdateTaskRequestDto(
     int TaskId,

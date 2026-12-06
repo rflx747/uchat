@@ -694,6 +694,44 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         Packet.Create(PacketType.ChatDeleted, res.Value.Dto));
                     continue;
                 }
+
+                if (packet.Type == PacketType.LeaveGroupRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.LeaveGroupResponse,
+                            new LeaveGroupResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<LeaveGroupRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.LeaveGroupResponse,
+                            new LeaveGroupResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.LeaveGroupAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.LeaveGroupResponse,
+                            new LeaveGroupResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.LeaveGroupResponse,
+                        new LeaveGroupResponseDto(true, null, res.Value!.ChatId)));
+
+                    if (res.Value.NewAdminUserId is int newAdminId)
+                    {
+                        await SendToUsersAsync(sessions, new[] { newAdminId },
+                            Packet.Create(PacketType.GroupRoleUpdated,
+                                new GroupRoleUpdatedDto(res.Value.ChatId, "Admin")));
+                    }
+
+                    continue;
+                }
             }
         }
         catch

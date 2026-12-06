@@ -77,13 +77,13 @@ public sealed partial class UchatClientService
         }
     }
 
-    public async Task<CreateTaskResponseDto> CreateTaskAsync(string title, string subject, string description, DateTime dueDate)
+    public async Task<CreateTaskResponseDto> CreateTaskAsync(string title, string subject, string description, DateTime dueDate, int? chatId = null, bool assignToGroup = false)
     {
         var tcs = new TaskCompletionSource<CreateTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _createTaskTcs, tcs)?.TrySetCanceled();
 
         var cleanDate = DateTime.SpecifyKind(dueDate.Date, DateTimeKind.Unspecified);
-        var packet = Packet.Create(PacketType.CreateTaskRequest, new CreateTaskRequestDto(title, subject, description, cleanDate));
+        var packet = Packet.Create(PacketType.CreateTaskRequest, new CreateTaskRequestDto(title, subject, description, cleanDate, chatId, assignToGroup));
         if (!await SendAsync(packet))
         {
             Interlocked.Exchange(ref _createTaskTcs, null);

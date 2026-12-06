@@ -44,7 +44,8 @@ public partial class ChatWindow
             "Unmute notifications" => Wpf.Ui.Controls.SymbolRegular.Alert24,
             "Rename group" => Wpf.Ui.Controls.SymbolRegular.Edit24,
             "Delete chat" => Wpf.Ui.Controls.SymbolRegular.Delete24,
-            "Add members" => Wpf.Ui.Controls.SymbolRegular.People24,
+            "Add members" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
+            "Add member" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
             "Pinned messages" => Wpf.Ui.Controls.SymbolRegular.Pin24,
             "Create event" => Wpf.Ui.Controls.SymbolRegular.CalendarMonth24,
             "Create task" => Wpf.Ui.Controls.SymbolRegular.Edit24,
@@ -84,6 +85,7 @@ public partial class ChatWindow
 
         var chat = selectedChat;
         var menu = CreateActionMenu();
+        var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
 
         AddMenuAction(menu,
             chat.IsPinned ? "Unpin chat" : "Pin chat",
@@ -93,9 +95,11 @@ public partial class ChatWindow
             chat.IsMuted ? "Unmute notifications" : "Mute notifications",
             () => _ = ToggleMuteAsync(chat));
 
-        if (chat.Type != "Private")
+        if (chat.Type != "Private" && isAdmin)
+        {
             AddMenuAction(menu, "Add members",
                 () => ShowAddMemberDialog(chat));
+        }
 
         AddMenuAction(menu, "Pinned messages",
             () => ShowChatFeatureDialog("Pinned messages", chat));
@@ -112,11 +116,11 @@ public partial class ChatWindow
 
         if (chat.Type != "Private")
         {
-            AddMenuAction(menu, "Add member",
-                () => ShowAddMemberDialog(chat));
-
-            AddMenuAction(menu, "Rename group",
-                () => ShowRenameDialog(chat));
+            if (isAdmin)
+            {
+                AddMenuAction(menu, "Rename group",
+                    () => ShowRenameDialog(chat));
+            }
 
             menu.Items.Add(new Separator());
 

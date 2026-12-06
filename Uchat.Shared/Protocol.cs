@@ -63,7 +63,10 @@ public enum PacketType
     DeleteTaskRequest,
     DeleteTaskResponse,
     SubmitTaskRequest,
-    SubmitTaskResponse
+    SubmitTaskResponse,
+    LeaveGroupRequest,
+    LeaveGroupResponse,
+    GroupRoleUpdated,
 }
 
 public class Packet
