@@ -7,7 +7,8 @@ public sealed record TaskItemDto(
     string Description,
     DateTime DueDate,
     bool Submitted,
-    string Attachment);
+    string Attachment,
+    bool IsAssigned = false);
 
 public sealed record GetTasksRequestDto();
 

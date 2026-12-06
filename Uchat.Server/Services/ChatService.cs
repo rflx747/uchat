@@ -574,6 +574,7 @@ public class ChatService
     }
 
     public record LeaveGroupResult(int ChatId, bool GroupDeleted, int? NewAdminUserId);
+    public record RemoveGroupMemberResult(int ChatId, int RemovedUserId);
 
     public record LeaveGroupServiceResult(LeaveGroupResult? Value, string? Error)
     {
@@ -628,5 +629,43 @@ public class ChatService
         await db.SaveChangesAsync();
 
         return new(new LeaveGroupResult(req.ChatId, groupDeleted, newAdminUserId), null);
+    }
+
+    public async Task<ChatResult<RemoveGroupMemberResult>> RemoveGroupMemberAsync(int userId, RemoveGroupMemberRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
+        if (chat is null)
+            return new(null, "Chat not found.");
+
+        if (!chat.IsGroup)
+            return new(null, "You can only remove members from group chats.");
+
+        var requester = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
+
+        if (requester is null)
+            return new(null, "You are not a member of this group.");
+
+        if (!string.Equals(requester.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(null, "Only group admins can remove members.");
+
+        if (req.TargetUserId == userId)
+            return new(null, "Use Leave group to remove yourself.");
+
+        var target = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == req.TargetUserId);
+
+        if (target is null)
+            return new(null, "Member not found in this group.");
+
+        if (string.Equals(target.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(null, "Cannot remove another admin.");
+
+        db.ChatMembers.Remove(target);
+        await db.SaveChangesAsync();
+
+        return new(new RemoveGroupMemberResult(req.ChatId, req.TargetUserId), null);
     }
 }

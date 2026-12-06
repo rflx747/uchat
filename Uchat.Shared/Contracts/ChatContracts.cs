@@ -85,3 +85,6 @@ public sealed record ChatDeletedDto(int ChatId);
 public record LeaveGroupRequestDto(int ChatId);
 public record LeaveGroupResponseDto(bool Success, string? Error = null, int? ChatId = null);
 public record GroupRoleUpdatedDto(int ChatId, string Role);
+
+public sealed record RemoveGroupMemberRequestDto(int ChatId, int TargetUserId);
+public sealed record RemoveGroupMemberResponseDto(bool Success, string? Error = null, int ChatId = 0, int TargetUserId = 0);
