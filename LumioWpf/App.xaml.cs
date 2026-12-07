@@ -51,7 +51,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        UchatClientService.Instance.Disconnect();
+        UchatClientService.Instance.Dispose();
         base.OnExit(e);
     }
 }

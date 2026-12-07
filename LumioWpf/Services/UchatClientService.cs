@@ -5,7 +5,7 @@ using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Services;
 
-public sealed partial class UchatClientService
+public sealed partial class UchatClientService : IDisposable
 {
     public static UchatClientService Instance { get; } = new();
 
@@ -13,6 +13,8 @@ public sealed partial class UchatClientService
     private NetworkStream? _stream;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CancellationTokenSource? _readCts;
+    private Task? _readLoopTask;
+    private int _disposed;
     private string? _sessionToken;
 
     public event Action<ChatCreatedDto>? ChatCreated;
@@ -41,20 +43,29 @@ public sealed partial class UchatClientService
 
     private UchatClientService() { }
 
-    private async Task EnsureConnectedAsync()
-    {
-        if (_client is { Connected: true } && _stream is not null)
-            return;
+        private async Task EnsureConnectedAsync(CancellationToken cancellationToken = default)
+        {
+            if (_client is { Connected: true } && _stream is not null)
+                return;
 
-        CloseConnection();
+            CloseConnection();
 
-        var client = new TcpClient();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await client.ConnectAsync(Host, Port, cts.Token);
+            var client = new TcpClient();
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(5));
+                await client.ConnectAsync(Host, Port, cts.Token);
 
-        _client = client;
-        _stream = client.GetStream();
-    }
+                _client = client;
+                _stream = client.GetStream();
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
 
     private async Task<AuthResponseDto> SendAuthRequestAsync(Packet packet)
     {
@@ -192,15 +203,16 @@ public sealed partial class UchatClientService
 
     private async Task<bool> SendAsync(Packet packet)
     {
-        if (_client is not { Connected: true} || _stream is null)
-        {
+        if (Volatile.Read(ref _disposed) != 0)
             return false;
-        }
 
-        await _lock.WaitAsync();
+        bool lockAcquired = false;
         try
         {
-            if (_stream is null)
+            await _lock.WaitAsync();
+            lockAcquired = true;
+
+            if (_stream is null || Volatile.Read(ref _disposed) != 0)
                 return false;
 
             await PacketTransport.SendPacketAsync(_stream, packet);
@@ -213,7 +225,10 @@ public sealed partial class UchatClientService
         }
         finally
         {
-            _lock.Release();
+            if (lockAcquired)
+            {
+                try { _lock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
@@ -221,25 +236,47 @@ public sealed partial class UchatClientService
     {
         StopReadLoop();
 
-        if (_stream is null)
+        if (_stream is null || Volatile.Read(ref _disposed) != 0)
             return;
 
         var cts = new CancellationTokenSource();
         _readCts = cts;
-        _ = Task.Run(() => ReadLoopAsync(cts));
+        _readLoopTask = Task.Run(() => ReadLoopAsync(cts.Token));
     }
 
     private void StopReadLoop()
     {
-        _readCts?.Cancel();
-        _readCts?.Dispose();
-        _readCts = null;
+        var cts = Interlocked.Exchange(ref _readCts, null);
+        var task = Interlocked.Exchange(ref _readLoopTask, null);
+
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        if (task is not null)
+        {
+            _ = task.ContinueWith(
+                static (_, state) => ((CancellationTokenSource)state!).Dispose(),
+                cts,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        else
+        {
+            cts.Dispose();
+        }
     }
 
-    private async Task ReadLoopAsync(CancellationTokenSource cts)
+    private async Task ReadLoopAsync(CancellationToken token)
     {
-        var token = cts.Token;
-
         while (!token.IsCancellationRequested)
         {
             var stream = _stream;
@@ -499,20 +536,34 @@ public sealed partial class UchatClientService
 
     private async Task SafeCloseConnectionAsync()
     {
-        await _lock.WaitAsync();
-        try
+        if (Volatile.Read(ref _disposed) != 0)
         {
             CloseConnection();
+            return;
+        }
+
+        bool lockAcquired = false;
+        try
+        {
+            await _lock.WaitAsync();
+            lockAcquired = true;
+            CloseConnection();
+        }
+        catch (ObjectDisposedException)
+        {
         }
         finally
         {
-            _lock.Release();
+            if (lockAcquired)
+            {
+                try { _lock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
-    private async Task<bool> TryReconnectWithTokenAsync(CancellationToken token)
+        private async Task<bool> TryReconnectWithTokenAsync(CancellationToken token)
     {
-        if (string.IsNullOrEmpty(_sessionToken))
+        if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(_sessionToken))
         {
             return false;
         }
@@ -525,10 +576,14 @@ public sealed partial class UchatClientService
         {
             return false;
         }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
 
         try
         {
-            await EnsureConnectedAsync();
+            await EnsureConnectedAsync(token);
 
             var packet = Packet.Create(
                 PacketType.TokenLoginRequest,
@@ -563,7 +618,13 @@ public sealed partial class UchatClientService
         }
         finally
         {
-            _lock.Release();
+            try
+            {
+                _lock.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
     }
 
@@ -610,6 +671,29 @@ public sealed partial class UchatClientService
     {
         StopReadLoop();
         CloseConnection();
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        var task = _readLoopTask;
+        Disconnect();
+
+        if (task is not null)
+        {
+            _ = task.ContinueWith(
+                static (_, state) => ((SemaphoreSlim)state!).Dispose(),
+                _lock,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        else
+        {
+            _lock.Dispose();
+        }
     }
 
     public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup)

@@ -46,6 +46,7 @@ public partial class ContactsView : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        UchatClientService.Instance.UserStatusChanged -= OnUserStatusChanged;
         UchatClientService.Instance.UserStatusChanged += OnUserStatusChanged;
         await LoadContactsAsync();
     }

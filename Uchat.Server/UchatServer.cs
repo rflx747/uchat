@@ -65,16 +65,50 @@ var authService = new AuthService();
 var chatService = new ChatService();
 var eventService = new EventService(); 
 var taskService = new TaskService();
-var listener = new TcpListener(IPAddress.Any, port);
+using var shutdownCts = new CancellationTokenSource();
+using var listener = new TcpListener(IPAddress.Any, port);
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    shutdownCts.Cancel();
+    listener.Stop();
+};
+AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+{
+    shutdownCts.Cancel();
+    listener.Stop();
+};
+
 listener.Start();
 
-while (true)
+while (!shutdownCts.Token.IsCancellationRequested)
 {
-    TcpClient tcpClient = await listener.AcceptTcpClientAsync();
-    _ = HandleClientAsync(tcpClient, sessions, authService, chatService, eventService, taskService); 
+    TcpClient tcpClient;
+    try
+    {
+        tcpClient = await listener.AcceptTcpClientAsync(shutdownCts.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        break;
+    }
+    catch (ObjectDisposedException)
+    {
+        break;
+    }
+
+    _ = HandleClientAsync(tcpClient, sessions, authService, chatService, eventService, taskService, shutdownCts.Token);
 }
 
-static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Guid, ClientSession> sessions, AuthService authService, ChatService chatService, EventService eventService, TaskService taskService)
+static async Task HandleClientAsync(
+    TcpClient tcpClient,
+    ConcurrentDictionary<Guid, ClientSession> sessions,
+    AuthService authService,
+    ChatService chatService,
+    EventService eventService,
+    TaskService taskService,
+    CancellationToken shutdownToken)
+
 {
     var sessionId = Guid.NewGuid();
     using (tcpClient)
@@ -87,7 +121,7 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
         {
             while (true)
             {
-                Packet? packet = await PacketTransport.ReceivePacketAsync(stream);
+                Packet? packet = await PacketTransport.ReceivePacketAsync(stream, shutdownToken);
                 if (packet == null)
                 {
                     break;
@@ -891,7 +925,9 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
         finally
         {
             sessions.TryRemove(sessionId, out _);
-            if (session.UserId is int uid && !IsUserOnline(sessions, uid))
+            if (!shutdownToken.IsCancellationRequested &&
+                session.UserId is int uid &&
+                !IsUserOnline(sessions, uid))
             {
                 await BroadcastUserStatusAsync(sessions, uid, session.Username, false);
             }
@@ -967,15 +1003,26 @@ static async Task BroadcastUsernameChangedAsync(
 sealed class ClientSession(Guid id, NetworkStream stream) : IDisposable
 {
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private int _disposed;
+
     public Guid Id { get; } = id;
     public string Username { get; set; } = string.Empty;
     public int? UserId { get; set; }
 
     public async Task SendSafeAsync(Packet packet)
     {
-        await _writeLock.WaitAsync();
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
+
+        bool lockAcquired = false;
         try
         {
+            await _writeLock.WaitAsync();
+            lockAcquired = true;
+
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
             await PacketTransport.SendPacketAsync(stream, packet);
         }
         catch
@@ -983,9 +1030,24 @@ sealed class ClientSession(Guid id, NetworkStream stream) : IDisposable
         }
         finally
         {
-            _writeLock.Release();
+            if (lockAcquired)
+            {
+                try
+                {
+                    _writeLock.Release();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
         }
     }
 
-    public void Dispose() => _writeLock.Dispose();
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        _writeLock.Dispose();
+    }
 }

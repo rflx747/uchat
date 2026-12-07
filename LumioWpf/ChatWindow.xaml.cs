@@ -66,6 +66,14 @@ public partial class ChatWindow : FluentWindow
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
             client.UserStatusChanged -= OnUserStatusChanged;
             client.UserUsernameChanged -= OnUserUsernameChanged;
+            System.Windows.Data.BindingOperations.ClearBinding(
+                ConversationTitle,
+            System.Windows.Controls.TextBlock.TextProperty);
+            SectionHost.Content = null;
+            MessagesList.ItemsSource = null;
+            ChatList.ItemsSource = null;
+            PinnedChatsList.ItemsSource = null;
+            ClearImageCache();
         };
     }
 
@@ -327,6 +335,7 @@ public partial class ChatWindow : FluentWindow
                 CancelEdit();
 
             chat!.Messages.Remove(message);
+            RemoveCachedImage(dto.MessageId);
         });
 
     private void MoveChatToTop(ChatEntry chat)
@@ -463,6 +472,10 @@ public partial class ChatWindow : FluentWindow
             return;
 
         var wasSelected = ReferenceEquals(chat, selectedChat);
+        
+        foreach (var msg in chat.Messages)
+            RemoveCachedImage(msg.MessageId);
+        
         chats.Remove(chat);
 
         if (wasSelected)
@@ -620,6 +633,10 @@ public partial class ChatWindow : FluentWindow
 
         if (!hasConversation)
         {
+            System.Windows.Data.BindingOperations.ClearBinding(
+                ConversationTitle,
+            System.Windows.Controls.TextBlock.TextProperty);
+            ConversationTitle.Text = string.Empty;
             MessagesList.ItemsSource = null;
             return;
         }
