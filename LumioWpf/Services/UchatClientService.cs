@@ -190,6 +190,11 @@ public sealed partial class UchatClientService
 
     private async Task<bool> SendAsync(Packet packet)
     {
+        if (_client is not { Connected: true} || _stream is null)
+        {
+            return false;
+        }
+
         await _lock.WaitAsync();
         try
         {

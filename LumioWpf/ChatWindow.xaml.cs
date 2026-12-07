@@ -43,6 +43,7 @@ public partial class ChatWindow : FluentWindow
         client.MessageDeleted += OnMessageDeleted;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
+        client.Reconnected += OnReconnected;
         client.GroupRenamed += OnGroupRenamed;
         client.ChatDeleted += OnChatDeleted;
         client.GroupRoleUpdated += OnGroupRoleUpdated;
@@ -56,6 +57,7 @@ public partial class ChatWindow : FluentWindow
             client.MessageDeleted -= OnMessageDeleted;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
+            client.Reconnected -= OnReconnected;
             client.GroupRenamed -= OnGroupRenamed;
             client.ChatDeleted -= OnChatDeleted;
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
@@ -295,7 +297,19 @@ public partial class ChatWindow : FluentWindow
 
     private void OnConnectionLost() =>
         Dispatcher.InvokeAsync(() =>
-            ShowError("Connection to the server was lost. Restart the application to reconnect."));
+        {
+            MessagesList.Visibility = Visibility.Collapsed;
+            ConversationPanel.IsEnabled = false;
+            ReconnectOverlay.Visibility = Visibility.Visible;
+        });
+
+    private void OnReconnected() =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            ReconnectOverlay.Visibility = Visibility.Collapsed;
+            MessagesList.Visibility = Visibility.Visible;
+            ConversationPanel.IsEnabled = true;
+        });
 
     private async Task TogglePinAsync(ChatEntry chat)
     {

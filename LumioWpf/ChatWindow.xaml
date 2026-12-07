@@ -1418,6 +1418,13 @@
                                 </Border>
 
                             </Grid>
+                            <Border x:Name="ReconnectOverlay" BorderBrush="Black" BorderThickness="1" Background="{DynamicResource Brush180307}" CornerRadius="14,14,14,14" Visibility="Collapsed">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" Foreground="#FF900D30" Margin="0,0,0,16"/>
+                                    <TextBlock TextWrapping="Wrap" Text="Connection lost" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <TextBlock TextWrapping="Wrap" Text="Waiting for server reconnection..." HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                </StackPanel>
+                            </Border>
                         </Grid>
 
                     </Border>
