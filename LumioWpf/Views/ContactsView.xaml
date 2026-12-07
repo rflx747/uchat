@@ -1,10 +1,12 @@
-﻿<UserControl x:Class="LumioWpf.Views.ContactsView"
+<UserControl x:Class="LumioWpf.Views.ContactsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}">
-
+    <UserControl.Resources>
+        <ResourceDictionary Source="../Themes/PageStyles.xaml"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -12,28 +14,52 @@
                 <GradientStop Color="{DynamicResource Color430818}" Offset="1"/>
             </LinearGradientBrush>
         </Grid.Background>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="30,25" MaxWidth="1200">
+                <TextBlock Text="Contacts" Style="{StaticResource PageTitle}"/>
+<Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="2*"/>
+        <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
 
-        <TextBlock Text="Contacts"
-                   FontSize="32"
-                   FontWeight="Light"
-                   Margin="30,25"
-                   VerticalAlignment="Top"/>
-
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-
-            <TextBlock Text="Lumio"
-                       FontSize="72"
-                       FontWeight="Light"
-                       HorizontalAlignment="Center"/>
-
-            <TextBlock Text="A little light in every connection"
-                       FontSize="16"
-                       Foreground="{DynamicResource BrushC6A4AD}"
-                       Margin="0,12,0,0"
-                       HorizontalAlignment="Center"/>
-
+    <Border Style="{StaticResource PageCard}" Margin="0,0,12,0">
+        <StackPanel>
+            <TextBlock Text="Your contacts" Style="{StaticResource CardTitle}"/>
+            <ui:TextBox x:Name="ContactSearch"
+                        PlaceholderText="Search contacts..."
+                        Height="42" Margin="0,0,0,16"/>
+            <WrapPanel Margin="0,0,0,20">
+                <Button Content="All" Click="Category_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+                <Button Content="Favorites" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,0"/>
+                <Button Content="Groups" Click="Category_Click" Style="{StaticResource PageButton}"/>
+            </WrapPanel>
+            <ListBox x:Name="ContactsList"
+                     Background="Transparent"
+                     Foreground="{DynamicResource BrushFFF5F6}"
+                     BorderThickness="0"
+                     MinHeight="240"/>
+            <TextBlock x:Name="CategoryDescription" Text="Your contacts will appear here."
+                       Style="{StaticResource MutedText}"
+                       HorizontalAlignment="Center" Margin="0,20"/>
         </StackPanel>
-    </Grid>
+    </Border>
 
+    <Border Grid.Column="1" Style="{StaticResource PageCard}" Margin="0">
+        <StackPanel VerticalAlignment="Center">
+            <Border Width="88" Height="88" CornerRadius="44"
+                    Background="{DynamicResource Brush591426}">
+                <ui:SymbolIcon Symbol="Person24" FontSize="42"/>
+            </Border>
+            <TextBlock Text="Select a contact" FontSize="20"
+                       HorizontalAlignment="Center" Margin="0,20,0,10"/>
+            <TextBlock Text="View contact information"
+                       Style="{StaticResource MutedText}"
+                       TextAlignment="Center"/>
+        </StackPanel>
+    </Border>
+</Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>
