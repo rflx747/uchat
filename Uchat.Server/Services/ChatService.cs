@@ -144,7 +144,7 @@ public class ChatService
         return new GetChatsResponseDto(true, null, chats);
     }
 
-    public async Task<GetMessagesResponseDto> GetChatMessagesAsync(int userId, int chatId)
+    public async Task<GetMessagesResponseDto> GetChatMessagesAsync(int userId, int chatId, int? afterMessageId = null)
     {
         await using var db = new AppDbContext();
 
@@ -154,8 +154,13 @@ public class ChatService
         if (!isMember)
             return new GetMessagesResponseDto(false, "Access denied.");
 
-        var messages = await db.Messages
-            .Where(m => m.ChatId == chatId && !m.IsDeleted)
+            var query = db.Messages
+            .Where(m => m.ChatId == chatId && !m.IsDeleted);
+
+            if (afterMessageId.HasValue)
+                query = query.Where(m => m.Id > afterMessageId.Value);
+
+            var messages = await query
             .OrderBy(m => m.SentAtUtc)
             .Select(m => new NewMessageDto(
                 m.ChatId,

@@ -44,7 +44,7 @@ public sealed record NewMessageDto(
     long? AttachmentSize = null,
     bool IsMedia = false);
 
-public sealed record GetMessagesRequestDto(int ChatId);
+public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
 
 public sealed record EditMessageRequestDto(int ChatId, int MessageId, string Text);
