@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using LumioWpf.Services;
@@ -31,13 +32,13 @@ public partial class ContactsView : UserControl
     }
 
     private readonly List<ContactItem> contacts = new();
+    private ContactItem? selectedContact;
     private string currentFilter = "All";
     private bool isLoading;
 
     public ContactsView()
     {
         InitializeComponent();
-        AllContactsButton.IsChecked = true;
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -81,6 +82,9 @@ public partial class ContactsView : UserControl
             foreach (var dto in res.Contacts)
                 contacts.Add(ContactItem.FromDto(dto));
 
+            if (selectedContact != null)
+                selectedContact = contacts.FirstOrDefault(c => c.UserId == selectedContact.UserId);
+
             RefreshContacts();
         }
         finally
@@ -89,13 +93,19 @@ public partial class ContactsView : UserControl
         }
     }
 
-    private void Filter_Checked(object sender, RoutedEventArgs e)
+    private void Filter_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton button)
-        {
-            currentFilter = button.Tag?.ToString() ?? "All";
-            RefreshContacts();
-        }
+        if (sender is not Button clicked)
+            return;
+
+        currentFilter = clicked.Tag?.ToString() ?? "All";
+
+        AllFilterButton.Style = (Style)FindResource(
+            currentFilter == "All" ? "PrimaryButton" : "PageButton");
+        OnlineFilterButton.Style = (Style)FindResource(
+            currentFilter == "Online" ? "PrimaryButton" : "PageButton");
+
+        RefreshContacts();
     }
 
     private void ContactSearch_Changed(object sender, TextChangedEventArgs e)
@@ -105,13 +115,14 @@ public partial class ContactsView : UserControl
 
     private void RefreshContacts()
     {
-        if (ContactCards == null || EmptyContactsPanel == null)
+        if (ContactCards == null || EmptyContactsText == null)
             return;
 
-        AllCountText.Text = contacts.Count.ToString();
-        OnlineCountText.Text = contacts.Count(c => c.IsOnline).ToString();
+        int allCount = contacts.Count;
+        int onlineCount = contacts.Count(c => c.IsOnline);
 
-        FilterTitle.Text = currentFilter == "Online" ? "Online contacts" : "All contacts";
+        AllFilterButton.Content = allCount > 0 ? $"All ({allCount})" : "All";
+        OnlineFilterButton.Content = onlineCount > 0 ? $"Online ({onlineCount})" : "Online";
 
         string query = ContactSearch?.Text?.Trim() ?? string.Empty;
 
@@ -128,22 +139,26 @@ public partial class ContactsView : UserControl
         if (visible.Count == 0)
         {
             EmptyContactsText.Text = currentFilter == "Online"
-                ? "No contacts online"
+                ? "No contacts online right now."
                 : query.Length > 0
-                    ? "No matching contacts"
-                    : "No contacts yet";
-            EmptyContactsPanel.Visibility = Visibility.Visible;
-            return;
+                    ? "No matching contacts found."
+                    : "Your contacts will appear here.";
+            EmptyContactsText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            EmptyContactsText.Visibility = Visibility.Collapsed;
+            foreach (var contact in visible)
+                ContactCards.Children.Add(CreateContactRow(contact));
         }
 
-        EmptyContactsPanel.Visibility = Visibility.Collapsed;
-
-        foreach (var contact in visible)
-            ContactCards.Children.Add(CreateContactCard(contact));
+        UpdateDetailsPanel();
     }
 
-    private Border CreateContactCard(ContactItem contact)
+    private Border CreateContactRow(ContactItem contact)
     {
+        bool isSelected = selectedContact?.UserId == contact.UserId;
+
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -151,23 +166,23 @@ public partial class ContactsView : UserControl
 
         var avatarHost = new Grid
         {
-            Width = 46,
-            Height = 46,
+            Width = 44,
+            Height = 44,
             Margin = new Thickness(0, 0, 14, 0)
         };
 
         var avatarCircle = new Border
         {
-            CornerRadius = new CornerRadius(23),
+            CornerRadius = new CornerRadius(22),
             BorderThickness = new Thickness(1)
         };
-        avatarCircle.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
+        avatarCircle.SetResourceReference(Border.BackgroundProperty, "Brush591426");
         avatarCircle.SetResourceReference(Border.BorderBrushProperty, "BrushA53C57");
 
         var avatarIcon = new Wpf.Ui.Controls.SymbolIcon
         {
             Symbol = Wpf.Ui.Controls.SymbolRegular.Person24,
-            FontSize = 23,
+            FontSize = 22,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -196,120 +211,136 @@ public partial class ContactsView : UserControl
         var nameText = new TextBlock
         {
             Text = contact.Username,
-            FontSize = 16,
+            FontSize = 15,
             FontWeight = FontWeights.SemiBold
         };
         nameText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
-
-        var statusRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0)
-        };
 
         var statusText = new TextBlock
         {
             Text = contact.IsOnline ? "Online" : "Offline",
             FontSize = 12,
+            Margin = new Thickness(0, 2, 0, 0),
             FontWeight = contact.IsOnline ? FontWeights.Medium : FontWeights.Normal
         };
         statusText.SetResourceReference(
             TextBlock.ForegroundProperty,
             contact.IsOnline ? "Brush55BF76" : "BrushC6A4AD");
 
-        var addedText = new TextBlock
-        {
-            Text = $"  •  Added {contact.AddedAtUtc.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}",
-            FontSize = 12
-        };
-        addedText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
-
-        statusRow.Children.Add(statusText);
-        statusRow.Children.Add(addedText);
-
         infoStack.Children.Add(nameText);
-        infoStack.Children.Add(statusRow);
+        infoStack.Children.Add(statusText);
         Grid.SetColumn(infoStack, 1);
 
-        var actions = new StackPanel
+        var chatBtn = new Button
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
+            Content = "Message",
+            Height = 32,
+            Padding = new Thickness(12, 0, 12, 0),
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)FindResource("PrimaryButton")
         };
-
-        var messageBtn = CreateActionButton("Message", true);
-        messageBtn.Click += async (_, _) =>
+        chatBtn.Click += async (_, e) =>
         {
+            e.Handled = true;
             if (Window.GetWindow(this) is ChatWindow chatWindow)
                 await chatWindow.StartChatWithUserAsync(contact.Username);
         };
+        Grid.SetColumn(chatBtn, 2);
 
-        var removeBtn = CreateActionButton("Remove", false);
-        removeBtn.Click += async (_, _) =>
+        grid.Children.Add(avatarHost);
+        grid.Children.Add(infoStack);
+        grid.Children.Add(chatBtn);
+
+        var row = new Border
         {
-            removeBtn.IsEnabled = false;
-            var res = await UchatClientService.Instance.RemoveContactAsync(contact.UserId);
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Cursor = Cursors.Hand,
+            Child = grid
+        };
+
+        row.SetResourceReference(
+            Border.BackgroundProperty,
+            isSelected ? "Brush591426" : "Brush381019");
+        row.SetResourceReference(
+            Border.BorderBrushProperty,
+            isSelected ? "BrushF04B70" : "Brush65303D");
+
+        row.MouseLeftButtonUp += (_, _) =>
+        {
+            selectedContact = contact;
+            RefreshContacts();
+        };
+
+        return row;
+    }
+
+    private void UpdateDetailsPanel()
+    {
+        if (NoContactSelectedPanel == null || ContactDetailsPanel == null)
+            return;
+
+        if (selectedContact == null)
+        {
+            NoContactSelectedPanel.Visibility = Visibility.Visible;
+            ContactDetailsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        NoContactSelectedPanel.Visibility = Visibility.Collapsed;
+        ContactDetailsPanel.Visibility = Visibility.Visible;
+
+        SelectedUsernameText.Text = selectedContact.Username;
+        SelectedStatusText.Text = selectedContact.IsOnline ? "Online" : "Offline";
+        SelectedStatusText.SetResourceReference(
+            TextBlock.ForegroundProperty,
+            selectedContact.IsOnline ? "Brush55BF76" : "BrushC6A4AD");
+
+        SelectedStatusDot.SetResourceReference(
+            Shape.FillProperty,
+            selectedContact.IsOnline ? "Brush55BF76" : "Brush65303D");
+
+        SelectedAddedText.Text =
+            $"Added {selectedContact.AddedAtUtc.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}";
+    }
+
+    private async void SelectedMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (selectedContact == null)
+            return;
+
+        if (Window.GetWindow(this) is ChatWindow chatWindow)
+            await chatWindow.StartChatWithUserAsync(selectedContact.Username);
+    }
+
+    private async void SelectedRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (selectedContact == null)
+            return;
+
+        var target = selectedContact;
+        SelectedRemoveButton.IsEnabled = false;
+
+        try
+        {
+            var res = await UchatClientService.Instance.RemoveContactAsync(target.UserId);
             if (!res.Success)
             {
-                removeBtn.IsEnabled = true;
                 MessageBox.Show(Window.GetWindow(this), res.Error ?? "Failed to remove contact.", "Contacts");
                 return;
             }
 
-            contacts.RemoveAll(c => c.UserId == contact.UserId);
+            contacts.RemoveAll(c => c.UserId == target.UserId);
+            selectedContact = null;
             RefreshContacts();
-        };
-
-        actions.Children.Add(messageBtn);
-        actions.Children.Add(removeBtn);
-        Grid.SetColumn(actions, 2);
-
-        grid.Children.Add(avatarHost);
-        grid.Children.Add(infoStack);
-        grid.Children.Add(actions);
-
-        var card = new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(16, 12, 16, 12),
-            Margin = new Thickness(0, 0, 0, 10),
-            Child = grid
-        };
-        card.SetResourceReference(Border.BackgroundProperty, "Brush381019");
-        card.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
-
-        return card;
-    }
-
-    private Button CreateActionButton(string title, bool primary)
-    {
-        var button = new Button
-        {
-            Content = title,
-            MinWidth = 92,
-            Height = 34,
-            Padding = new Thickness(12, 0, 12, 0),
-            Margin = new Thickness(8, 0, 0, 0),
-            FontSize = 13,
-            BorderThickness = new Thickness(1),
-            Style = (Style)FindResource("ContactActionButtonStyle")
-        };
-
-        if (primary)
-        {
-            button.SetResourceReference(Control.BackgroundProperty, "Brush900D30");
-            button.SetResourceReference(Control.BorderBrushProperty, "Brush900D30");
-            button.Foreground = Brushes.White;
         }
-        else
+        finally
         {
-            button.SetResourceReference(Control.BackgroundProperty, "Brush26060D");
-            button.SetResourceReference(Control.BorderBrushProperty, "Brush65303D");
-            button.SetResourceReference(Control.ForegroundProperty, "BrushFFF5F6");
+            SelectedRemoveButton.IsEnabled = true;
         }
-
-        return button;
     }
 
     private void AddContact_Click(object sender, RoutedEventArgs e)
@@ -361,11 +392,25 @@ public partial class ContactsView : UserControl
             Margin = new Thickness(0, 12, 0, 0)
         };
 
-        var cancel = CreateActionButton("Cancel", false);
-        cancel.IsCancel = true;
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 92,
+            Height = 36,
+            Margin = new Thickness(8, 0, 0, 0),
+            Style = (Style)FindResource("PageButton"),
+            IsCancel = true
+        };
 
-        var add = CreateActionButton("Add", true);
-        add.IsDefault = true;
+        var add = new Button
+        {
+            Content = "Add",
+            MinWidth = 92,
+            Height = 36,
+            Margin = new Thickness(8, 0, 0, 0),
+            Style = (Style)FindResource("PrimaryButton"),
+            IsDefault = true
+        };
 
         panel.Children.Add(heading);
         panel.Children.Add(subtitle);
@@ -420,9 +465,14 @@ public partial class ContactsView : UserControl
                 return;
             }
 
-            if (contacts.All(c => c.UserId != res.Contact.UserId))
-                contacts.Add(ContactItem.FromDto(res.Contact));
+            var existing = contacts.FirstOrDefault(c => c.UserId == res.Contact.UserId);
+            if (existing is null)
+            {
+                existing = ContactItem.FromDto(res.Contact);
+                contacts.Add(existing);
+            }
 
+            selectedContact = existing;
             RefreshContacts();
             dialog.Close();
         };

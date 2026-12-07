@@ -23,12 +23,14 @@ public partial class ChatWindow : FluentWindow
             : SymbolRegular.WeatherMoon24;
     }
 
+    public bool StartOnHome { get; set; }
+
     public ChatWindow()
     {
         InitializeComponent();
         Loaded += async (_, _) =>
         {
-            UpdateNavigation(this, "Chats");
+            ShowSection(StartOnHome ? "Home" : "Chats");
             await LoadChatsAsync();
         };
         UpdateThemeIcon();

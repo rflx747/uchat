@@ -1,10 +1,12 @@
-﻿<UserControl x:Class="LumioWpf.Views.FilesView"
+<UserControl x:Class="LumioWpf.Views.FilesView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}">
-
+    <UserControl.Resources>
+        <ResourceDictionary Source="../Themes/PageStyles.xaml"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -12,28 +14,51 @@
                 <GradientStop Color="{DynamicResource Color430818}" Offset="1"/>
             </LinearGradientBrush>
         </Grid.Background>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="30,25" MaxWidth="1200">
+                <TextBlock Text="Files" Style="{StaticResource PageTitle}"/>
+<Border Style="{StaticResource PageCard}">
+    <StackPanel>
+        <TextBlock Text="Shared files" Style="{StaticResource CardTitle}"/>
+        <ui:TextBox x:Name="FileSearch" PlaceholderText="Search files..."
+                    Height="42" Margin="0,0,0,18"/>
+        <WrapPanel>
+            <Button Content="All files" Click="Category_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+            <Button Content="Documents" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+            <Button Content="Images" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+            <Button Content="Videos" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+            <Button Content="Other" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+        </WrapPanel>
+    </StackPanel>
+</Border>
 
-        <TextBlock Text="Files"
-                   FontSize="32"
-                   FontWeight="Light"
-                   Margin="30,25"
-                   VerticalAlignment="Top"/>
-
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-
-            <TextBlock Text="Lumio"
-                       FontSize="72"
-                       FontWeight="Light"
-                       HorizontalAlignment="Center"/>
-
-            <TextBlock Text="A little light in every connection"
-                       FontSize="16"
-                       Foreground="{DynamicResource BrushC6A4AD}"
-                       Margin="0,12,0,0"
-                       HorizontalAlignment="Center"/>
-
+<Border Style="{StaticResource PageCard}" MinHeight="360">
+    <StackPanel>
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*"/>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Name" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="1" Text="Chat"/>
+            <TextBlock Grid.Column="2" Text="Date"/>
+            <TextBlock Grid.Column="3" Text="Size"/>
+        </Grid>
+        <Border Height="1" Background="{DynamicResource Brush65303D}"/>
+        <ListBox x:Name="SharedFilesList" Background="Transparent"
+                 Foreground="{DynamicResource BrushFFF5F6}" BorderThickness="0"/>
+        <StackPanel Margin="0,80,0,30">
+            <ui:SymbolIcon Symbol="Document24" FontSize="48"/>
+            <TextBlock x:Name="CategoryTitle" Text="Your shared files" FontSize="20"
+                       HorizontalAlignment="Center" Margin="0,16,0,8"/>
+            <TextBlock x:Name="CategoryDescription" Text="Files from your conversations will appear here."
+                       Style="{StaticResource MutedText}" TextAlignment="Center"/>
         </StackPanel>
+    </StackPanel>
+</Border>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
-
 </UserControl>

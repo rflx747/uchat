@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Media;
 using LumioWpf.Services;
 using Wpf.Ui.Controls;
@@ -15,13 +15,13 @@ public partial class MainWindow : FluentWindow
 
     public MainWindow()
     {
-    InitializeComponent();
+        InitializeComponent();
 
-    Loaded += (_, _) =>
-    {
-        if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
-            source.CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-    };
+        Loaded += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
+                source.CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        };
     }
 
   private void ExitButton_Click(object sender, RoutedEventArgs e)
@@ -140,7 +140,14 @@ public partial class MainWindow : FluentWindow
                 return;
             }
 
-            OpenChatWindow();
+            var onboarding = new OnboardingWindow(username)
+            {
+                Owner = this
+            };
+
+            onboarding.ShowDialog();
+
+            OpenChatWindow(true);
         }
         finally
         {
@@ -148,9 +155,9 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void OpenChatWindow()
+    private void OpenChatWindow(bool startOnHome = false)
     {
-        var chatWindow = new ChatWindow();
+        var chatWindow = new ChatWindow { StartOnHome = startOnHome };
         Application.Current.MainWindow = chatWindow;
         chatWindow.Show();
         Close();
