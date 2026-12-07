@@ -107,6 +107,7 @@ public class TaskService
         var entities = targetUserIds.Select(targetId => new UserTask
         {
             UserId = targetId,
+            CreatedByUserId = userId,
             Title = title,
             Subject = subject,
             Description = description,
@@ -139,6 +140,27 @@ public class TaskService
         if (entity is null)
             return new UpdateTaskResponseDto(false, "Task not found.", null);
 
+        bool isAssigned = entity.CreatedByUserId is not null && entity.CreatedByUserId != userId;
+        if (isAssigned)
+        {
+            bool coreChanged =
+                !string.Equals(entity.Title, title, StringComparison.Ordinal) ||
+                !string.Equals(entity.Subject, subject, StringComparison.Ordinal) ||
+                !string.Equals(entity.Description, description, StringComparison.Ordinal) ||
+                NormalizeDate(entity.DueDate) != NormalizeDate(dto.DueDate);
+
+            if (coreChanged)
+                return new UpdateTaskResponseDto(false, "You cannot edit an assigned task.", null);
+
+            if (entity.Submitted)
+                return new UpdateTaskResponseDto(false, "Cannot modify attachment of a submitted task.", null);
+
+            entity.Attachment = dto.Attachment?.Trim() ?? string.Empty;
+            await db.SaveChangesAsync();
+
+            return new UpdateTaskResponseDto(true, null, ToDto(entity));
+        }
+
         entity.Title = title;
         entity.Subject = subject;
         entity.Description = description;
@@ -157,6 +179,9 @@ public class TaskService
         var entity = await db.Tasks.FirstOrDefaultAsync(t => t.Id == dto.TaskId && t.UserId == userId);
         if (entity is null)
             return new DeleteTaskResponseDto(false, "Task not found.", dto.TaskId);
+
+        if (entity.CreatedByUserId is not null && entity.CreatedByUserId != userId)
+            return new DeleteTaskResponseDto(false, "You cannot delete an assigned task.", dto.TaskId);
 
         db.Tasks.Remove(entity);
         await db.SaveChangesAsync();
@@ -215,5 +240,6 @@ public class TaskService
         t.Description,
         NormalizeDate(t.DueDate),
         t.Submitted,
-        t.Attachment);
+        t.Attachment,
+        t.CreatedByUserId is not null && t.CreatedByUserId != t.UserId);
 }

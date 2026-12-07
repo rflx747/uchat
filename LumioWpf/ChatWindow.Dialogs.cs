@@ -674,6 +674,63 @@ public partial class ChatWindow
         dialog.ShowDialog();
     }
 
+    private bool ConfirmRemoveMemberDialog(string username, string groupName)
+    {
+        var dialog = CreateChatDialog(
+            "Remove member?",
+            $"Are you sure you want to remove {username} from {groupName}?",
+            out var panel);
+
+        dialog.Width = 380;
+        dialog.MinWidth = 0;
+        dialog.MinHeight = 0;
+        dialog.Height = double.NaN;
+        dialog.SizeToContent = SizeToContent.Height;
+
+        if (dialog.Content is FrameworkElement root)
+        {
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            root.MinWidth = 0;
+            root.MinHeight = 0;
+        }
+
+        var warning = new TextBlock
+        {
+            Text = "They will lose access to this group chat immediately.",
+            Foreground = DialogBrush("BrushF54976", "#F54976"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 20)
+        };
+
+        panel.Children.Add(warning);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        bool confirmed = false;
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var remove = CreateDialogButton("Remove", true);
+        remove.Click += (_, _) =>
+        {
+            confirmed = true;
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(remove);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
+        return confirmed;
+    }
+
     private void RenameGroup_Click(
         object sender, RoutedEventArgs e)
     {
@@ -770,6 +827,8 @@ public partial class ChatWindow
             statusText.Visibility = Visibility.Collapsed;
             membersList.Visibility = Visibility.Visible;
 
+            bool currentUserIsAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+            int? currentUserId = UchatClientService.Instance.CurrentUserId;
             foreach (var m in res.Members)
             {
                 var row = new Border
@@ -843,17 +902,61 @@ public partial class ChatWindow
                 leftStack.Children.Add(nameBlock);
                 leftStack.Children.Add(roleBadge);
 
-                var dateBlock = new TextBlock
+                var rightStack = new StackPanel
                 {
-                    Text = m.JoinedAtUtc.ToLocalTime().ToString("dd.MM HH:mm"),
-                    FontSize = 12,
-                    Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA"),
+                    Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
+                var dateBlock = new TextBlock
+                {
+                    Text = m.JoinedAtUtc.ToLocalTime().ToString("dd.MM HH:mm"),
+                    FontSize = 12,
+                    Foreground = DialogBrush("Brush9CA3AF", "#9CA3AF"),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                rightStack.Children.Add(dateBlock);
+
+                if (currentUserIsAdmin && m.UserId != currentUserId)
+                {
+                    var member = m;
+                    var rowBorder = row;
+                    var removeBtn = new System.Windows.Controls.Button
+                    {
+                        Content = "Remove",
+                        FontSize = 12,
+                        Padding = new Thickness(8, 3, 8, 3),
+                        Margin = new Thickness(10, 0, 0, 0),
+                        Background = DialogBrush("Brush3B1F2B", "#3B1F2B"),
+                        Foreground = DialogBrush("BrushF87171", "#F87171"),
+                        BorderThickness = new Thickness(0),
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+
+                    removeBtn.Click += async (_, _) =>
+                    {
+                        if (!ConfirmRemoveMemberDialog(member.Username, chat.Name))
+                            return;
+
+                        removeBtn.IsEnabled = false;
+                        var removeRes = await UchatClientService.Instance.RemoveGroupMemberAsync(chat.Id, member.UserId);
+                        if (!removeRes.Success)
+                        {
+                            removeBtn.IsEnabled = true;
+                            ShowError(removeRes.Error ?? "Failed to remove member.");
+                            return;
+                        }
+
+                        membersList.Items.Remove(rowBorder);
+                    };
+
+                    rightStack.Children.Add(removeBtn);
+                }
+
                 rowGrid.Children.Add(leftStack);
-                rowGrid.Children.Add(dateBlock);
+                rowGrid.Children.Add(rightStack);
                 row.Child = rowGrid;
 
                 membersList.Items.Add(row);

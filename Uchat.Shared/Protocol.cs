@@ -67,6 +67,8 @@ public enum PacketType
     LeaveGroupRequest,
     LeaveGroupResponse,
     GroupRoleUpdated,
+    RemoveGroupMemberRequest,
+    RemoveGroupMemberResponse,
     GetContactsRequest,
     GetContactsResponse,
     AddContactRequest,

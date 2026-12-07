@@ -37,6 +37,7 @@ public partial class TasksView : UserControl
         public DateTime DueDate { get; set; }
         public bool Submitted { get; set; }
         public string Attachment { get; set; } = "";
+        public bool IsAssigned { get; set; }
 
         public string Status => Submitted
             ? "Submitted"
@@ -52,7 +53,8 @@ public partial class TasksView : UserControl
             Description = dto.Description,
             DueDate = DateTime.SpecifyKind(dto.DueDate.Date, DateTimeKind.Unspecified),
             Submitted = dto.Submitted,
-            Attachment = dto.Attachment
+            Attachment = dto.Attachment,
+            IsAssigned = dto.IsAssigned
         };
     }
 
@@ -398,6 +400,8 @@ public partial class TasksView : UserControl
         panel.Children.Add(Text(task.Description));
         panel.Children.Add(Text($"Due: {task.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}", 14, true));
         panel.Children.Add(Text($"Status: {task.Status}", 14, true));
+        if (task.IsAssigned)
+            panel.Children.Add(Text("Assigned task (read-only)", 13, true));
 
        var attachment = Text(
             string.IsNullOrEmpty(task.Attachment)
@@ -578,8 +582,11 @@ public partial class TasksView : UserControl
             RefreshTasks();
         };
 
-        row.Children.Add(edit);
-        row.Children.Add(delete);
+        if (!task.IsAssigned)
+        {
+            row.Children.Add(edit);
+            row.Children.Add(delete);
+        }
         row.Children.Add(close);
         row.Children.Add(submit);
 

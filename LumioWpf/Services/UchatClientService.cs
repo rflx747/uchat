@@ -192,6 +192,11 @@ public sealed partial class UchatClientService
 
     private async Task<bool> SendAsync(Packet packet)
     {
+        if (_client is not { Connected: true} || _stream is null)
+        {
+            return false;
+        }
+
         await _lock.WaitAsync();
         try
         {
@@ -366,6 +371,12 @@ public sealed partial class UchatClientService
                                     Interlocked.Exchange(ref _leaveGroupTcs, null)?.TrySetResult(dto);
                                 break;
                             }
+
+                            case PacketType.RemoveGroupMemberResponse:
+                            if (packet.GetPayload<RemoveGroupMemberResponseDto>() is { } removeRes)
+                                Interlocked.Exchange(ref _removeGroupMemberTcs, null)?.TrySetResult(removeRes);
+                            break;
+                            
                             case PacketType.GroupRoleUpdated:
                             {
                                 var dto = packet.GetPayload<GroupRoleUpdatedDto>();
@@ -442,6 +453,7 @@ public sealed partial class UchatClientService
             Interlocked.Exchange(ref _editMessageTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteMessageTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _addGroupMemberTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _removeGroupMemberTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getGroupMembersTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _renameGroupTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _setChatPinTcs, null)?.TrySetCanceled();
@@ -567,6 +579,7 @@ public sealed partial class UchatClientService
     private TaskCompletionSource<RenameGroupResponseDto>? _renameGroupTcs;
     private TaskCompletionSource<DeleteChatResponseDto>? _deleteChatTcs;
     private TaskCompletionSource<LeaveGroupResponseDto>? _leaveGroupTcs;
+    private TaskCompletionSource<RemoveGroupMemberResponseDto>? _removeGroupMemberTcs;
     private TaskCompletionSource<AddGroupMemberResponseDto>? _addGroupMemberTcs;
     private TaskCompletionSource<GetGroupMembersResponseDto>? _getGroupMembersTcs;
 
@@ -942,6 +955,31 @@ public sealed partial class UchatClientService
         catch
         {
             return new LeaveGroupResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<RemoveGroupMemberResponseDto> RemoveGroupMemberAsync(int chatId, int targetUserId)
+    {
+        var tcs = new TaskCompletionSource<RemoveGroupMemberResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _removeGroupMemberTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.RemoveGroupMemberRequest,
+            new RemoveGroupMemberRequestDto(chatId, targetUserId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _removeGroupMemberTcs, null);
+            return new RemoveGroupMemberResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new RemoveGroupMemberResponseDto(false, "Server response timeout.");
         }
     }
 

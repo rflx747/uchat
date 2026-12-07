@@ -763,6 +763,40 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     continue;
                 }
 
+                if (packet.Type == PacketType.RemoveGroupMemberRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RemoveGroupMemberResponse,
+                            new RemoveGroupMemberResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<RemoveGroupMemberRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RemoveGroupMemberResponse,
+                            new RemoveGroupMemberResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.RemoveGroupMemberAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.RemoveGroupMemberResponse,
+                            new RemoveGroupMemberResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.RemoveGroupMemberResponse,
+                        new RemoveGroupMemberResponseDto(true, null, res.Value!.ChatId, res.Value.RemovedUserId)));
+
+                    await SendToUsersAsync(sessions, new[] { res.Value.RemovedUserId },
+                        Packet.Create(PacketType.ChatDeleted, new ChatDeletedDto(res.Value.ChatId)));
+
+                    continue;
+                }
+
                 if (packet.Type == PacketType.GetContactsRequest)
                 {
                     var res = session.UserId is not int userId
