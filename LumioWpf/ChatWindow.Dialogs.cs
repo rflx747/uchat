@@ -791,6 +791,19 @@ public partial class ChatWindow
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
+                var statusDot = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 9,
+                    Height = 9,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = m.IsOnline
+                        ? DialogBrush("Brush55BF76", "#55BF76")
+                        : DialogBrush("Brush65303D", "#65303D"),
+                    ToolTip = m.IsOnline ? "Online" : "Offline"
+                };
+                leftStack.Children.Add(statusDot);
+
                 var nameBlock = new TextBlock
                 {
                     Text = m.Username,

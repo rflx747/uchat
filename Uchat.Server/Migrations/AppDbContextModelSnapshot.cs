@@ -179,6 +179,24 @@ namespace Uchat.Server.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Uchat.Server.Data.Entities.UserContact", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ContactUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AddedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "ContactUserId");
+
+                    b.HasIndex("ContactUserId");
+
+                    b.ToTable("Contacts");
+                });
+
             modelBuilder.Entity("Uchat.Server.Data.Entities.UserTask", b =>
                 {
                     b.Property<int>("Id")
@@ -274,6 +292,25 @@ namespace Uchat.Server.Migrations
                     b.Navigation("Chat");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Uchat.Server.Data.Entities.UserContact", b =>
+                {
+                    b.HasOne("Uchat.Server.Data.Entities.User", "ContactUser")
+                        .WithMany()
+                        .HasForeignKey("ContactUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Uchat.Server.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ContactUser");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.UserTask", b =>

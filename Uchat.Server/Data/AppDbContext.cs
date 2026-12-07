@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<UserTask> Tasks => Set<UserTask>();
+    public DbSet<UserContact> Contacts => Set<UserContact>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -53,5 +54,20 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+        
+        modelBuilder.Entity<UserContact>()
+            .HasKey(uc => new { uc.UserId, uc.ContactUserId });
+
+        modelBuilder.Entity<UserContact>()
+            .HasOne(uc => uc.User)
+            .WithMany()
+            .HasForeignKey(uc => uc.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserContact>()
+            .HasOne(uc => uc.ContactUser)
+            .WithMany()
+            .HasForeignKey(uc => uc.ContactUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

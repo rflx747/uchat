@@ -22,6 +22,7 @@ public sealed partial class UchatClientService
     public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
+    public event Action<UserStatusChangedDto>? UserStatusChanged;
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
@@ -381,6 +382,26 @@ public sealed partial class UchatClientService
                                     Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
                                 break;
 
+                            case PacketType.GetContactsResponse:
+                                if (packet.GetPayload<GetContactsResponseDto>() is { } contactsRes)
+                                    Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetResult(contactsRes);
+                                break;
+
+                            case PacketType.AddContactResponse:
+                                if (packet.GetPayload<AddContactResponseDto>() is { } addContactRes)
+                                    Interlocked.Exchange(ref _addContactTcs, null)?.TrySetResult(addContactRes);
+                                break;
+
+                            case PacketType.RemoveContactResponse:
+                                if (packet.GetPayload<RemoveContactResponseDto>() is { } removeContactRes)
+                                    Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetResult(removeContactRes);
+                                break;
+
+                            case PacketType.UserStatusChanged:
+                                if (packet.GetPayload<UserStatusChangedDto>() is { } statusDto)
+                                    UserStatusChanged?.Invoke(statusDto);
+                                break;
+
                                 default:
                                     TryHandleTaskPacket(packet);
                                     break;
@@ -409,6 +430,9 @@ public sealed partial class UchatClientService
             Interlocked.Exchange(ref _getEventsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteEventTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMyGroupsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _addContactTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetCanceled();
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -994,6 +1018,76 @@ public sealed partial class UchatClientService
         catch
         {
             return new GetMyGroupsResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    private TaskCompletionSource<GetContactsResponseDto>? _getContactsTcs;
+    private TaskCompletionSource<AddContactResponseDto>? _addContactTcs;
+    private TaskCompletionSource<RemoveContactResponseDto>? _removeContactTcs;
+
+    public async Task<GetContactsResponseDto> GetContactsAsync()
+    {
+        var tcs = new TaskCompletionSource<GetContactsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getContactsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetContactsRequest, new GetContactsRequestDto());
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getContactsTcs, null);
+            return new GetContactsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new GetContactsResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<AddContactResponseDto> AddContactAsync(string username)
+    {
+        var tcs = new TaskCompletionSource<AddContactResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _addContactTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.AddContactRequest, new AddContactRequestDto(username));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _addContactTcs, null);
+            return new AddContactResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new AddContactResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<RemoveContactResponseDto> RemoveContactAsync(int contactUserId)
+    {
+        var tcs = new TaskCompletionSource<RemoveContactResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _removeContactTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.RemoveContactRequest, new RemoveContactRequestDto(contactUserId));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _removeContactTcs, null);
+            return new RemoveContactResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new RemoveContactResponseDto(false, "Server response timeout.");
         }
     }
 }
