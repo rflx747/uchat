@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using LumioWpf.Services;
 
@@ -9,6 +9,7 @@ public partial class ProfileView : UserControl
     public ProfileView()
     {
         InitializeComponent();
+        RefreshProfile();
     }
 
     private async void Logout_Click(object sender, RoutedEventArgs e)

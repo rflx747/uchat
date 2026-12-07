@@ -5,7 +5,7 @@ using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Services;
 
-public sealed partial class UchatClientService
+public sealed partial class UchatClientService : IDisposable
 {
     public static UchatClientService Instance { get; } = new();
 
@@ -13,6 +13,8 @@ public sealed partial class UchatClientService
     private NetworkStream? _stream;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CancellationTokenSource? _readCts;
+    private Task? _readLoopTask;
+    private int _disposed;
     private string? _sessionToken;
 
     public event Action<ChatCreatedDto>? ChatCreated;
@@ -22,6 +24,8 @@ public sealed partial class UchatClientService
     public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
+    public event Action<UserStatusChangedDto>? UserStatusChanged;
+    public event Action<UserUsernameChangedDto>? UserUsernameChanged;
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
@@ -39,20 +43,29 @@ public sealed partial class UchatClientService
 
     private UchatClientService() { }
 
-    private async Task EnsureConnectedAsync()
-    {
-        if (_client is { Connected: true } && _stream is not null)
-            return;
+        private async Task EnsureConnectedAsync(CancellationToken cancellationToken = default)
+        {
+            if (_client is { Connected: true } && _stream is not null)
+                return;
 
-        CloseConnection();
+            CloseConnection();
 
-        var client = new TcpClient();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await client.ConnectAsync(Host, Port, cts.Token);
+            var client = new TcpClient();
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(5));
+                await client.ConnectAsync(Host, Port, cts.Token);
 
-        _client = client;
-        _stream = client.GetStream();
-    }
+                _client = client;
+                _stream = client.GetStream();
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
 
     private async Task<AuthResponseDto> SendAuthRequestAsync(Packet packet)
     {
@@ -190,10 +203,16 @@ public sealed partial class UchatClientService
 
     private async Task<bool> SendAsync(Packet packet)
     {
-        await _lock.WaitAsync();
+        if (Volatile.Read(ref _disposed) != 0)
+            return false;
+
+        bool lockAcquired = false;
         try
         {
-            if (_stream is null)
+            await _lock.WaitAsync();
+            lockAcquired = true;
+
+            if (_stream is null || Volatile.Read(ref _disposed) != 0)
                 return false;
 
             await PacketTransport.SendPacketAsync(_stream, packet);
@@ -206,7 +225,10 @@ public sealed partial class UchatClientService
         }
         finally
         {
-            _lock.Release();
+            if (lockAcquired)
+            {
+                try { _lock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
@@ -214,25 +236,47 @@ public sealed partial class UchatClientService
     {
         StopReadLoop();
 
-        if (_stream is null)
+        if (_stream is null || Volatile.Read(ref _disposed) != 0)
             return;
 
         var cts = new CancellationTokenSource();
         _readCts = cts;
-        _ = Task.Run(() => ReadLoopAsync(cts));
+        _readLoopTask = Task.Run(() => ReadLoopAsync(cts.Token));
     }
 
     private void StopReadLoop()
     {
-        _readCts?.Cancel();
-        _readCts?.Dispose();
-        _readCts = null;
+        var cts = Interlocked.Exchange(ref _readCts, null);
+        var task = Interlocked.Exchange(ref _readLoopTask, null);
+
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        if (task is not null)
+        {
+            _ = task.ContinueWith(
+                static (_, state) => ((CancellationTokenSource)state!).Dispose(),
+                cts,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        else
+        {
+            cts.Dispose();
+        }
     }
 
-    private async Task ReadLoopAsync(CancellationTokenSource cts)
+    private async Task ReadLoopAsync(CancellationToken token)
     {
-        var token = cts.Token;
-
         while (!token.IsCancellationRequested)
         {
             var stream = _stream;
@@ -387,6 +431,46 @@ public sealed partial class UchatClientService
                                     Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
                                 break;
 
+                            case PacketType.GetContactsResponse:
+                                if (packet.GetPayload<GetContactsResponseDto>() is { } contactsRes)
+                                    Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetResult(contactsRes);
+                                break;
+
+                            case PacketType.AddContactResponse:
+                                if (packet.GetPayload<AddContactResponseDto>() is { } addContactRes)
+                                    Interlocked.Exchange(ref _addContactTcs, null)?.TrySetResult(addContactRes);
+                                break;
+
+                            case PacketType.RemoveContactResponse:
+                                if (packet.GetPayload<RemoveContactResponseDto>() is { } removeContactRes)
+                                    Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetResult(removeContactRes);
+                                break;
+
+                            case PacketType.UserStatusChanged:
+                                if (packet.GetPayload<UserStatusChangedDto>() is { } statusDto)
+                                    UserStatusChanged?.Invoke(statusDto);
+                                break;
+
+                            case PacketType.UpdateUsernameResponse:
+                                if (packet.GetPayload<UpdateUsernameResponseDto>() is { } updateUsernameRes)
+                                {
+                                    if (updateUsernameRes.Success && !string.IsNullOrWhiteSpace(updateUsernameRes.Username))
+                                        CurrentUsername = updateUsernameRes.Username;
+
+                                    Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetResult(updateUsernameRes);
+                                }
+                                break;
+
+                            case PacketType.UserUsernameChanged:
+                                if (packet.GetPayload<UserUsernameChangedDto>() is { } usernameChangedDto)
+                                {
+                                    if (CurrentUserId == usernameChangedDto.UserId)
+                                        CurrentUsername = usernameChangedDto.NewUsername;
+
+                                    UserUsernameChanged?.Invoke(usernameChangedDto);
+                                }
+                                break;
+                        
                                 default:
                                     TryHandleTaskPacket(packet);
                                     break;
@@ -416,6 +500,10 @@ public sealed partial class UchatClientService
             Interlocked.Exchange(ref _getEventsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteEventTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _getMyGroupsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _addContactTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetCanceled();
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -448,20 +536,34 @@ public sealed partial class UchatClientService
 
     private async Task SafeCloseConnectionAsync()
     {
-        await _lock.WaitAsync();
-        try
+        if (Volatile.Read(ref _disposed) != 0)
         {
             CloseConnection();
+            return;
+        }
+
+        bool lockAcquired = false;
+        try
+        {
+            await _lock.WaitAsync();
+            lockAcquired = true;
+            CloseConnection();
+        }
+        catch (ObjectDisposedException)
+        {
         }
         finally
         {
-            _lock.Release();
+            if (lockAcquired)
+            {
+                try { _lock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
-    private async Task<bool> TryReconnectWithTokenAsync(CancellationToken token)
+        private async Task<bool> TryReconnectWithTokenAsync(CancellationToken token)
     {
-        if (string.IsNullOrEmpty(_sessionToken))
+        if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(_sessionToken))
         {
             return false;
         }
@@ -474,10 +576,14 @@ public sealed partial class UchatClientService
         {
             return false;
         }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
 
         try
         {
-            await EnsureConnectedAsync();
+            await EnsureConnectedAsync(token);
 
             var packet = Packet.Create(
                 PacketType.TokenLoginRequest,
@@ -512,7 +618,13 @@ public sealed partial class UchatClientService
         }
         finally
         {
-            _lock.Release();
+            try
+            {
+                _lock.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
     }
 
@@ -559,6 +671,29 @@ public sealed partial class UchatClientService
     {
         StopReadLoop();
         CloseConnection();
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        var task = _readLoopTask;
+        Disconnect();
+
+        if (task is not null)
+        {
+            _ = task.ContinueWith(
+                static (_, state) => ((SemaphoreSlim)state!).Dispose(),
+                _lock,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        else
+        {
+            _lock.Dispose();
+        }
     }
 
     public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup)
@@ -1029,4 +1164,97 @@ public sealed partial class UchatClientService
             return new GetMyGroupsResponseDto(false, "Server response timeout.");
         }
     }
+
+    private TaskCompletionSource<GetContactsResponseDto>? _getContactsTcs;
+    private TaskCompletionSource<AddContactResponseDto>? _addContactTcs;
+    private TaskCompletionSource<RemoveContactResponseDto>? _removeContactTcs;
+
+    public async Task<GetContactsResponseDto> GetContactsAsync()
+    {
+        var tcs = new TaskCompletionSource<GetContactsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getContactsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetContactsRequest, new GetContactsRequestDto());
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getContactsTcs, null);
+            return new GetContactsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new GetContactsResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<AddContactResponseDto> AddContactAsync(string username)
+    {
+        var tcs = new TaskCompletionSource<AddContactResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _addContactTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.AddContactRequest, new AddContactRequestDto(username));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _addContactTcs, null);
+            return new AddContactResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new AddContactResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<RemoveContactResponseDto> RemoveContactAsync(int contactUserId)
+    {
+        var tcs = new TaskCompletionSource<RemoveContactResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _removeContactTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.RemoveContactRequest, new RemoveContactRequestDto(contactUserId));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _removeContactTcs, null);
+            return new RemoveContactResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new RemoveContactResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<UpdateUsernameResponseDto> UpdateUsernameAsync(string newUsername)
+    {
+        var tcs = new TaskCompletionSource<UpdateUsernameResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _updateUsernameTcs, tcs)?.TrySetCanceled();
+    
+        var packet = Packet.Create(PacketType.UpdateUsernameRequest, new UpdateUsernameRequestDto(newUsername));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _updateUsernameTcs, null);
+            return new UpdateUsernameResponseDto(false, "Cannot connect to server.");
+        }
+    
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new UpdateUsernameResponseDto(false, "Server response timeout.");
+        }
+    }
+    private TaskCompletionSource<UpdateUsernameResponseDto>? _updateUsernameTcs;
 }

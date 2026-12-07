@@ -850,6 +850,19 @@ public partial class ChatWindow
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
+                var statusDot = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 9,
+                    Height = 9,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = m.IsOnline
+                        ? DialogBrush("Brush55BF76", "#55BF76")
+                        : DialogBrush("Brush65303D", "#65303D"),
+                    ToolTip = m.IsOnline ? "Online" : "Offline"
+                };
+                leftStack.Children.Add(statusDot);
+
                 var nameBlock = new TextBlock
                 {
                     Text = m.Username,
@@ -1434,6 +1447,7 @@ public partial class ChatWindow
                 CancelEdit();
 
             chat.Messages.Remove(message);
+            RemoveCachedImage(message.MessageId);
             dialog.Close();
         };
 
@@ -1448,7 +1462,36 @@ public partial class ChatWindow
         ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"
     };
 
+    private const int MaxCachedImages = 20;
     private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapImage> _imageCache = new();
+    private readonly Queue<int> _imageCacheOrder = new();
+
+    private void CacheImage(int messageId, System.Windows.Media.Imaging.BitmapImage bitmap)
+    {
+        if (_imageCache.ContainsKey(messageId))
+            return;
+
+        while (_imageCacheOrder.Count >= MaxCachedImages)
+        {
+            int oldestId = _imageCacheOrder.Dequeue();
+            _imageCache.Remove(oldestId);
+        }
+
+        _imageCache[messageId] = bitmap;
+        _imageCacheOrder.Enqueue(messageId);
+    }
+
+    private void RemoveCachedImage(int messageId)
+    {
+        if (messageId > 0)
+            _imageCache.Remove(messageId);
+    }
+
+    private void ClearImageCache()
+    {
+        _imageCache.Clear();
+        _imageCacheOrder.Clear();
+    }
 
     private static bool IsImageFile(string? fileName)
     {
@@ -1574,8 +1617,14 @@ public partial class ChatWindow
         root.Children.Add(topBar);
         overlay.Content = root;
 
+        bool isClosed = false;
+        overlay.Closed += (_, _) => isClosed = true;
+
         overlay.Loaded += async (_, _) =>
         {
+            if (isClosed)
+                return;
+
             if (_imageCache.TryGetValue(messageId, out var cached))
             {
                 imageControl.Source = cached;
@@ -1585,6 +1634,9 @@ public partial class ChatWindow
             }
 
             var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+            if (isClosed)
+                return;
+
             if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
             {
                 statusText.Text = res.Error ?? "Failed to load image.";
@@ -1603,7 +1655,10 @@ public partial class ChatWindow
                 bitmap.EndInit();
                 bitmap.Freeze();
 
-                _imageCache[messageId] = bitmap;
+                CacheImage(messageId, bitmap);
+
+                if (isClosed)
+                    return;
 
                 imageControl.Source = bitmap;
                 statusText.Visibility = Visibility.Collapsed;
@@ -1611,10 +1666,13 @@ public partial class ChatWindow
             }
             catch (Exception ex)
             {
-                statusText.Text = $"Invalid image data: {ex.Message}";
+                if (!isClosed)
+                    statusText.Text = $"Invalid image data: {ex.Message}";
             }
         };
 
         overlay.ShowDialog();
     }
+
+    
 }

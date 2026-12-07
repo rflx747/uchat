@@ -71,6 +71,132 @@
                 BorderThickness="0,0,0,1">
 
             <Grid Margin="24,0">
+                <ToggleButton x:Name="NotificationBell"
+              Panel.ZIndex="101"
+              Width="44"
+              Height="44"
+              Margin="0,0,50,0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              Background="Transparent"
+              BorderThickness="0"
+              Cursor="Hand"
+              ToolTip="Notifications">
+
+    <ToggleButton.Template>
+        <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="BellSurface"
+                    Background="Transparent"
+                    CornerRadius="8">
+                <ContentPresenter HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="BellSurface"
+                            Property="Background"
+                            Value="{DynamicResource Brush591426}"/>
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="BellSurface"
+                            Property="Background"
+                            Value="{DynamicResource Brush900D30}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+    </ToggleButton.Template>
+
+    <ui:SymbolIcon Symbol="Alert24"
+                   FontSize="24"
+                   Foreground="{DynamicResource BrushFFF5F6}"/>
+</ToggleButton>
+
+<Popup x:Name="NotificationCenter"
+       PlacementTarget="{Binding ElementName=NotificationBell}"
+       Placement="Bottom"
+       HorizontalOffset="-310"
+       VerticalOffset="12"
+       AllowsTransparency="True"
+       StaysOpen="False"
+       IsOpen="{Binding IsChecked, ElementName=NotificationBell, Mode=TwoWay}">
+
+    <Border Width="360"
+            Background="{DynamicResource Brush381019}"
+            BorderBrush="{DynamicResource Brush65303D}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="20"
+            TextElement.Foreground="{DynamicResource BrushFFF5F6}">
+
+        <StackPanel>
+            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Notifications"
+                       FontSize="24"
+                       FontWeight="Light"
+                       Margin="0,0,0,18"/>
+
+            <TabControl Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{DynamicResource BrushFFF5F6}">
+
+                <TabItem Header="All">
+                    <StackPanel Margin="0,24,0,20">
+                        <ui:SymbolIcon Symbol="Alert24"
+                                       FontSize="42"
+                                       Opacity="0.5"
+                                       HorizontalAlignment="Center"/>
+                        <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="You're all caught up"
+                                   FontSize="17"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,14,0,8"/>
+                        <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="New notifications will appear here."
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Opacity="0.6"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="Messages">
+                    <StackPanel Margin="0,24,0,20">
+                        <ui:SymbolIcon Symbol="Chat24"
+                                       FontSize="42"
+                                       Opacity="0.5"
+                                       HorizontalAlignment="Center"/>
+                        <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="No message notifications"
+                                   FontSize="16"
+                                   TextAlignment="Center"
+                                   Margin="0,14,0,8"/>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="Study">
+                    <StackPanel Margin="0,24,0,20">
+                        <ui:SymbolIcon Symbol="Book24"
+                                       FontSize="42"
+                                       Opacity="0.5"
+                                       HorizontalAlignment="Center"/>
+                        <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="No study notifications"
+                                   FontSize="16"
+                                   TextAlignment="Center"
+                                   Margin="0,14,0,8"/>
+                        <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Calendar and task reminders"
+                                   TextAlignment="Center"
+                                   Opacity="0.6"/>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+
+            <Border Height="1"
+                    Background="{DynamicResource Brush65303D}"
+                    Margin="0,8,0,12"/>
+
+            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Notification center preview"
+                       FontSize="12"
+                       Opacity="0.6"
+                       HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Border>
+</Popup>
+
                 <ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
                            Width="44"
                            Height="44"
@@ -104,8 +230,23 @@
                             <ui:SymbolIcon Symbol="Chat24"
                                            FontSize="20"
                                            Margin="0,0,10,0"/>
-                            <TextBlock Text="Chats"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="Chats" VerticalAlignment="Center"/>
+<Border x:Name="ChatsBadge"
+        Background="{DynamicResource BrushB51640}"
+        CornerRadius="10"
+        MinWidth="18"
+        Height="18"
+        Padding="4,0"
+        Margin="6,0,0,0"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+    <TextBlock x:Name="ChatsBadgeCount"
+               Foreground="White"
+               FontSize="10"
+               FontWeight="SemiBold"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"/>
+</Border>
                         </StackPanel>
                     </ui:Button>
 
@@ -118,8 +259,23 @@
                             <ui:SymbolIcon Symbol="CalendarMonth24"
                                            FontSize="20"
                                            Margin="0,0,10,0"/>
-                            <TextBlock Text="Schedule"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="Schedule" VerticalAlignment="Center"/>
+<Border x:Name="ScheduleBadge"
+        Background="{DynamicResource BrushB51640}"
+        CornerRadius="10"
+        MinWidth="18"
+        Height="18"
+        Padding="4,0"
+        Margin="6,0,0,0"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+    <TextBlock x:Name="ScheduleBadgeCount"
+               Foreground="White"
+               FontSize="10"
+               FontWeight="SemiBold"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"/>
+</Border>
                         </StackPanel>
                     </ui:Button>
 
@@ -132,8 +288,23 @@
                             <ui:SymbolIcon Symbol="ClipboardTask24"
                                            FontSize="20"
                                            Margin="0,0,10,0"/>
-                            <TextBlock Text="Tasks"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="Tasks" VerticalAlignment="Center"/>
+<Border x:Name="TasksBadge"
+        Background="{DynamicResource BrushB51640}"
+        CornerRadius="10"
+        MinWidth="18"
+        Height="18"
+        Padding="4,0"
+        Margin="6,0,0,0"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+    <TextBlock x:Name="TasksBadgeCount"
+               Foreground="White"
+               FontSize="10"
+               FontWeight="SemiBold"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"/>
+</Border>
                         </StackPanel>
                     </ui:Button>
 
@@ -784,22 +955,34 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
 
-                                                <Border Width="44"
-                                                        Height="44"
-                                                        CornerRadius="22"
-                                                        Background="{DynamicResource Brush381019}"
-                                                        BorderBrush="{DynamicResource BrushA53C57}"
-                                                        BorderThickness="1"
-                                                        HorizontalAlignment="Left">
+                                                <Grid Width="44"
+                                                      Height="44"
+                                                      HorizontalAlignment="Left">
 
-                                                    <ui:SymbolIcon x:Name="ChatAvatar"
-                                                                   Symbol="Person24"
-                                                                   FontSize="23"
-                                                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"/>
+                                                    <Border CornerRadius="22"
+                                                            Background="{DynamicResource Brush381019}"
+                                                            BorderBrush="{DynamicResource BrushA53C57}"
+                                                            BorderThickness="1">
 
-                                                </Border>
+                                                        <ui:SymbolIcon x:Name="ChatAvatar"
+                                                                       Symbol="Person24"
+                                                                       FontSize="23"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+
+                                                    </Border>
+
+                                                    <Ellipse Width="11"
+                                                             Height="11"
+                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Stroke="{DynamicResource Brush26060D}"
+                                                             StrokeThickness="2"
+                                                             HorizontalAlignment="Right"
+                                                             VerticalAlignment="Bottom"
+                                                             Visibility="{Binding OnlineVisibility}"/>
+
+                                                </Grid>
 
                                                 <StackPanel Grid.Column="1"
                                                             Margin="10,0,0,0"
@@ -949,28 +1132,49 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Width="42"
-                                                Height="42"
-                                                CornerRadius="21"
-                                                Background="{DynamicResource Brush381019}"
-                                                BorderBrush="{DynamicResource BrushA53C57}"
-                                                BorderThickness="1">
+                                        <Grid Width="42"
+                                              Height="42">
 
-                                            <ui:SymbolIcon Symbol="Chat24"
-                                                           FontSize="22"
-                                                           Foreground="{DynamicResource BrushFFF5F6}"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"/>
+                                            <Border CornerRadius="21"
+                                                    Background="{DynamicResource Brush381019}"
+                                                    BorderBrush="{DynamicResource BrushA53C57}"
+                                                    BorderThickness="1">
 
-                                        </Border>
+                                                <ui:SymbolIcon Symbol="Chat24"
+                                                               FontSize="22"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
 
-                                        <TextBlock x:Name="ConversationTitle"
-                                                   Grid.Column="1"
-                                                   FontSize="19"
-                                                   FontWeight="Medium"
-                                                   Margin="12,0"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"/>
+                                            </Border>
+
+                                            <Ellipse x:Name="ConversationOnlineDot"
+                                                     Width="11"
+                                                     Height="11"
+                                                     Fill="{DynamicResource Brush55BF76}"
+                                                     Stroke="{DynamicResource Brush26060D}"
+                                                     StrokeThickness="2"
+                                                     HorizontalAlignment="Right"
+                                                     VerticalAlignment="Bottom"
+                                                     Visibility="Collapsed"/>
+
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="12,0"
+                                                    VerticalAlignment="Center">
+
+                                            <TextBlock x:Name="ConversationTitle"
+                                                       FontSize="18"
+                                                       FontWeight="Medium"
+                                                       TextTrimming="CharacterEllipsis"/>
+
+                                            <TextBlock x:Name="ConversationStatus"
+                                                       FontSize="12"
+                                                       Margin="0,1,0,0"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                        </StackPanel>
 
                                         <StackPanel Grid.Column="2"
                                                     Orientation="Horizontal">
@@ -1418,6 +1622,13 @@
                                 </Border>
 
                             </Grid>
+                            <Border x:Name="ReconnectOverlay" BorderBrush="Black" BorderThickness="1" Background="{DynamicResource Brush180307}" CornerRadius="14,14,14,14" Visibility="Collapsed">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" Foreground="#FF900D30" Margin="0,0,0,16"/>
+                                    <TextBlock TextWrapping="Wrap" Text="Connection lost" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <TextBlock TextWrapping="Wrap" Text="Waiting for server reconnection..." HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                </StackPanel>
+                            </Border>
                         </Grid>
 
                     </Border>
@@ -1532,7 +1743,7 @@
                                            Foreground="{DynamicResource BrushFFF5F6}"
                                            Margin="0,14,0,5"/>
 
-                                <TextBlock Text="{Binding Type}"
+                                <TextBlock Text="{Binding StatusText}"
                                            FontSize="13"
                                            TextAlignment="Center"
                                            Foreground="{DynamicResource BrushC6A4AD}"/>

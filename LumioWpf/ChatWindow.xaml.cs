@@ -23,12 +23,14 @@ public partial class ChatWindow : FluentWindow
             : SymbolRegular.WeatherMoon24;
     }
 
+    public bool StartOnHome { get; set; }
+
     public ChatWindow()
     {
         InitializeComponent();
         Loaded += async (_, _) =>
         {
-            UpdateNavigation(this, "Chats");
+            ShowSection(StartOnHome ? "Home" : "Chats");
             await LoadChatsAsync();
         };
         UpdateThemeIcon();
@@ -43,10 +45,12 @@ public partial class ChatWindow : FluentWindow
         client.MessageDeleted += OnMessageDeleted;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
+        client.Reconnected += OnReconnected;
         client.GroupRenamed += OnGroupRenamed;
         client.ChatDeleted += OnChatDeleted;
         client.GroupRoleUpdated += OnGroupRoleUpdated;
-
+        client.UserStatusChanged += OnUserStatusChanged;
+        client.UserUsernameChanged += OnUserUsernameChanged;
 
         Closed += (_, _) =>
         {
@@ -56,9 +60,20 @@ public partial class ChatWindow : FluentWindow
             client.MessageDeleted -= OnMessageDeleted;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
+            client.Reconnected -= OnReconnected;
             client.GroupRenamed -= OnGroupRenamed;
             client.ChatDeleted -= OnChatDeleted;
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
+            client.UserStatusChanged -= OnUserStatusChanged;
+            client.UserUsernameChanged -= OnUserUsernameChanged;
+            System.Windows.Data.BindingOperations.ClearBinding(
+                ConversationTitle,
+            System.Windows.Controls.TextBlock.TextProperty);
+            SectionHost.Content = null;
+            MessagesList.ItemsSource = null;
+            ChatList.ItemsSource = null;
+            PinnedChatsList.ItemsSource = null;
+            ClearImageCache();
         };
     }
 
@@ -172,8 +187,33 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
+    public async Task StartChatWithUserAsync(string username)
+    {
+        ShowSection("Chats");
+
+        var existing = chats.FirstOrDefault(c =>
+            c.Type == "Private" &&
+            string.Equals(c.Name, username, StringComparison.OrdinalIgnoreCase));
+
+        if (existing != null)
+        {
+            if (existing.IsPinned)
+                await OpenChatAsync(existing);
+            else
+                ChatList.SelectedItem = existing;
+            return;
+        }
+
+        pendingChatUsername = username;
+        if (!await UchatClientService.Instance.CreateChatAsync(username))
+        {
+            pendingChatUsername = null;
+            ShowError("Not connected to the server.");
+        }
+    }
+
     private void OnChatCreated(ChatCreatedDto dto) =>
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.InvokeAsync(async () =>
         {
             var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
             bool createdByMe = pendingChatUsername != null;
@@ -190,14 +230,21 @@ public partial class ChatWindow : FluentWindow
                     Type = !dto.IsGroup
                         ? "Private"
                         : dto.IsStudyGroup ? "Study group" : "Regular group",
-                     Role = string.IsNullOrWhiteSpace(dto.Role) ? "Member" : dto.Role
+                    Role = string.IsNullOrWhiteSpace(dto.Role) ? "Member" : dto.Role,
+                    OtherUserId = dto.OtherUserId
                 };
                 chats.Insert(0, chat);
             }
-            else if (!string.IsNullOrWhiteSpace(dto.Title) &&
-                    chat.Name.StartsWith("Chat #", StringComparison.Ordinal))
+            else
             {
-                chat.Name = dto.Title;
+                if (!string.IsNullOrWhiteSpace(dto.Title) &&
+                    chat.Name.StartsWith("Chat #", StringComparison.Ordinal))
+                {
+                    chat.Name = dto.Title;
+                }
+
+                if (dto.OtherUserId.HasValue)
+                    chat.OtherUserId = dto.OtherUserId;
             }
 
             pendingChatUsername = null;
@@ -205,6 +252,20 @@ public partial class ChatWindow : FluentWindow
 
             if (createdByMe)
                 ChatList.SelectedItem = chat;
+
+            if (!dto.IsGroup && chat.OtherUserId is int partnerId)
+            {
+                var chatsRes = await UchatClientService.Instance.GetChatsAsync();
+                var serverChat = chatsRes.Chats?.FirstOrDefault(c => c.Id == dto.ChatId);
+                if (serverChat != null)
+                {
+                    chat.OtherUserId = serverChat.OtherUserId ?? partnerId;
+                    chat.IsOnline = serverChat.IsOnline;
+                    RefreshPinnedChats();
+                    if (ReferenceEquals(chat, selectedChat))
+                        UpdateConversationHeaderStatus();
+                }
+            }
         });
 
     private void OnNewMessage(NewMessageDto dto) =>
@@ -220,7 +281,8 @@ public partial class ChatWindow : FluentWindow
                 {
                     ChatId = dto.ChatId,
                     Name = !isMine ? dto.Sender : $"Chat #{dto.ChatId}",
-                    Type = "Private"
+                    Type = "Private",
+                    IsOnline = !isMine
                 };
                 chats.Insert(0, chat);
                 RefreshChats();
@@ -273,6 +335,7 @@ public partial class ChatWindow : FluentWindow
                 CancelEdit();
 
             chat!.Messages.Remove(message);
+            RemoveCachedImage(dto.MessageId);
         });
 
     private void MoveChatToTop(ChatEntry chat)
@@ -295,8 +358,77 @@ public partial class ChatWindow : FluentWindow
 
     private void OnConnectionLost() =>
         Dispatcher.InvokeAsync(() =>
-            ShowError("Connection to the server was lost. Restart the application to reconnect."));
+        {
+            MessagesList.Visibility = Visibility.Collapsed;
+            ConversationPanel.IsEnabled = false;
+            ReconnectOverlay.Visibility = Visibility.Visible;
+        });
 
+    private void OnReconnected() =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            ReconnectOverlay.Visibility = Visibility.Collapsed;
+            MessagesList.Visibility = Visibility.Visible;
+            ConversationPanel.IsEnabled = true;
+        });
+
+    private void OnUserStatusChanged(UserStatusChangedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            bool anyChanged = false;
+            foreach (var chat in chats)
+            {
+                if (chat.Type == "Private" &&
+                    (chat.OtherUserId == dto.UserId ||
+                     (!chat.OtherUserId.HasValue &&
+                      string.Equals(chat.Name, dto.Username, StringComparison.OrdinalIgnoreCase))))
+                {
+                    if (!chat.OtherUserId.HasValue)
+                        chat.OtherUserId = dto.UserId;
+
+                    chat.IsOnline = dto.IsOnline;
+                    anyChanged = true;
+                }
+            }
+
+            if (anyChanged)
+            {
+                RefreshPinnedChats();
+                if (selectedChat != null &&
+                    selectedChat.Type == "Private" &&
+                    selectedChat.OtherUserId == dto.UserId)
+                {
+                    UpdateConversationHeaderStatus();
+                }
+            }
+        });
+
+    private void OnUserUsernameChanged(UserUsernameChangedDto dto) =>
+    Dispatcher.InvokeAsync(() =>
+    {
+        bool anyChanged = false;
+        foreach (var chat in chats)
+        {
+            if (chat.Type == "Private" &&
+                (chat.OtherUserId == dto.UserId ||
+                 (!chat.OtherUserId.HasValue &&
+                  string.Equals(chat.Name, dto.OldUsername, StringComparison.OrdinalIgnoreCase))))
+            {
+                if (!chat.OtherUserId.HasValue)
+                    chat.OtherUserId = dto.UserId;
+
+                chat.Name = dto.NewUsername;
+                anyChanged = true;
+            }
+        }
+
+        if (anyChanged)
+        {
+            RefreshChats();
+            RefreshPinnedChats();
+        }
+    });
+    
     private async Task TogglePinAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)
@@ -340,6 +472,10 @@ public partial class ChatWindow : FluentWindow
             return;
 
         var wasSelected = ReferenceEquals(chat, selectedChat);
+        
+        foreach (var msg in chat.Messages)
+            RemoveCachedImage(msg.MessageId);
+        
         chats.Remove(chat);
 
         if (wasSelected)
@@ -443,6 +579,28 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
+    private void UpdateConversationHeaderStatus()
+    {
+        if (selectedChat == null)
+        {
+            ConversationOnlineDot.Visibility = Visibility.Collapsed;
+            ConversationStatus.Text = string.Empty;
+            return;
+        }
+
+        bool isPrivate = selectedChat.Type == "Private";
+        bool online = isPrivate && selectedChat.IsOnline;
+
+        ConversationOnlineDot.Visibility = online
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        ConversationStatus.Text = selectedChat.StatusText;
+        ConversationStatus.SetResourceReference(
+            System.Windows.Controls.Control.ForegroundProperty,
+            online ? "Brush55BF76" : "BrushC6A4AD");
+    }
+
     private void ShowConversation()
     {
         bool hasConversation = selectedChat?.ChatId != null;
@@ -471,8 +629,14 @@ public partial class ChatWindow : FluentWindow
         NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
         ConversationPanel.Visibility = hasConversation ? Visibility.Visible : Visibility.Collapsed;
 
+        UpdateConversationHeaderStatus();
+
         if (!hasConversation)
         {
+            System.Windows.Data.BindingOperations.ClearBinding(
+                ConversationTitle,
+            System.Windows.Controls.TextBlock.TextProperty);
+            ConversationTitle.Text = string.Empty;
             MessagesList.ItemsSource = null;
             return;
         }
@@ -710,10 +874,16 @@ public partial class ChatWindow : FluentWindow
         if (!res.Success || res.Chats is null)
             return;
 
+        var existingById = chats
+            .Where(c => c.ChatId.HasValue)
+            .ToDictionary(c => c.ChatId!.Value);
+
+        int? selectedChatId = selectedChat?.ChatId;
+
         chats.Clear();
         foreach (var c in res.Chats)
         {
-            chats.Add(new ChatEntry
+            var entry = new ChatEntry
             {
                 Id = c.Id,
                 ChatId = c.Id,
@@ -725,7 +895,25 @@ public partial class ChatWindow : FluentWindow
                 PinnedAtUtc = c.PinnedAtUtc,
                 IsMuted = c.IsMuted,
                 Role = c.Role,
-            });
+                OtherUserId = c.OtherUserId,
+                IsOnline = c.IsOnline
+            };
+
+            if (existingById.TryGetValue(c.Id, out var prev) && prev.IsHistoryLoaded)
+            {
+                entry.IsHistoryLoaded = true;
+                foreach (var msg in prev.Messages)
+                    entry.Messages.Add(msg);
+            }
+
+            chats.Add(entry);
+        }
+
+        if (selectedChatId.HasValue)
+        {
+            selectedChat = chats.FirstOrDefault(c => c.ChatId == selectedChatId.Value);
+            if (selectedChat != null)
+                ShowConversation();
         }
 
         RefreshChats();
@@ -798,7 +986,7 @@ public partial class ChatWindow : FluentWindow
                 _ => SymbolRegular.Person24
             };
 
-            pinned.Add(new PinnedChat(chat.Name, icon, false)
+            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline)
             {
                 Chat = chat
             });
@@ -879,7 +1067,7 @@ public partial class ChatWindow : FluentWindow
                 item.Click += MuteChat_Click;
             }
         }
- }
+    }
 
     private ChatEntry? GetMenuChat(object sender)
     {
@@ -1063,7 +1251,7 @@ public partial class ChatWindow : FluentWindow
             ShowError(ex.Message);
         }
     }
-    
+
     private async Task SaveAttachmentAsync(int chatId, int messageId, string fileName)
     {
         var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
@@ -1133,9 +1321,12 @@ public class PinnedChat
 public class ChatEntry : INotifyPropertyChanged
 {
     private string name = "";
+    private string type = "";
+    private bool isOnline;
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
+    public int? OtherUserId { get; set; }
     public bool IsHistoryLoaded { get; set; }
     public bool IsPinned { get; set; }
     public DateTime? PinnedAtUtc { get; set; }
@@ -1156,7 +1347,44 @@ public class ChatEntry : INotifyPropertyChanged
         }
     }
 
-    public string Type { get; set; } = "";
+    public string Type
+    {
+        get => type;
+        set
+        {
+            if (type == value)
+                return;
+
+            type = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Type)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OnlineVisibility)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+        }
+    }
+
+    public bool IsOnline
+    {
+        get => isOnline;
+        set
+        {
+            if (isOnline == value)
+                return;
+
+            isOnline = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOnline)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OnlineVisibility)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+        }
+    }
+
+    public Visibility OnlineVisibility =>
+        Type == "Private" && IsOnline ? Visibility.Visible : Visibility.Collapsed;
+
+    public string StatusText =>
+        Type == "Private"
+            ? (IsOnline ? "Online" : "Offline")
+            : Type;
 
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
 
