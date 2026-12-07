@@ -110,4 +110,9 @@ public sealed record AddContactRequestDto(string Username);
 public sealed record AddContactResponseDto(bool Success, string? Error = null, ContactDto? Contact = null);
 public sealed record RemoveContactRequestDto(int ContactUserId);
 public sealed record RemoveContactResponseDto(bool Success, string? Error = null, int ContactUserId = 0);
+
 public sealed record UserStatusChangedDto(int UserId, string Username, bool IsOnline);
+
+public sealed record UpdateUsernameRequestDto(string NewUsername);
+public sealed record UpdateUsernameResponseDto(bool Success, string? Error = null, string? Username = null);
+public sealed record UserUsernameChangedDto(int UserId, string OldUsername, string NewUsername);

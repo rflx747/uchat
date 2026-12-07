@@ -48,6 +48,7 @@ public partial class ChatWindow : FluentWindow
         client.ChatDeleted += OnChatDeleted;
         client.GroupRoleUpdated += OnGroupRoleUpdated;
         client.UserStatusChanged += OnUserStatusChanged;
+        client.UserUsernameChanged += OnUserUsernameChanged;
 
         Closed += (_, _) =>
         {
@@ -62,6 +63,7 @@ public partial class ChatWindow : FluentWindow
             client.ChatDeleted -= OnChatDeleted;
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
             client.UserStatusChanged -= OnUserStatusChanged;
+            client.UserUsernameChanged -= OnUserUsernameChanged;
         };
     }
 
@@ -381,6 +383,32 @@ public partial class ChatWindow : FluentWindow
             }
         });
 
+    private void OnUserUsernameChanged(UserUsernameChangedDto dto) =>
+    Dispatcher.InvokeAsync(() =>
+    {
+        bool anyChanged = false;
+        foreach (var chat in chats)
+        {
+            if (chat.Type == "Private" &&
+                (chat.OtherUserId == dto.UserId ||
+                 (!chat.OtherUserId.HasValue &&
+                  string.Equals(chat.Name, dto.OldUsername, StringComparison.OrdinalIgnoreCase))))
+            {
+                if (!chat.OtherUserId.HasValue)
+                    chat.OtherUserId = dto.UserId;
+
+                chat.Name = dto.NewUsername;
+                anyChanged = true;
+            }
+        }
+
+        if (anyChanged)
+        {
+            RefreshChats();
+            RefreshPinnedChats();
+        }
+    });
+    
     private async Task TogglePinAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)

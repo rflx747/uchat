@@ -74,6 +74,9 @@ public enum PacketType
     RemoveContactRequest,
     RemoveContactResponse,
     UserStatusChanged,
+    UpdateUsernameRequest,
+    UpdateUsernameResponse,
+    UserUsernameChanged,
 }
 
 public class Packet

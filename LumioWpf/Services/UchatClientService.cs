@@ -23,6 +23,7 @@ public sealed partial class UchatClientService
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
     public event Action<UserStatusChangedDto>? UserStatusChanged;
+    public event Action<UserUsernameChangedDto>? UserUsernameChanged;
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
@@ -402,6 +403,26 @@ public sealed partial class UchatClientService
                                     UserStatusChanged?.Invoke(statusDto);
                                 break;
 
+                            case PacketType.UpdateUsernameResponse:
+                                if (packet.GetPayload<UpdateUsernameResponseDto>() is { } updateUsernameRes)
+                                {
+                                    if (updateUsernameRes.Success && !string.IsNullOrWhiteSpace(updateUsernameRes.Username))
+                                        CurrentUsername = updateUsernameRes.Username;
+
+                                    Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetResult(updateUsernameRes);
+                                }
+                                break;
+
+                            case PacketType.UserUsernameChanged:
+                                if (packet.GetPayload<UserUsernameChangedDto>() is { } usernameChangedDto)
+                                {
+                                    if (CurrentUserId == usernameChangedDto.UserId)
+                                        CurrentUsername = usernameChangedDto.NewUsername;
+
+                                    UserUsernameChanged?.Invoke(usernameChangedDto);
+                                }
+                                break;
+                        
                                 default:
                                     TryHandleTaskPacket(packet);
                                     break;
@@ -433,6 +454,7 @@ public sealed partial class UchatClientService
             Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _addContactTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetCanceled();
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -1090,4 +1112,27 @@ public sealed partial class UchatClientService
             return new RemoveContactResponseDto(false, "Server response timeout.");
         }
     }
+
+    public async Task<UpdateUsernameResponseDto> UpdateUsernameAsync(string newUsername)
+    {
+        var tcs = new TaskCompletionSource<UpdateUsernameResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _updateUsernameTcs, tcs)?.TrySetCanceled();
+    
+        var packet = Packet.Create(PacketType.UpdateUsernameRequest, new UpdateUsernameRequestDto(newUsername));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _updateUsernameTcs, null);
+            return new UpdateUsernameResponseDto(false, "Cannot connect to server.");
+        }
+    
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new UpdateUsernameResponseDto(false, "Server response timeout.");
+        }
+    }
+    private TaskCompletionSource<UpdateUsernameResponseDto>? _updateUsernameTcs;
 }
