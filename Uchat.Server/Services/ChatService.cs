@@ -96,6 +96,7 @@ public class ChatService
                 cm.PinnedAtUtc,
                 cm.IsMuted,
                 cm.Role,
+                cm.LastReadMessageId,
                 OtherUserId = cm.Chat.Members
                     .Where(m => m.UserId != userId)
                     .Select(m => m.UserId)
@@ -110,6 +111,18 @@ public class ChatService
             .GroupBy(m => m.ChatId)
             .Select(g => new { ChatId = g.Key, LastSentAt = g.Max(m => m.SentAtUtc) })
             .ToDictionaryAsync(x => x.ChatId, x => x.LastSentAt);
+
+        var unreadCounts = await db.Messages
+            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted && m.SenderId != userId)
+            .Join(
+                db.ChatMembers.Where(cm => cm.UserId == userId),
+                m => m.ChatId,
+                cm => cm.ChatId,
+                (m, cm) => new { m.ChatId, m.Id, cm.LastReadMessageId })
+            .Where(x => x.Id > x.LastReadMessageId)
+            .GroupBy(x => x.ChatId)
+            .Select(g => new { ChatId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ChatId, x => x.Count);
 
         var otherUserIds = rawChats
             .Where(c => !c.IsGroup && c.OtherUserId != 0)
@@ -129,15 +142,16 @@ public class ChatService
             .Select(c =>
             {
                 var title = (c.IsGroup
-                ? c.Title
-                : (usernames.TryGetValue(c.OtherUserId, out var partnerName)
-                    ? partnerName
-                    : c.Title)) ?? $"Chat #{c.Id}";
+                    ? c.Title
+                    : (usernames.TryGetValue(c.OtherUserId, out var partnerName)
+                        ? partnerName
+                        : c.Title)) ?? $"Chat #{c.Id}";
 
                 int? otherId = !c.IsGroup && c.OtherUserId != 0 ? c.OtherUserId : null;
                 bool isOnline = otherId.HasValue && onlineUserIds.Contains(otherId.Value);
+                int unread = unreadCounts.TryGetValue(c.Id, out var count) ? count : 0;
 
-                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role, otherId, isOnline);
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role, otherId, isOnline, unread);
             })
             .ToList();
 
@@ -148,19 +162,19 @@ public class ChatService
     {
         await using var db = new AppDbContext();
 
-        bool isMember = await db.ChatMembers
-            .AnyAsync(cm => cm.ChatId == chatId && cm.UserId == userId);
+        var member = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == chatId && cm.UserId == userId);
 
-        if (!isMember)
+        if (member is null)
             return new GetMessagesResponseDto(false, "Access denied.");
 
-            var query = db.Messages
+        var query = db.Messages
             .Where(m => m.ChatId == chatId && !m.IsDeleted);
 
-            if (afterMessageId.HasValue)
-                query = query.Where(m => m.Id > afterMessageId.Value);
+        if (afterMessageId.HasValue)
+            query = query.Where(m => m.Id > afterMessageId.Value);
 
-            var messages = await query
+        var messages = await query
             .OrderBy(m => m.SentAtUtc)
             .Select(m => new NewMessageDto(
                 m.ChatId,
@@ -175,9 +189,38 @@ public class ChatService
                 m.IsMedia))
             .ToListAsync();
 
+        if (messages.Count > 0)
+        {
+            int maxId = messages.Max(m => m.MessageId);
+            if (maxId > member.LastReadMessageId)
+            {
+                member.LastReadMessageId = maxId;
+                await db.SaveChangesAsync();
+            }
+        }
+
         return new GetMessagesResponseDto(true, null, chatId, messages);
     }
 
+    public async Task<MarkChatReadResponseDto> MarkChatReadAsync(int userId, MarkChatReadRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var member = await db.ChatMembers
+            .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
+
+        if (member is null)
+            return new MarkChatReadResponseDto(false, "Access denied.");
+
+        if (req.LastReadMessageId > member.LastReadMessageId)
+        {
+            member.LastReadMessageId = req.LastReadMessageId;
+            await db.SaveChangesAsync();
+        }
+
+        return new MarkChatReadResponseDto(true, null, req.ChatId, member.LastReadMessageId);
+    }
+    
     public async Task<ChatResult<ChatCreatedResult>> CreateChatAsync(int userId, CreateChatRequestDto dto)
     {
         var login = dto.Username?.Trim() ?? string.Empty;

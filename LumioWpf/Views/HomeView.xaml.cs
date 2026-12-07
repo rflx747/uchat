@@ -11,12 +11,37 @@ namespace LumioWpf.Views;
 public partial class HomeView : UserControl
 {
     private bool loading;
+    private ChatWindow? parentChatWindow;
 
     public HomeView()
     {
         InitializeComponent();
 
-        Loaded += async (_, _) => await RefreshHomeAsync();
+        Loaded += async (_, _) =>
+        {
+            if (Window.GetWindow(this) is ChatWindow cw)
+            {
+                parentChatWindow = cw;
+                cw.UnreadCountChanged += OnUnreadCountChanged;
+                UnreadCount.Text = cw.TotalUnreadCount.ToString();
+            }
+
+            await RefreshHomeAsync();
+        };
+
+        Unloaded += (_, _) =>
+        {
+            if (parentChatWindow != null)
+            {
+                parentChatWindow.UnreadCountChanged -= OnUnreadCountChanged;
+                parentChatWindow = null;
+            }
+        };
+    }
+
+    private void OnUnreadCountChanged(int count)
+    {
+        UnreadCount.Text = count.ToString();
     }
 
     private async Task RefreshHomeAsync()
@@ -41,7 +66,9 @@ public partial class HomeView : UserControl
                 "dddd, dd MMMM yyyy",
                 CultureInfo.GetCultureInfo("en-GB"));
 
-            UnreadCount.Text = "\u2014";
+            UnreadCount.Text = parentChatWindow is not null
+                ? parentChatWindow.TotalUnreadCount.ToString()
+                : "0";
             EventsCount.Text = "...";
             TasksCount.Text = "...";
 

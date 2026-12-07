@@ -10,7 +10,13 @@ public sealed record ChatDto(
     bool IsMuted = false,
     string Role = "Member",
     int? OtherUserId = null,
-    bool IsOnline = false);
+    bool IsOnline = false,
+    int UnreadCount = 0);
+
+public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
+
+public sealed record MarkChatReadResponseDto(bool Success, string? Error = null, int ChatId = 0, int LastReadMessageId = 0);
+
 public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
 
 public sealed record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);

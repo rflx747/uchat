@@ -339,6 +339,25 @@ static async Task HandleClientAsync(
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
                     continue;
                 }
+
+                if (packet.Type == PacketType.MarkChatReadRequest)
+                {
+                    MarkChatReadResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new MarkChatReadResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<MarkChatReadRequestDto>();
+                        res = req is null
+                            ? new MarkChatReadResponseDto(false, "Invalid request payload.")
+                            : await chatService.MarkChatReadAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.MarkChatReadResponse, res));
+                    continue;
+                }
                 
                 if (packet.Type == PacketType.CreateEventRequest)
                 {
