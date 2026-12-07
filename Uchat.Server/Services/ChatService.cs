@@ -75,7 +75,7 @@ public class ChatService
         return new CreateGroupResponseDto(true, null, dto);
     }
 
-    public async Task<GetChatsResponseDto> GetUserChatsAsync(int userId)
+    public async Task<GetChatsResponseDto> GetUserChatsAsync(int userId, IReadOnlySet<int> onlineUserIds)
     {
         await using var db = new AppDbContext();
 
@@ -130,7 +130,10 @@ public class ChatService
                     ? partnerName
                     : c.Title)) ?? $"Chat #{c.Id}";
 
-                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role);
+                int? otherId = !c.IsGroup && c.OtherUserId != 0 ? c.OtherUserId : null;
+                bool isOnline = otherId.HasValue && onlineUserIds.Contains(otherId.Value);
+
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role, otherId, isOnline);
             })
             .ToList();
 
@@ -190,7 +193,12 @@ public class ChatService
             .FirstOrDefaultAsync();
 
         if (existingChatId is int existingId)
-            return new(new ChatCreatedResult(new ChatCreatedDto(existingId, partner.Username), [userId, partner.Id]), null);
+        {
+            await EnsureContactAsync(db, userId, partner.Id);
+            return new(new ChatCreatedResult(
+                new ChatCreatedDto(existingId, partner.Username, OtherUserId: partner.Id),
+                [userId, partner.Id]), null);
+        }
 
         var chat = new Chat
         {
@@ -203,7 +211,27 @@ public class ChatService
         db.Chats.Add(chat);
         await db.SaveChangesAsync();
 
-        return new(new ChatCreatedResult(new ChatCreatedDto(chat.Id, partner.Username), [userId, partner.Id]), null);
+        await EnsureContactAsync(db, userId, partner.Id);
+
+        return new(new ChatCreatedResult(
+            new ChatCreatedDto(chat.Id, partner.Username, OtherUserId: partner.Id),
+            [userId, partner.Id]), null);
+    }
+
+    private static async Task EnsureContactAsync(AppDbContext db, int userId, int contactUserId)
+    {
+        bool exists = await db.Contacts
+            .AnyAsync(uc => uc.UserId == userId && uc.ContactUserId == contactUserId);
+        if (!exists)
+        {
+            db.Contacts.Add(new UserContact
+            {
+                UserId = userId,
+                ContactUserId = contactUserId,
+                AddedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
     }
 
     public async Task<ChatResult<NewMessageResult>> SendMessageAsync(int userId, string username, SendMessageRequestDto dto)
@@ -404,7 +432,8 @@ public class ChatService
         var bytes = await File.ReadAllBytesAsync(fullPath);
         return new DownloadFileResponseDto(true, null, message.AttachmentName, Convert.ToBase64String(bytes));
     }
-    public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req)
+    
+    public async Task<AddMemberResult> AddGroupMemberAsync(int requesterId, AddGroupMemberRequestDto req, IReadOnlySet<int> onlineUserIds)
     {
         var login = req.Username?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(login))
@@ -444,7 +473,7 @@ public class ChatService
         db.ChatMembers.Add(member);
         await db.SaveChangesAsync();
 
-        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role);
+        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role, onlineUserIds.Contains(targetUser.Id));
         return new AddMemberResult(
             new AddGroupMemberResponseDto(true, null, memberDto),
             targetUser.Id,
@@ -452,7 +481,7 @@ public class ChatService
             chat.IsStudyGroup);
     }
 
-    public async Task<GetGroupMembersResponseDto> GetGroupMembersAsync(int requesterId, int chatId)
+    public async Task<GetGroupMembersResponseDto> GetGroupMembersAsync(int requesterId, int chatId, IReadOnlySet<int> onlineUserIds)
     {
         await using var db = new AppDbContext();
 
@@ -465,7 +494,12 @@ public class ChatService
             .Where(cm => cm.ChatId == chatId)
             .OrderByDescending(cm => cm.Role == "Admin")
             .ThenBy(cm => cm.JoinedAtUtc)
-            .Select(cm => new GroupMemberDto(cm.UserId, cm.User.Username, cm.JoinedAtUtc, cm.Role))
+            .Select(cm => new GroupMemberDto(
+                cm.UserId,
+                cm.User.Username,
+                cm.JoinedAtUtc,
+                cm.Role,
+                onlineUserIds.Contains(cm.UserId)))
             .ToListAsync();
 
         return new GetGroupMembersResponseDto(true, null, members);
@@ -667,5 +701,82 @@ public class ChatService
         await db.SaveChangesAsync();
 
         return new(new RemoveGroupMemberResult(req.ChatId, req.TargetUserId), null);
+    }
+    public async Task<GetContactsResponseDto> GetContactsAsync(int userId, IReadOnlySet<int> onlineUserIds)
+    {
+        await using var db = new AppDbContext();
+
+        var raw = await db.Contacts
+            .Where(uc => uc.UserId == userId)
+            .Select(uc => new
+            {
+                uc.ContactUserId,
+                uc.ContactUser.Username,
+                uc.AddedAtUtc
+            })
+            .ToListAsync();
+
+        var contacts = raw
+            .Select(c => new ContactDto(
+                c.ContactUserId,
+                c.Username,
+                c.AddedAtUtc,
+                onlineUserIds.Contains(c.ContactUserId)))
+            .OrderByDescending(c => c.IsOnline)
+            .ThenBy(c => c.Username, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return new GetContactsResponseDto(true, null, contacts);
+    }
+
+    public async Task<AddContactResponseDto> AddContactAsync(int userId, AddContactRequestDto req, IReadOnlySet<int> onlineUserIds)
+    {
+        var login = req.Username?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(login))
+            return new AddContactResponseDto(false, "Enter a username.");
+
+        await using var db = new AppDbContext();
+
+        var loginLower = login.ToLower();
+        var target = await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == loginLower);
+        if (target is null)
+            return new AddContactResponseDto(false, $"User '{login}' not found.");
+
+        if (target.Id == userId)
+            return new AddContactResponseDto(false, "You cannot add yourself to contacts.");
+
+        bool exists = await db.Contacts
+            .AnyAsync(uc => uc.UserId == userId && uc.ContactUserId == target.Id);
+        if (exists)
+            return new AddContactResponseDto(false, $"'{target.Username}' is already in your contacts.");
+
+        var contact = new UserContact
+        {
+            UserId = userId,
+            ContactUserId = target.Id,
+            AddedAtUtc = DateTime.UtcNow
+        };
+
+        db.Contacts.Add(contact);
+        await db.SaveChangesAsync();
+
+        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, onlineUserIds.Contains(target.Id));
+        return new AddContactResponseDto(true, null, dto);
+    }
+
+    public async Task<RemoveContactResponseDto> RemoveContactAsync(int userId, RemoveContactRequestDto req)
+    {
+        await using var db = new AppDbContext();
+
+        var contact = await db.Contacts
+            .FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ContactUserId == req.ContactUserId);
+
+        if (contact is null)
+            return new RemoveContactResponseDto(false, "Contact not found.");
+
+        db.Contacts.Remove(contact);
+        await db.SaveChangesAsync();
+
+        return new RemoveContactResponseDto(true, null, req.ContactUserId);
     }
 }

@@ -100,10 +100,15 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         ? new AuthResponseDto(false, "Invalid request payload.")
                         : await authService.RegisterAsync(req);
 
-                    if (res.Success)
+                    if (res.Success && res.UserId is int uid)
                     {
-                        session.UserId = res.UserId;
+                        bool wasOnline = IsUserOnline(sessions, uid);
+                        session.UserId = uid;
                         session.Username = res.Username ?? string.Empty;
+                        if (!wasOnline)
+                        {
+                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                        }
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
@@ -117,10 +122,15 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         ? new AuthResponseDto(false, "Invalid request payload.")
                         : await authService.LoginAsync(req);
 
-                    if (res.Success)
+                    if (res.Success && res.UserId is int uid)
                     {
-                        session.UserId = res.UserId;
+                        bool wasOnline = IsUserOnline(sessions, uid);
+                        session.UserId = uid;
                         session.Username = res.Username ?? string.Empty;
+                        if (!wasOnline)
+                        {
+                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                        }
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
@@ -134,10 +144,15 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         ? new AuthResponseDto(false, "Invalid request payload.")
                         : await authService.LoginWithTokenAsync(req);
 
-                    if (res.Success)
+                    if (res.Success && res.UserId is int uid)
                     {
-                        session.UserId = res.UserId;
+                        bool wasOnline = IsUserOnline(sessions, uid);
+                        session.UserId = uid;
                         session.Username = res.Username ?? string.Empty;
+                        if (!wasOnline)
+                        {
+                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                        }
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.AuthResponse, res));
@@ -146,8 +161,16 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
 
                 if (packet.Type == PacketType.LogoutRequest)
                 {
-                    session.UserId = null;
-                    session.Username = string.Empty;
+                    if (session.UserId is int uid)
+                    {
+                        string uname = session.Username;
+                        session.UserId = null;
+                        session.Username = string.Empty;
+                        if (!IsUserOnline(sessions, uid))
+                        {
+                            await BroadcastUserStatusAsync(sessions, uid, uname, false);
+                        }
+                    }
                     continue;
                 }
 
@@ -186,7 +209,7 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         }
                         else
                         {
-                            var addRes = await chatService.AddGroupMemberAsync(userId, req);
+                            var addRes = await chatService.AddGroupMemberAsync(userId, req, GetOnlineUserIds(sessions));
                             res = addRes.Response;
 
                             if (res.Success && addRes.AddedUserId is int addedId)
@@ -214,7 +237,7 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         var req = packet.GetPayload<GetGroupMembersRequestDto>();
                         res = req is null
                             ? new GetGroupMembersResponseDto(false, "Invalid request payload.")
-                            : await chatService.GetGroupMembersAsync(userId, req.ChatId);
+                            : await chatService.GetGroupMembersAsync(userId, req.ChatId, GetOnlineUserIds(sessions));
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetGroupMembersResponse, res));
@@ -258,7 +281,7 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                 {
                     var res = session.UserId is null
                         ? new GetChatsResponseDto(false, "Not authorized.")
-                        : await chatService.GetUserChatsAsync(session.UserId.Value);
+                        : await chatService.GetUserChatsAsync(session.UserId.Value, GetOnlineUserIds(sessions));
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetChatsResponse, res));
                     continue;
@@ -460,11 +483,18 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         continue;
                     }
 
+                    var onlineIds = GetOnlineUserIds(sessions);
                     foreach (var memberId in res.Value!.MemberIds)
                     {
+                        int otherId = memberId == userId ? res.Value.Dto.OtherUserId!.Value : userId;
                         var title = memberId == userId ? res.Value.Dto.Title : session.Username;
                         await SendToUsersAsync(sessions, [memberId],
-                            Packet.Create(PacketType.ChatCreated, new ChatCreatedDto(res.Value.Dto.ChatId, title)));
+                            Packet.Create(PacketType.ChatCreated,
+                                new ChatCreatedDto(
+                                    res.Value.Dto.ChatId,
+                                    title,
+                                    OtherUserId: otherId,
+                                    IsOnline: onlineIds.Contains(otherId))));
                     }
                     continue;
                 }
@@ -766,6 +796,54 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
 
                     continue;
                 }
+
+                if (packet.Type == PacketType.GetContactsRequest)
+                {
+                    var res = session.UserId is not int userId
+                        ? new GetContactsResponseDto(false, "Not authorized.")
+                        : await chatService.GetContactsAsync(userId, GetOnlineUserIds(sessions));
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetContactsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.AddContactRequest)
+                {
+                    AddContactResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new AddContactResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<AddContactRequestDto>();
+                        res = req is null
+                            ? new AddContactResponseDto(false, "Invalid request payload.")
+                            : await chatService.AddContactAsync(userId, req, GetOnlineUserIds(sessions));
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.AddContactResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.RemoveContactRequest)
+                {
+                    RemoveContactResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new RemoveContactResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<RemoveContactRequestDto>();
+                        res = req is null
+                            ? new RemoveContactResponseDto(false, "Invalid request payload.")
+                            : await chatService.RemoveContactAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.RemoveContactResponse, res));
+                    continue;
+                }
             }
         }
         catch
@@ -774,6 +852,10 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
         finally
         {
             sessions.TryRemove(sessionId, out _);
+            if (session.UserId is int uid && !IsUserOnline(sessions, uid))
+            {
+                await BroadcastUserStatusAsync(sessions, uid, session.Username, false);
+            }
         }
     }
 }
@@ -795,6 +877,36 @@ static async Task SendToUsersAsync(ConcurrentDictionary<Guid, ClientSession> ses
         if (session.UserId is int id && userIds.Contains(id))
         {
             await session.SendSafeAsync(packet);
+        }
+    }
+}
+
+static HashSet<int> GetOnlineUserIds(ConcurrentDictionary<Guid, ClientSession> sessions)
+{
+    var set = new HashSet<int>();
+    foreach (ClientSession s in sessions.Values)
+    {
+        if (s.UserId is int id)
+            set.Add(id);
+    }
+    return set;
+}
+
+static bool IsUserOnline(ConcurrentDictionary<Guid, ClientSession> sessions, int userId) =>
+    sessions.Values.Any(s => s.UserId == userId);
+
+static async Task BroadcastUserStatusAsync(
+    ConcurrentDictionary<Guid, ClientSession> sessions,
+    int userId,
+    string username,
+    bool isOnline)
+{
+    var packet = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, isOnline));
+    foreach (ClientSession s in sessions.Values)
+    {
+        if (s.UserId is int id && id != userId)
+        {
+            await s.SendSafeAsync(packet);
         }
     }
 }

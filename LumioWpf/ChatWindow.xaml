@@ -784,22 +784,34 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
 
-                                                <Border Width="44"
-                                                        Height="44"
-                                                        CornerRadius="22"
-                                                        Background="{DynamicResource Brush381019}"
-                                                        BorderBrush="{DynamicResource BrushA53C57}"
-                                                        BorderThickness="1"
-                                                        HorizontalAlignment="Left">
+                                                <Grid Width="44"
+                                                      Height="44"
+                                                      HorizontalAlignment="Left">
 
-                                                    <ui:SymbolIcon x:Name="ChatAvatar"
-                                                                   Symbol="Person24"
-                                                                   FontSize="23"
-                                                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"/>
+                                                    <Border CornerRadius="22"
+                                                            Background="{DynamicResource Brush381019}"
+                                                            BorderBrush="{DynamicResource BrushA53C57}"
+                                                            BorderThickness="1">
 
-                                                </Border>
+                                                        <ui:SymbolIcon x:Name="ChatAvatar"
+                                                                       Symbol="Person24"
+                                                                       FontSize="23"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+
+                                                    </Border>
+
+                                                    <Ellipse Width="11"
+                                                             Height="11"
+                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Stroke="{DynamicResource Brush26060D}"
+                                                             StrokeThickness="2"
+                                                             HorizontalAlignment="Right"
+                                                             VerticalAlignment="Bottom"
+                                                             Visibility="{Binding OnlineVisibility}"/>
+
+                                                </Grid>
 
                                                 <StackPanel Grid.Column="1"
                                                             Margin="10,0,0,0"
@@ -949,28 +961,49 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Width="42"
-                                                Height="42"
-                                                CornerRadius="21"
-                                                Background="{DynamicResource Brush381019}"
-                                                BorderBrush="{DynamicResource BrushA53C57}"
-                                                BorderThickness="1">
+                                        <Grid Width="42"
+                                              Height="42">
 
-                                            <ui:SymbolIcon Symbol="Chat24"
-                                                           FontSize="22"
-                                                           Foreground="{DynamicResource BrushFFF5F6}"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"/>
+                                            <Border CornerRadius="21"
+                                                    Background="{DynamicResource Brush381019}"
+                                                    BorderBrush="{DynamicResource BrushA53C57}"
+                                                    BorderThickness="1">
 
-                                        </Border>
+                                                <ui:SymbolIcon Symbol="Chat24"
+                                                               FontSize="22"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
 
-                                        <TextBlock x:Name="ConversationTitle"
-                                                   Grid.Column="1"
-                                                   FontSize="19"
-                                                   FontWeight="Medium"
-                                                   Margin="12,0"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"/>
+                                            </Border>
+
+                                            <Ellipse x:Name="ConversationOnlineDot"
+                                                     Width="11"
+                                                     Height="11"
+                                                     Fill="{DynamicResource Brush55BF76}"
+                                                     Stroke="{DynamicResource Brush26060D}"
+                                                     StrokeThickness="2"
+                                                     HorizontalAlignment="Right"
+                                                     VerticalAlignment="Bottom"
+                                                     Visibility="Collapsed"/>
+
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="12,0"
+                                                    VerticalAlignment="Center">
+
+                                            <TextBlock x:Name="ConversationTitle"
+                                                       FontSize="18"
+                                                       FontWeight="Medium"
+                                                       TextTrimming="CharacterEllipsis"/>
+
+                                            <TextBlock x:Name="ConversationStatus"
+                                                       FontSize="12"
+                                                       Margin="0,1,0,0"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                        </StackPanel>
 
                                         <StackPanel Grid.Column="2"
                                                     Orientation="Horizontal">
@@ -1539,7 +1572,7 @@
                                            Foreground="{DynamicResource BrushFFF5F6}"
                                            Margin="0,14,0,5"/>
 
-                                <TextBlock Text="{Binding Type}"
+                                <TextBlock Text="{Binding StatusText}"
                                            FontSize="13"
                                            TextAlignment="Center"
                                            Foreground="{DynamicResource BrushC6A4AD}"/>
