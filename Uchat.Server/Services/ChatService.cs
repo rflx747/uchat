@@ -28,6 +28,10 @@ public sealed record GroupRenameResult(GroupRenamedDto Dto, int[] MemberIds);
 
 public sealed record ChatDeleteResult(ChatDeletedDto Dto, int[] MemberIds);
 
+public sealed record UpdateUsernameResult(
+    UpdateUsernameResponseDto Response,
+    UserUsernameChangedDto? ChangedEvent = null);
+
 public class ChatService
 {
     private const int MaxMessageLength = 4000;
@@ -778,5 +782,40 @@ public class ChatService
         await db.SaveChangesAsync();
 
         return new RemoveContactResponseDto(true, null, req.ContactUserId);
+    }
+
+    public async Task<UpdateUsernameResult> UpdateUsernameAsync(int userId, UpdateUsernameRequestDto req)
+    {
+        var newUsername = req.NewUsername?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(newUsername))
+            return new(new UpdateUsernameResponseDto(false, "Username cannot be empty."));
+    
+        if (newUsername.Length < 3 || newUsername.Length > 32)
+            return new(new UpdateUsernameResponseDto(false, "Username must be between 3 and 32 characters."));
+    
+        if (newUsername.Any(char.IsWhiteSpace))
+            return new(new UpdateUsernameResponseDto(false, "Username cannot contain spaces."));
+    
+        await using var db = new AppDbContext();
+    
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+            return new(new UpdateUsernameResponseDto(false, "User not found."));
+    
+        if (string.Equals(user.Username, newUsername, StringComparison.Ordinal))
+            return new(new UpdateUsernameResponseDto(true, null, user.Username));
+    
+        var newLower = newUsername.ToLower();
+        bool isTaken = await db.Users.AnyAsync(u => u.Id != userId && u.Username.ToLower() == newLower);
+        if (isTaken)
+            return new(new UpdateUsernameResponseDto(false, $"Username '{newUsername}' is already taken."));
+    
+        string oldUsername = user.Username;
+        user.Username = newUsername;
+        await db.SaveChangesAsync();
+    
+        return new(
+            new UpdateUsernameResponseDto(true, null, newUsername),
+            new UserUsernameChangedDto(userId, oldUsername, newUsername));
     }
 }

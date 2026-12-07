@@ -844,6 +844,45 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                     await session.SendSafeAsync(Packet.Create(PacketType.RemoveContactResponse, res));
                     continue;
                 }
+
+                if (packet.Type == PacketType.UpdateUsernameRequest)
+                {
+                    UpdateUsernameResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UpdateUsernameResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UpdateUsernameRequestDto>();
+                        if (req is null)
+                        {
+                            res = new UpdateUsernameResponseDto(false, "Invalid request payload.");
+                        }
+                        else
+                        {
+                            var updateRes = await chatService.UpdateUsernameAsync(userId, req);
+                            res = updateRes.Response;
+
+                            if (res.Success && !string.IsNullOrWhiteSpace(res.Username))
+                            {
+                                foreach (ClientSession s in sessions.Values)
+                                {
+                                    if (s.UserId == userId)
+                                        s.Username = res.Username;
+                                }
+
+                                if (updateRes.ChangedEvent is { } changedEvent)
+                                {
+                                    await BroadcastUsernameChangedAsync(sessions, changedEvent);
+                                }
+                            }
+                        }
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UpdateUsernameResponse, res));
+                    continue;
+                }
             }
         }
         catch
@@ -905,6 +944,20 @@ static async Task BroadcastUserStatusAsync(
     foreach (ClientSession s in sessions.Values)
     {
         if (s.UserId is int id && id != userId)
+        {
+            await s.SendSafeAsync(packet);
+        }
+    }
+}
+
+static async Task BroadcastUsernameChangedAsync(
+    ConcurrentDictionary<Guid, ClientSession> sessions,
+    UserUsernameChangedDto dto)
+{
+    var packet = Packet.Create(PacketType.UserUsernameChanged, dto);
+    foreach (ClientSession s in sessions.Values)
+    {
+        if (s.UserId is not null)
         {
             await s.SendSafeAsync(packet);
         }
