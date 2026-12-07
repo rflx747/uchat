@@ -276,7 +276,7 @@ static async Task HandleClientAsync(TcpClient tcpClient, ConcurrentDictionary<Gu
                         var req = packet.GetPayload<GetMessagesRequestDto>();
                         res = req is null
                             ? new GetMessagesResponseDto(false, "Invalid request payload.")
-                            : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId);
+                            : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId, req.AfterMessageId);
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
