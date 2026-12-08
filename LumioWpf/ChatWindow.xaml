@@ -583,6 +583,23 @@
                                                              HorizontalAlignment="Right"
                                                              VerticalAlignment="Bottom"
                                                              Visibility="{Binding Online}"/>
+                                                    <Border Background="{DynamicResource BrushB51640}"
+                                                            BorderBrush="{DynamicResource Brush26060D}"
+                                                            BorderThickness="1.5"
+                                                            CornerRadius="9"
+                                                            MinWidth="18"
+                                                            Height="18"
+                                                            Padding="4,0"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Top"
+                                                            Visibility="{Binding UnreadVisibility}">
+                                                        <TextBlock Text="{Binding Unread}"
+                                                                   Foreground="White"
+                                                                   FontSize="10"
+                                                                   FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Border>
 
                                                 </Grid>
 
@@ -953,6 +970,7 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="48"/>
                                                     <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
 
                                                 <Grid Width="44"
@@ -1038,6 +1056,33 @@
                                                     </StackPanel>
 
                                                 </StackPanel>
+
+                                                <Border Grid.Column="2"
+                                                        Background="{DynamicResource BrushB51640}"
+                                                        CornerRadius="10"
+                                                        MinWidth="20"
+                                                        Height="20"
+                                                        Padding="6,0"
+                                                        Margin="8,0,0,0"
+                                                        VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasUnread}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+
+                                                    <TextBlock Text="{Binding UnreadCount}"
+                                                               Foreground="White"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
 
                                             </Grid>
 
@@ -1622,11 +1667,28 @@
                                 </Border>
 
                             </Grid>
-                            <Border x:Name="ReconnectOverlay" BorderBrush="Black" BorderThickness="1" Background="{DynamicResource Brush180307}" CornerRadius="14,14,14,14" Visibility="Collapsed">
+                            <Border x:Name="ReconnectOverlay"
+                                    BorderThickness="0"
+                                    Background="{DynamicResource Brush180307}"
+                                    CornerRadius="14"
+                                    Visibility="Collapsed">
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" Foreground="#FF900D30" Margin="0,0,0,16"/>
-                                    <TextBlock TextWrapping="Wrap" Text="Connection lost" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                    <TextBlock TextWrapping="Wrap" Text="Waiting for server reconnection..." HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                    <ui:ProgressRing Width="42"
+                                                    Height="42"
+                                                    IsIndeterminate="True"
+                                                    Foreground="{DynamicResource Brush900D30}"
+                                                    Margin="0,0,0,16"/>
+                                    <TextBlock TextWrapping="Wrap"
+                                            Text="Connection lost"
+                                            FontSize="24"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource BrushFFF5F6}"
+                                            HorizontalAlignment="Center"/>
+                                    <TextBlock TextWrapping="Wrap"
+                                            Text="Waiting for server reconnection..."
+                                            HorizontalAlignment="Center"
+                                            Margin="0,10,0,0"
+                                            Foreground="{DynamicResource BrushC6A4AD}"/>
                                 </StackPanel>
                             </Border>
                         </Grid>

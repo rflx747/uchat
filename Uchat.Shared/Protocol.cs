@@ -79,6 +79,8 @@ public enum PacketType
     UpdateUsernameRequest,
     UpdateUsernameResponse,
     UserUsernameChanged,
+    MarkChatReadRequest,
+    MarkChatReadResponse
 }
 
 public class Packet

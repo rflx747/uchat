@@ -94,6 +94,9 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime>("JoinedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("LastReadMessageId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("PinnedAtUtc")
                         .HasColumnType("TEXT");
 

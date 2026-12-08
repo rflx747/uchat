@@ -470,6 +470,11 @@ public sealed partial class UchatClientService : IDisposable
                                     UserUsernameChanged?.Invoke(usernameChangedDto);
                                 }
                                 break;
+
+                            case PacketType.MarkChatReadResponse:
+                                if (packet.GetPayload<MarkChatReadResponseDto>() is { } markReadRes)
+                                    Interlocked.Exchange(ref _markChatReadTcs, null)?.TrySetResult(markReadRes);
+                                break;
                         
                                 default:
                                     TryHandleTaskPacket(packet);
@@ -504,6 +509,7 @@ public sealed partial class UchatClientService : IDisposable
             Interlocked.Exchange(ref _addContactTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _markChatReadTcs, null)?.TrySetCanceled();
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -643,6 +649,7 @@ public sealed partial class UchatClientService : IDisposable
     private TaskCompletionSource<RemoveGroupMemberResponseDto>? _removeGroupMemberTcs;
     private TaskCompletionSource<AddGroupMemberResponseDto>? _addGroupMemberTcs;
     private TaskCompletionSource<GetGroupMembersResponseDto>? _getGroupMembersTcs;
+    private TaskCompletionSource<MarkChatReadResponseDto>? _markChatReadTcs;
 
     private static void SaveToken(string token)
     {
@@ -744,12 +751,12 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId)
+    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null)
     {
         var tcs = new TaskCompletionSource<GetMessagesResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _getMessagesTcs, tcs)?.TrySetCanceled();
 
-        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId));
+        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId));
 
         if (!await SendAsync(packet))
         {
@@ -1254,6 +1261,31 @@ public sealed partial class UchatClientService : IDisposable
         catch
         {
             return new UpdateUsernameResponseDto(false, "Server response timeout.");
+        }
+    }
+    
+    public async Task<MarkChatReadResponseDto> MarkChatReadAsync(int chatId, int lastReadMessageId)
+    {
+        var tcs = new TaskCompletionSource<MarkChatReadResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _markChatReadTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.MarkChatReadRequest,
+            new MarkChatReadRequestDto(chatId, lastReadMessageId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _markChatReadTcs, null);
+            return new MarkChatReadResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new MarkChatReadResponseDto(false, "Server response timeout.");
         }
     }
     private TaskCompletionSource<UpdateUsernameResponseDto>? _updateUsernameTcs;

@@ -14,4 +14,5 @@ public class ChatMember
     public bool IsPinned { get; set; }
     public DateTime? PinnedAtUtc { get; set; }
     public bool IsMuted { get; set; }
+    public int LastReadMessageId { get; set; }
 }
