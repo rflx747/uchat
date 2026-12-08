@@ -421,11 +421,22 @@ public partial class ChatWindow : FluentWindow
         });
 
     private void OnReconnected() =>
-        Dispatcher.InvokeAsync(() =>
+        _ = Dispatcher.InvokeAsync(async () =>
         {
             ReconnectOverlay.Visibility = Visibility.Collapsed;
             MessagesList.Visibility = Visibility.Visible;
             ConversationPanel.IsEnabled = true;
+
+            if (selectedChat is { ChatId: not null } chat)
+            {
+                try
+                {
+                    await SyncChatMessagesAsync(chat);
+                }
+                catch
+                {
+                }
+            }
         });
 
     private void OnUserStatusChanged(UserStatusChangedDto dto) =>
@@ -606,46 +617,53 @@ public partial class ChatWindow : FluentWindow
 
         selectedChat = chatEntry;
         ShowConversation();
-        if (selectedChat?.ChatId is int chatId)
+
+        if (selectedChat?.ChatId is not null)
+            await SyncChatMessagesAsync(selectedChat);
+    }
+
+    private async Task SyncChatMessagesAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        int? afterId = chat.IsHistoryLoaded && chat.Messages.Count > 0
+            ? chat.Messages.Max(m => m.MessageId)
+            : null;
+
+        var res = await UchatClientService.Instance.GetMessagesAsync(chatId, afterId);
+        if (!res.Success || res.Messages is null)
+            return;
+
+        if (!chat.IsHistoryLoaded)
+            chat.Messages.Clear();
+
+        var me = UchatClientService.Instance.CurrentUsername;
+        bool addedAny = false;
+
+        foreach (var m in res.Messages)
         {
-            var chat = selectedChat;
+            if (chat.Messages.Any(x => x.MessageId == m.MessageId))
+                continue;
 
-            if (!chat.IsHistoryLoaded)
-            {
-                var res = await UchatClientService.Instance.GetMessagesAsync(chatId);
-                if (res.Success && res.Messages is not null)
-                {
-                    var me = UchatClientService.Instance.CurrentUsername;
-                    chat.Messages.Clear();
-                    foreach (var m in res.Messages)
-                    {
-                        bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
-                        chat.Messages.Add(new ChatMessageItem(
-                            m.MessageId,
-                            m.Sender,
-                            m.Text,
-                            m.SentAt.ToLocalTime(),
-                            isMine,
-                            m.EditedAtUtc?.ToLocalTime(),
-                            m.AttachmentName,
-                            m.AttachmentSize,
-                            m.IsMedia));
-                    }
-                    chat.IsHistoryLoaded = true;
-                    chat.UnreadCount = 0;
-                    UpdateUnreadBadges();
-
-                    if (ReferenceEquals(chat, selectedChat))
-                        ScrollMessagesToEnd();
-                }
-            }
-            else if (chat.UnreadCount > 0)
-            {
-                chat.UnreadCount = 0;
-                UpdateUnreadBadges();
-                await MarkChatReadOnServerAsync(chat);
-            }
+            bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
+            chat.Messages.Add(new ChatMessageItem(
+                m.MessageId,
+                m.Sender,
+                m.Text,
+                m.SentAt.ToLocalTime(),
+                isMine,
+                m.EditedAtUtc?.ToLocalTime(),
+                m.AttachmentName,
+                m.AttachmentSize,
+                m.IsMedia));
+            addedAny = true;
         }
+
+        chat.IsHistoryLoaded = true;
+
+        if (addedAny && ReferenceEquals(chat, selectedChat))
+            ScrollMessagesToEnd();
     }
 
     private void UpdateConversationHeaderStatus()
