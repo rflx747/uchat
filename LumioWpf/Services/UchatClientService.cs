@@ -751,12 +751,12 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId)
+    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null)
     {
         var tcs = new TaskCompletionSource<GetMessagesResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _getMessagesTcs, tcs)?.TrySetCanceled();
 
-        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId));
+        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId));
 
         if (!await SendAsync(packet))
         {

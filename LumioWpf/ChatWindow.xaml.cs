@@ -13,23 +13,35 @@ namespace LumioWpf;
 
 public partial class ChatWindow : FluentWindow
 {
-    public bool StartOnHome { get; set; }
+    public bool StartOnHome { get; set; } = true;
 
+    public int TotalUnreadCount => chats.Sum(c => c.UnreadCount);
     public event Action<int>? UnreadCountChanged;
 
-    private int totalUnreadCount;
-    public int TotalUnreadCount
+    private void UpdateUnreadBadges()
     {
-        get => totalUnreadCount;
-        private set
-        {
-            if (totalUnreadCount == value)
-                return;
+        int total = TotalUnreadCount;
 
-            totalUnreadCount = value;
-            UnreadCountChanged?.Invoke(totalUnreadCount);
+        if (ChatsBadge != null && ChatsBadgeCount != null)
+        {
+            ChatsBadgeCount.Text = total > 99 ? "99+" : total.ToString();
+            ChatsBadge.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        RefreshPinnedChats();
+        UnreadCountChanged?.Invoke(total);
     }
+
+    private async Task MarkChatReadOnServerAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        int maxId = chat.Messages.Count > 0 ? chat.Messages.Max(m => m.MessageId) : 0;
+        if (maxId > 0)
+            await UchatClientService.Instance.MarkChatReadAsync(chatId, maxId);
+    }
+
     private void ThemeToggle_Click(object sender, RoutedEventArgs e)
     {
         Themes.ThemeManager.Toggle();
@@ -126,6 +138,14 @@ public partial class ChatWindow : FluentWindow
                     "Brush900D30");
 
                 button.Foreground = System.Windows.Media.Brushes.White;
+
+                if (tag == "Chats")
+                {
+                    ChatsBadge.Background = System.Windows.Media.Brushes.White;
+                    ChatsBadgeCount.SetResourceReference(
+                        System.Windows.Controls.TextBlock.ForegroundProperty,
+                        "Brush900D30");
+                }
             }
             else
             {
@@ -134,6 +154,14 @@ public partial class ChatWindow : FluentWindow
                 button.SetResourceReference(
                     System.Windows.Controls.Control.ForegroundProperty,
                     "BrushFFF5F6");
+
+                if (tag == "Chats")
+                {
+                    ChatsBadge.SetResourceReference(
+                        System.Windows.Controls.Border.BackgroundProperty,
+                        "BrushB51640");
+                    ChatsBadgeCount.Foreground = System.Windows.Media.Brushes.White;
+                }
             }
         }
 
@@ -176,6 +204,17 @@ public partial class ChatWindow : FluentWindow
             "Settings" => new Views.SettingsView(),
             _ => null
         };
+
+        if (isChats)
+        {
+            if (selectedChat is { UnreadCount: > 0 } activeChat)
+            {
+                activeChat.UnreadCount = 0;
+                _ = MarkChatReadOnServerAsync(activeChat);
+            }
+
+            UpdateUnreadBadges();
+        }
     }
 
     private readonly System.Collections.Generic.List<ChatEntry> chats = new();
@@ -320,14 +359,20 @@ public partial class ChatWindow : FluentWindow
 
             MoveChatToTop(chat);
 
-            if (!isMine && !ReferenceEquals(chat, selectedChat))
-                TotalUnreadCount++;
+            bool isChatVisible = ReferenceEquals(chat, selectedChat)
+                                 && ChatsArea.Visibility == Visibility.Visible;
 
-            if (!isMine && !chat.IsMuted && currentSection != "Chats")
-                SetBadge("Chats", true);
-
-            if (ReferenceEquals(chat, selectedChat))
+            if (isChatVisible)
+            {
                 ScrollMessagesToEnd();
+                if (!isMine && dto.MessageId > 0)
+                    _ = UchatClientService.Instance.MarkChatReadAsync(dto.ChatId, dto.MessageId);
+            }
+            else if (!isMine)
+            {
+                chat.UnreadCount++;
+                UpdateUnreadBadges();
+            }
         });
 
     private void OnMessageEdited(MessageEditedDto dto) =>
@@ -383,11 +428,22 @@ public partial class ChatWindow : FluentWindow
         });
 
     private void OnReconnected() =>
-        Dispatcher.InvokeAsync(() =>
+        _ = Dispatcher.InvokeAsync(async () =>
         {
             ReconnectOverlay.Visibility = Visibility.Collapsed;
             MessagesList.Visibility = Visibility.Visible;
             ConversationPanel.IsEnabled = true;
+
+            if (selectedChat is { ChatId: not null } chat)
+            {
+                try
+                {
+                    await SyncChatMessagesAsync(chat);
+                }
+                catch
+                {
+                }
+            }
         });
 
     private void OnUserStatusChanged(UserStatusChangedDto dto) =>
@@ -477,6 +533,7 @@ public partial class ChatWindow : FluentWindow
 
         RefreshChats();
         RefreshPinnedChats();
+        UpdateUnreadBadges();
     }
 
     private void OnGroupRenamed(GroupRenamedDto dto) =>
@@ -536,38 +593,61 @@ public partial class ChatWindow : FluentWindow
         }
 
         selectedChat = chatEntry;
-        if (selectedChat != null)
-            TotalUnreadCount = 0;
-
         ShowConversation();
-        if (selectedChat?.ChatId is int chatId && !selectedChat.IsHistoryLoaded)
-        {
-            var chat = selectedChat;
-            var res = await UchatClientService.Instance.GetMessagesAsync(chatId);
-            if (res.Success && res.Messages is not null)
-            {
-                var me = UchatClientService.Instance.CurrentUsername;
-                chat.Messages.Clear();
-                foreach (var m in res.Messages)
-                {
-                    bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
-                    chat.Messages.Add(new ChatMessageItem(
-                        m.MessageId,
-                        m.Sender,
-                        m.Text,
-                        m.SentAt.ToLocalTime(),
-                        isMine,
-                        m.EditedAtUtc?.ToLocalTime(),
-                        m.AttachmentName,
-                        m.AttachmentSize,
-                        m.IsMedia));
-                }
-                chat.IsHistoryLoaded = true;
 
-                if (ReferenceEquals(chat, selectedChat))
-                    ScrollMessagesToEnd();
-            }
+        if (selectedChat?.ChatId is not null)
+            await SyncChatMessagesAsync(selectedChat);
+    }
+
+    private async Task SyncChatMessagesAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        int? afterId = chat.IsHistoryLoaded && chat.Messages.Count > 0
+            ? chat.Messages.Max(m => m.MessageId)
+            : null;
+
+        var res = await UchatClientService.Instance.GetMessagesAsync(chatId, afterId);
+        if (!res.Success || res.Messages is null)
+            return;
+
+        if (!chat.IsHistoryLoaded)
+            chat.Messages.Clear();
+
+        var me = UchatClientService.Instance.CurrentUsername;
+        bool addedAny = false;
+
+        foreach (var m in res.Messages)
+        {
+            if (chat.Messages.Any(x => x.MessageId == m.MessageId))
+                continue;
+
+            bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
+            chat.Messages.Add(new ChatMessageItem(
+                m.MessageId,
+                m.Sender,
+                m.Text,
+                m.SentAt.ToLocalTime(),
+                isMine,
+                m.EditedAtUtc?.ToLocalTime(),
+                m.AttachmentName,
+                m.AttachmentSize,
+                m.IsMedia));
+            addedAny = true;
         }
+
+        chat.IsHistoryLoaded = true;
+
+        if (ReferenceEquals(chat, selectedChat) && chat.UnreadCount > 0)
+        {
+            chat.UnreadCount = 0;
+            UpdateUnreadBadges();
+            await MarkChatReadOnServerAsync(chat);
+        }
+
+        if (addedAny && ReferenceEquals(chat, selectedChat))
+            ScrollMessagesToEnd();
     }
 
     private void UpdateConversationHeaderStatus()
@@ -883,7 +963,8 @@ public partial class ChatWindow : FluentWindow
                 IsMuted = c.IsMuted,
                 Role = c.Role,
                 OtherUserId = c.OtherUserId,
-                IsOnline = c.IsOnline
+                IsOnline = c.IsOnline,
+                UnreadCount = c.UnreadCount
             };
 
             if (existingById.TryGetValue(c.Id, out var prev) && prev.IsHistoryLoaded)
@@ -905,6 +986,14 @@ public partial class ChatWindow : FluentWindow
 
         RefreshChats();
         RefreshPinnedChats();
+
+        if (selectedChat != null && ChatsArea.Visibility == Visibility.Visible && selectedChat.UnreadCount > 0)
+        {
+            selectedChat.UnreadCount = 0;
+            _ = MarkChatReadOnServerAsync(selectedChat);
+        }
+
+        UpdateUnreadBadges();
     }
 
     private void ChatSearch_Changed(
@@ -973,7 +1062,7 @@ public partial class ChatWindow : FluentWindow
                 _ => SymbolRegular.Person24
             };
 
-            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline)
+            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline, unread: chat.UnreadCount)
             {
                 Chat = chat
             });
@@ -1284,6 +1373,7 @@ public class PinnedChat
     public bool IsExpanded { get; }
     public string LastMessage { get; }
     public int Unread { get; }
+    public Visibility UnreadVisibility => Unread > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public PinnedChat(
         string name,
@@ -1310,6 +1400,7 @@ public class ChatEntry : INotifyPropertyChanged
     private string name = "";
     private string type = "";
     private bool isOnline;
+    private int unreadCount;
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
@@ -1319,6 +1410,22 @@ public class ChatEntry : INotifyPropertyChanged
     public DateTime? PinnedAtUtc { get; set; }
     public bool IsMuted { get; set; }
     public string Role { get; set; } = "Member";
+
+    public int UnreadCount
+    {
+        get => unreadCount;
+        set
+        {
+            if (unreadCount == value)
+                return;
+
+            unreadCount = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UnreadCount)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasUnread)));
+        }
+    }
+
+    public bool HasUnread => UnreadCount > 0;
 
     public string Name
     {
