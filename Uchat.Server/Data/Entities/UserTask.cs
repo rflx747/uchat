@@ -13,5 +13,7 @@ public class UserTask
     public DateTime DueDate { get; set; }
     public bool Submitted { get; set; }
     public string Attachment { get; set; } = string.Empty;
+    public string? AttachmentStoredName { get; set; }
+    public long? AttachmentSize { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

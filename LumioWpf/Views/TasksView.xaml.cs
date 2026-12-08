@@ -411,23 +411,38 @@ public partial class TasksView : UserControl
             true);
 
         var error = Text("");
-        error.SetResourceReference(
-            TextBlock.ForegroundProperty, "BrushD84870");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
 
-        void OpenAttachment()
+        async void OpenAttachment()
         {
-            error.Text = "";
-            if (string.IsNullOrWhiteSpace(task.Attachment) || !File.Exists(task.Attachment))
+            if (string.IsNullOrWhiteSpace(task.Attachment))
             {
-                error.Text = "File not found on this device.";
+                error.Text = "No file attached.";
                 return;
             }
 
+            error.Text = "";
+
             try
             {
+                var res = await UchatClientService.Instance.DownloadTaskFileAsync(task.Id);
+                if (!res.Success || string.IsNullOrWhiteSpace(res.Base64Data))
+                {
+                    error.Text = res.Error ?? "Failed to download file.";
+                    return;
+                }
+
+                var safeName = Path.GetFileName(res.FileName ?? task.Attachment);
+                var tempDir = Path.Combine(Path.GetTempPath(), "Lumio", "tasks");
+                Directory.CreateDirectory(tempDir);
+
+                var localPath = Path.Combine(tempDir, $"{task.Id}_{safeName}");
+                await File.WriteAllBytesAsync(localPath, Convert.FromBase64String(res.Base64Data));
+
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                 {
-                    FileName = task.Attachment,
+                    FileName = localPath,
                     UseShellExecute = true
                 });
             }
@@ -504,29 +519,54 @@ public partial class TasksView : UserControl
 
             if (picker.ShowDialog() == true)
             {
-                attach.IsEnabled = false;
-                error.Text = "";
-
-                var res = await UchatClientService.Instance.UpdateTaskAsync(
-                    task.Id,
-                    task.Title,
-                    task.Subject,
-                    task.Description,
-                    task.DueDate,
-                    picker.FileName);
-
-                if (!res.Success || res.Task is null)
+                var fileInfo = new FileInfo(picker.FileName);
+                if (fileInfo.Length == 0)
                 {
-                    error.Text = res.Error ?? "Failed to save attachment.";
-                    attach.IsEnabled = !task.Submitted;
+                    error.Text = "File is empty.";
                     return;
                 }
 
-                task.Attachment = res.Task.Attachment;
-                UpdateAttachmentUi();
-                openFile.IsEnabled = true;
-                removeFile.IsEnabled = !task.Submitted; 
-                attach.IsEnabled = !task.Submitted;
+                if (fileInfo.Length > 10 * 1024 * 1024)
+                {
+                    error.Text = "File size cannot exceed 10 MB.";
+                    return;
+                }
+
+                attach.IsEnabled = false;
+                removeFile.IsEnabled = false;
+                error.Text = "";
+
+                try
+                {
+                    var bytes = await File.ReadAllBytesAsync(picker.FileName);
+                    var base64 = Convert.ToBase64String(bytes);
+
+                    var res = await UchatClientService.Instance.UploadTaskFileAsync(
+                        task.Id,
+                        fileInfo.Name,
+                        base64);
+
+                    if (!res.Success || res.Task is null)
+                    {
+                        error.Text = res.Error ?? "Failed to upload attachment.";
+                        attach.IsEnabled = !task.Submitted;
+                        removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+                        return;
+                    }
+
+                    task.Attachment = res.Task.Attachment;
+                    UpdateAttachmentUi();
+                    openFile.IsEnabled = true;
+                    removeFile.IsEnabled = !task.Submitted;
+                    attach.IsEnabled = !task.Submitted;
+                    RefreshTasks();
+                }
+                catch (Exception ex)
+                {
+                    error.Text = $"Failed to upload file: {ex.Message}";
+                    attach.IsEnabled = !task.Submitted;
+                    removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+                }
             }
         };
 
@@ -599,8 +639,8 @@ public partial class TasksView : UserControl
         panel.Children.Add(Text($"Delete \"{task.Title}\"?"));
 
         var error = Text("");
-        error.SetResourceReference(
-            TextBlock.ForegroundProperty, "BrushD84870");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
         panel.Children.Add(error);
 
         var row = ButtonRow(panel);

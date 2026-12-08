@@ -80,7 +80,11 @@ public enum PacketType
     UpdateUsernameResponse,
     UserUsernameChanged,
     MarkChatReadRequest,
-    MarkChatReadResponse
+    MarkChatReadResponse,
+    UploadTaskFileRequest,
+    UploadTaskFileResponse,
+    DownloadTaskFileRequest,
+    DownloadTaskFileResponse,
 }
 
 public class Packet

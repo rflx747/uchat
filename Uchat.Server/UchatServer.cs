@@ -514,6 +514,44 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.UploadTaskFileRequest)
+                {
+                    UploadTaskFileResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UploadTaskFileResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UploadTaskFileRequestDto>();
+                        res = req is null
+                            ? new UploadTaskFileResponseDto(false, "Invalid request payload.")
+                            : await taskService.UploadTaskFileAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UploadTaskFileResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DownloadTaskFileRequest)
+                {
+                    DownloadTaskFileResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DownloadTaskFileResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<DownloadTaskFileRequestDto>();
+                        res = req is null
+                            ? new DownloadTaskFileResponseDto(false, "Invalid request payload.")
+                            : await taskService.DownloadTaskFileAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DownloadTaskFileResponse, res));
+                    continue;
+                }
+
                 if (packet.Type == PacketType.CreateChatRequest)
                 {
                     if (session.UserId is not int userId)

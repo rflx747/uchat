@@ -14,6 +14,8 @@ public sealed partial class UchatClientService
     private TaskCompletionSource<UpdateTaskResponseDto>? _updateTaskTcs;
     private TaskCompletionSource<DeleteTaskResponseDto>? _deleteTaskTcs;
     private TaskCompletionSource<SubmitTaskResponseDto>? _submitTaskTcs;
+    private TaskCompletionSource<UploadTaskFileResponseDto>? _uploadTaskFileTcs;
+    private TaskCompletionSource<DownloadTaskFileResponseDto>? _downloadTaskFileTcs;
 
     private void TryHandleTaskPacket(Packet packet)
     {
@@ -43,6 +45,16 @@ public sealed partial class UchatClientService
                 if (packet.GetPayload<SubmitTaskResponseDto>() is { } submitRes)
                     Interlocked.Exchange(ref _submitTaskTcs, null)?.TrySetResult(submitRes);
                 break;
+
+            case PacketType.UploadTaskFileResponse:
+                if (packet.GetPayload<UploadTaskFileResponseDto>() is { } uploadRes)
+                    Interlocked.Exchange(ref _uploadTaskFileTcs, null)?.TrySetResult(uploadRes);
+                break;
+
+            case PacketType.DownloadTaskFileResponse:
+                if (packet.GetPayload<DownloadTaskFileResponseDto>() is { } downloadRes)
+                    Interlocked.Exchange(ref _downloadTaskFileTcs, null)?.TrySetResult(downloadRes);
+                break;
         }
     }
 
@@ -53,6 +65,8 @@ public sealed partial class UchatClientService
         Interlocked.Exchange(ref _updateTaskTcs, null)?.TrySetCanceled();
         Interlocked.Exchange(ref _deleteTaskTcs, null)?.TrySetCanceled();
         Interlocked.Exchange(ref _submitTaskTcs, null)?.TrySetCanceled();
+        Interlocked.Exchange(ref _uploadTaskFileTcs, null)?.TrySetCanceled();
+        Interlocked.Exchange(ref _downloadTaskFileTcs, null)?.TrySetCanceled();
     }
 
     public async Task<GetTasksResponseDto> GetTasksAsync()
@@ -164,6 +178,50 @@ public sealed partial class UchatClientService
         catch
         {
             return new SubmitTaskResponseDto(false, "Server response timeout.", null);
+        }
+    }
+
+    public async Task<UploadTaskFileResponseDto> UploadTaskFileAsync(int taskId, string fileName, string base64Data)
+    {
+        var tcs = new TaskCompletionSource<UploadTaskFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _uploadTaskFileTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.UploadTaskFileRequest, new UploadTaskFileRequestDto(taskId, fileName, base64Data));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _uploadTaskFileTcs, null);
+            return new UploadTaskFileResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch
+        {
+            return new UploadTaskFileResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<DownloadTaskFileResponseDto> DownloadTaskFileAsync(int taskId)
+    {
+        var tcs = new TaskCompletionSource<DownloadTaskFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _downloadTaskFileTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.DownloadTaskFileRequest, new DownloadTaskFileRequestDto(taskId));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _downloadTaskFileTcs, null);
+            return new DownloadTaskFileResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch
+        {
+            return new DownloadTaskFileResponseDto(false, "Server response timeout.");
         }
     }
 }

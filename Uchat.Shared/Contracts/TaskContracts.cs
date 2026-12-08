@@ -59,3 +59,21 @@ public sealed record SubmitTaskResponseDto(
     bool Success,
     string? Error,
     TaskItemDto? Task);
+
+public sealed record UploadTaskFileRequestDto(
+    int TaskId,
+    string FileName,
+    string Base64Data);
+
+public sealed record UploadTaskFileResponseDto(
+    bool Success,
+    string? Error = null,
+    TaskItemDto? Task = null);
+
+public sealed record DownloadTaskFileRequestDto(int TaskId);
+
+public sealed record DownloadTaskFileResponseDto(
+    bool Success,
+    string? Error = null,
+    string? FileName = null,
+    string? Base64Data = null);

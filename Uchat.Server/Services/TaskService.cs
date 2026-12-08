@@ -10,6 +10,7 @@ public class TaskService
     private const int MaxTitleLength = 120;
     private const int MaxSubjectLength = 100;
     private const int MaxDescriptionLength = 2000;
+    private const int MaxFileSizeBytes = 10 * 1024 * 1024;
 
     public async Task<GetTasksResponseDto> GetTasksAsync(int userId)
     {
@@ -155,8 +156,19 @@ public class TaskService
             if (entity.Submitted)
                 return new UpdateTaskResponseDto(false, "Cannot modify attachment of a submitted task.", null);
 
-            entity.Attachment = dto.Attachment?.Trim() ?? string.Empty;
+            var assignedAttachment = dto.Attachment?.Trim() ?? string.Empty;
+            string? assignedFileToDelete = null;
+
+            if (string.IsNullOrEmpty(assignedAttachment) && !string.IsNullOrEmpty(entity.AttachmentStoredName))
+            {
+                assignedFileToDelete = entity.AttachmentStoredName;
+                entity.AttachmentStoredName = null;
+                entity.AttachmentSize = null;
+            }
+
+            entity.Attachment = assignedAttachment;
             await db.SaveChangesAsync();
+            await DeleteStoredFileIfUnusedAsync(db, assignedFileToDelete, entity.Id);
 
             return new UpdateTaskResponseDto(true, null, ToDto(entity));
         }
@@ -165,9 +177,19 @@ public class TaskService
         entity.Subject = subject;
         entity.Description = description;
         entity.DueDate = NormalizeDate(dto.DueDate);
-        entity.Attachment = dto.Attachment?.Trim() ?? string.Empty;
+        var newAttachment = dto.Attachment?.Trim() ?? string.Empty;
+        string? fileToDelete = null;
 
+        if (string.IsNullOrEmpty(newAttachment) && !string.IsNullOrEmpty(entity.AttachmentStoredName))
+        {
+            fileToDelete = entity.AttachmentStoredName;
+            entity.AttachmentStoredName = null;
+            entity.AttachmentSize = null;
+        }
+
+        entity.Attachment = newAttachment;
         await db.SaveChangesAsync();
+        await DeleteStoredFileIfUnusedAsync(db, fileToDelete, entity.Id);
 
         return new UpdateTaskResponseDto(true, null, ToDto(entity));
     }
@@ -183,8 +205,10 @@ public class TaskService
         if (entity.CreatedByUserId is not null && entity.CreatedByUserId != userId)
             return new DeleteTaskResponseDto(false, "You cannot delete an assigned task.", dto.TaskId);
 
+        var oldStored = entity.AttachmentStoredName;
         db.Tasks.Remove(entity);
         await db.SaveChangesAsync();
+        await DeleteStoredFileIfUnusedAsync(db, oldStored, entity.Id);
 
         return new DeleteTaskResponseDto(true, null, dto.TaskId);
     }
@@ -242,4 +266,98 @@ public class TaskService
         t.Submitted,
         t.Attachment,
         t.CreatedByUserId is not null && t.CreatedByUserId != t.UserId);
+
+
+    public async Task<UploadTaskFileResponseDto> UploadTaskFileAsync(int userId, UploadTaskFileRequestDto dto)
+    {
+        var rawFileName = Path.GetFileName(dto.FileName?.Trim() ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(rawFileName))
+            return new UploadTaskFileResponseDto(false, "File name is required.");
+
+        if (string.IsNullOrWhiteSpace(dto.Base64Data))
+            return new UploadTaskFileResponseDto(false, "File data is empty.");
+
+        byte[] fileBytes;
+        try
+        {
+            fileBytes = Convert.FromBase64String(dto.Base64Data);
+        }
+        catch
+        {
+            return new UploadTaskFileResponseDto(false, "Corrupted file data.");
+        }
+
+        if (fileBytes.Length == 0)
+            return new UploadTaskFileResponseDto(false, "File is empty.");
+
+        if (fileBytes.Length > MaxFileSizeBytes)
+            return new UploadTaskFileResponseDto(false, "File size cannot exceed 10 MB.");
+
+        await using var db = new AppDbContext();
+        var entity = await db.Tasks.FirstOrDefaultAsync(t => t.Id == dto.TaskId && t.UserId == userId);
+        if (entity is null)
+            return new UploadTaskFileResponseDto(false, "Task not found.");
+
+        if (entity.Submitted)
+            return new UploadTaskFileResponseDto(false, "Cannot modify attachment of a submitted task.");
+
+        var uploadsDir = Path.Combine(AppContext.BaseDirectory, "uploads");
+        Directory.CreateDirectory(uploadsDir);
+
+        var storedName = $"{Guid.NewGuid():N}_{rawFileName}";
+        var fullPath = Path.Combine(uploadsDir, storedName);
+        await File.WriteAllBytesAsync(fullPath, fileBytes);
+
+        var oldStoredName = entity.AttachmentStoredName;
+
+        entity.Attachment = rawFileName;
+        entity.AttachmentStoredName = storedName;
+        entity.AttachmentSize = fileBytes.Length;
+
+        await db.SaveChangesAsync();
+
+        await DeleteStoredFileIfUnusedAsync(db, oldStoredName, entity.Id);
+
+        return new UploadTaskFileResponseDto(true, null, ToDto(entity));
+    }
+
+    public async Task<DownloadTaskFileResponseDto> DownloadTaskFileAsync(int userId, DownloadTaskFileRequestDto dto)
+    {
+        await using var db = new AppDbContext();
+        var entity = await db.Tasks.FirstOrDefaultAsync(t =>
+            t.Id == dto.TaskId && (t.UserId == userId || t.CreatedByUserId == userId));
+
+        if (entity is null)
+            return new DownloadTaskFileResponseDto(false, "Task not found or access denied.");
+
+        if (string.IsNullOrWhiteSpace(entity.AttachmentStoredName))
+            return new DownloadTaskFileResponseDto(false, "File not found.");
+
+        var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", entity.AttachmentStoredName);
+        if (!File.Exists(fullPath))
+            return new DownloadTaskFileResponseDto(false, "File no longer exists on the server.");
+
+        var fileBytes = await File.ReadAllBytesAsync(fullPath);
+        return new DownloadTaskFileResponseDto(
+            true,
+            null,
+            string.IsNullOrWhiteSpace(entity.Attachment) ? entity.AttachmentStoredName : entity.Attachment,
+            Convert.ToBase64String(fileBytes));
+    }
+
+    private static async Task DeleteStoredFileIfUnusedAsync(AppDbContext db, string? storedName, int excludeTaskId)
+    {
+        if (string.IsNullOrWhiteSpace(storedName))
+            return;
+
+        bool stillUsed = await db.Tasks.AnyAsync(t =>
+            t.Id != excludeTaskId && t.AttachmentStoredName == storedName);
+
+        if (stillUsed)
+            return;
+
+        var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", storedName);
+        if (File.Exists(fullPath))
+            File.Delete(fullPath);
+    }
 }
