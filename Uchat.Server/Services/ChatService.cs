@@ -754,6 +754,80 @@ public class ChatService
 
         return new(new RemoveGroupMemberResult(req.ChatId, req.TargetUserId), null);
     }
+
+    public record UpdateMemberRoleResult(MemberRoleUpdatedDto Dto, int[] MemberIds);
+
+    public async Task<ChatResult<UpdateMemberRoleResult>> UpdateMemberRoleAsync(int userId, UpdateMemberRoleRequestDto req)
+    {
+        var newRole = string.Equals(req.Role?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase)
+            ? "Admin"
+            : "Member";
+
+        await using var db = new AppDbContext();
+
+        var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
+        if (chat is null)
+            return new(null, "Chat not found.");
+
+        if (!chat.IsGroup)
+            return new(null, "Roles can only be changed in group chats.");
+
+        var members = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .ToListAsync();
+
+        var requester = members.FirstOrDefault(cm => cm.UserId == userId);
+        if (requester is null)
+            return new(null, "You are not a member of this group.");
+
+        if (!string.Equals(requester.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return new(null, "Only group admins can change member roles.");
+
+        if (req.TargetUserId == userId)
+            return new(null, "You cannot change your own role.");
+
+        var target = members.FirstOrDefault(cm => cm.UserId == req.TargetUserId);
+        if (target is null)
+            return new(null, "Member not found in this group.");
+
+        if (string.Equals(target.Role, "Admin", StringComparison.OrdinalIgnoreCase) && newRole != "Admin")
+            return new(null, "Cannot demote another admin.");
+
+        if (string.Equals(target.Role, newRole, StringComparison.OrdinalIgnoreCase))
+            return new(null, "Member already has this role.");
+
+        target.Role = newRole;
+        await db.SaveChangesAsync();
+
+        var memberIds = members.Select(m => m.UserId).ToArray();
+        var dto = new MemberRoleUpdatedDto(req.ChatId, req.TargetUserId, newRole);
+        return new(new UpdateMemberRoleResult(dto, memberIds), null);
+    }
+
+    public async Task<(string Username, int[] RecipientIds)?> GetTypingTargetsAsync(int chatId, int userId)
+    {
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == chatId)
+            .Select(cm => cm.UserId)
+            .ToListAsync();
+
+        if (!memberIds.Contains(userId))
+            return null;
+
+        var username = await db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Username)
+            .FirstOrDefaultAsync();
+
+        if (string.IsNullOrWhiteSpace(username))
+            return null;
+
+        var recipients = memberIds.Where(id => id != userId).ToArray();
+        return (username, recipients);
+    }
+
     public async Task<GetContactsResponseDto> GetContactsAsync(int userId, IReadOnlySet<int> onlineUserIds)
     {
         await using var db = new AppDbContext();

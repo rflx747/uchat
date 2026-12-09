@@ -111,6 +111,10 @@ public record GroupRoleUpdatedDto(int ChatId, string Role);
 
 public sealed record RemoveGroupMemberRequestDto(int ChatId, int TargetUserId);
 public sealed record RemoveGroupMemberResponseDto(bool Success, string? Error = null, int ChatId = 0, int TargetUserId = 0);
+public sealed record UpdateMemberRoleRequestDto(int ChatId, int TargetUserId, string Role);
+public sealed record UpdateMemberRoleResponseDto(bool Success, string? Error = null, int ChatId = 0, int TargetUserId = 0, string Role = "");
+public sealed record MemberRoleUpdatedDto(int ChatId, int TargetUserId, string Role);
+public sealed record TypingStatusDto(int ChatId, int UserId, string Username, bool IsTyping);
 
 public sealed record ContactDto(int UserId, string Username, DateTime AddedAtUtc, bool IsOnline = false);
 public sealed record GetContactsRequestDto();

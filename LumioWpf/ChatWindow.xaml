@@ -1628,7 +1628,8 @@
                                                         Grid.Column="1"
                                                         Height="42"
                                                         PlaceholderText="Write a message..."
-                                                        KeyDown="MessageInput_KeyDown"/>
+                                                        KeyDown="MessageInput_KeyDown"
+                                                        TextChanged="MessageInput_TextChanged"/>
 
                                             <ui:Button Grid.Column="2"
                                                        Style="{StaticResource NavigationButtonStyle}"

@@ -191,8 +191,6 @@ public partial class TasksView
         cancelBtn.Click += (_, _) => dialog.Close();
 
         var confirmBtn = ActionButton("Delete", true);
-        confirmBtn.Background = new SolidColorBrush(Color.FromRgb(217, 72, 72));
-        confirmBtn.Foreground = Brushes.White;
         confirmBtn.Click += async (_, _) =>
         {
             error.Text = "";

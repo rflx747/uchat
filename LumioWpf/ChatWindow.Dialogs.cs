@@ -731,6 +731,66 @@ public partial class ChatWindow
         return confirmed;
     }
 
+
+   private bool ConfirmMakeAdminDialog(string username, string groupName, string roleLabel)
+    {
+        var article = string.Equals(roleLabel, "Admin", StringComparison.OrdinalIgnoreCase) ? "an" : "a";
+
+        var dialog = CreateChatDialog(
+            $"Make {roleLabel}?",
+            $"Are you sure you want to make {username} {article} {roleLabel} in {groupName}?",
+            out var panel);
+
+        dialog.Width = 380;
+        dialog.MinWidth = 0;
+        dialog.MinHeight = 0;
+        dialog.Height = double.NaN;
+        dialog.SizeToContent = SizeToContent.Height;
+
+        if (dialog.Content is FrameworkElement root)
+        {
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            root.MinWidth = 0;
+            root.MinHeight = 0;
+        }
+
+        var warning = new TextBlock
+        {
+            Text = "They will be able to manage members, group settings, and tasks. This action cannot be undone.",
+            Foreground = DialogBrush("BrushE54876", "#E54876"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 20)
+        };
+
+        panel.Children.Add(warning);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        bool confirmed = false;
+
+        var cancel = CreateDialogButton("Cancel", false);
+        cancel.IsCancel = true;
+
+        var confirm = CreateDialogButton($"Make {roleLabel}", true);
+        confirm.Click += (_, _) =>
+        {
+            confirmed = true;
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(confirm);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
+        return confirmed;
+    }
+
     private void RenameGroup_Click(
         object sender, RoutedEventArgs e)
     {
@@ -774,7 +834,7 @@ public partial class ChatWindow
         var dialog = CreateChatDialog(
             "Members", chat.Name, out var panel);
         dialog.Height = 420;
-
+        dialog.Width = 480;
         var statusText = new TextBlock
         {
             Text = "Loading members...",
@@ -810,12 +870,14 @@ public partial class ChatWindow
         var closeBtn = CreateDialogButton("Close", false);
         closeBtn.IsCancel = true;
 
-        if (string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase))
-            buttons.Children.Add(addBtn);
+        addBtn.Visibility = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase)
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+        buttons.Children.Add(addBtn);
         buttons.Children.Add(closeBtn);
         panel.Children.Add(buttons);
 
-        dialog.Loaded += async (_, _) =>
+        async Task LoadMembersAsync()
         {
             var res = await UchatClientService.Instance.GetGroupMembersAsync(chatId);
             if (!res.Success || res.Members is null)
@@ -829,6 +891,9 @@ public partial class ChatWindow
 
             bool currentUserIsAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
             int? currentUserId = UchatClientService.Instance.CurrentUserId;
+
+            addBtn.Visibility = currentUserIsAdmin ? Visibility.Visible : Visibility.Collapsed;
+            membersList.Items.Clear();
             foreach (var m in res.Members)
             {
                 var row = new Border
@@ -918,21 +983,66 @@ public partial class ChatWindow
                 };
                 rightStack.Children.Add(dateBlock);
 
-                if (currentUserIsAdmin && m.UserId != currentUserId)
+                if (currentUserIsAdmin && m.UserId != currentUserId && !isAdmin)
                 {
                     var member = m;
                     var rowBorder = row;
+                    var makeRoleLabel = chat.Type == "Study group" ? "Make Teacher" : "Make Admin";
+
+                    var makeAdminBtn = new System.Windows.Controls.Button
+                    {
+                        Content = makeRoleLabel,
+                        FontSize = 12,
+                        Padding = new Thickness(8, 5, 8, 5),
+                        Margin = new Thickness(10, 0, 0, 0),
+                        Background = DialogBrush("Brush3B141E", "#3B141E"),
+                        Foreground = Brushes.White,
+                        BorderBrush = DialogBrush("Brush990038", "#990038"),
+                        BorderThickness = new Thickness(1),
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+
                     var removeBtn = new System.Windows.Controls.Button
                     {
                         Content = "Remove",
                         FontSize = 12,
-                        Padding = new Thickness(8, 3, 8, 3),
-                        Margin = new Thickness(10, 0, 0, 0),
-                        Background = DialogBrush("Brush3B1F2B", "#3B1F2B"),
-                        Foreground = DialogBrush("BrushF87171", "#F87171"),
+                        Padding = new Thickness(8, 5, 8, 5),
+                        Margin = new Thickness(6, 0, 0, 0),
+                        Background = DialogBrush("Brush501F2B", "#501F2B"),
+                        Foreground = DialogBrush("BrushFF7171", "#FF7171"),
                         BorderThickness = new Thickness(0),
                         Cursor = System.Windows.Input.Cursors.Hand,
                         VerticalAlignment = VerticalAlignment.Center
+                    };
+
+                    makeAdminBtn.Click += async (_, _) =>
+                    {
+                        var newRoleLabel = GetRoleDisplayName("Admin", chat.Type);
+                        if (!ConfirmMakeAdminDialog(member.Username, chat.Name, newRoleLabel))
+                            return;
+                        makeAdminBtn.IsEnabled = false;
+                        removeBtn.IsEnabled = false;
+
+                        var roleRes = await UchatClientService.Instance.UpdateMemberRoleAsync(chat.Id, member.UserId, "Admin");
+                        if (!roleRes.Success)
+                        {
+                            makeAdminBtn.IsEnabled = true;
+                            removeBtn.IsEnabled = true;
+                            ShowError(roleRes.Error ?? "Failed to update role.");
+                            return;
+                        }
+
+                        var newLabel = GetRoleDisplayName("Admin", chat.Type);
+                        roleText.Text = newLabel;
+                        roleText.Foreground = Brushes.White;
+                        roleText.FontWeight = FontWeights.SemiBold;
+                        roleBadge.Background = DialogBrush("Brush990038", "#990038");
+                        roleBadge.BorderThickness = new Thickness(0);
+
+                        rightStack.Children.Remove(makeAdminBtn);
+                        rightStack.Children.Remove(removeBtn);
+                        ShowCompactToast($"{member.Username} is now {newLabel}");
                     };
 
                     removeBtn.Click += async (_, _) =>
@@ -952,6 +1062,7 @@ public partial class ChatWindow
                         membersList.Items.Remove(rowBorder);
                     };
 
+                    rightStack.Children.Add(makeAdminBtn);
                     rightStack.Children.Add(removeBtn);
                 }
 
@@ -961,6 +1072,31 @@ public partial class ChatWindow
 
                 membersList.Items.Add(row);
             }
+        };
+
+        void OnRoleUpdated(MemberRoleUpdatedDto dto)
+        {
+            if (dto.ChatId != chatId)
+                return;
+
+            Dispatcher.InvokeAsync(async () =>
+            {
+                if (dto.TargetUserId == UchatClientService.Instance.CurrentUserId)
+                    chat.Role = dto.Role;
+
+                await LoadMembersAsync();
+            });
+        }
+
+        dialog.Loaded += async (_, _) =>
+        {
+            UchatClientService.Instance.MemberRoleUpdated += OnRoleUpdated;
+            await LoadMembersAsync();
+        };
+
+        dialog.Closed += (_, _) =>
+        {
+            UchatClientService.Instance.MemberRoleUpdated -= OnRoleUpdated;
         };
 
         dialog.ShowDialog();
