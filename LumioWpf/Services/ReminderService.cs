@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using LumioWpf.Views;
 using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Services;
@@ -57,7 +58,7 @@ public sealed class ReminderService : IDisposable
             if (DateTime.UtcNow - lastRefreshUtc >= RefreshInterval)
                 await RefreshAsync();
 
-            var messages = new List<string>();
+            var messages = new List<(string Title, string Text)>();
 
             if (CollectEventReminders(messages))
                 SectionAttention?.Invoke("Schedule");
@@ -104,12 +105,24 @@ public sealed class ReminderService : IDisposable
         {
             tasks = taskList;
 
-            bool hasNew = taskList.Any(t => t.IsAssigned && !t.Submitted && !knownTaskIds.Contains(t.Id));
+            var fresh = taskList
+                .Where(t => t.IsAssigned && !t.Submitted && !knownTaskIds.Contains(t.Id))
+                .ToList();
             foreach (var t in taskList)
                 knownTaskIds.Add(t.Id);
 
-            if (tasksLoaded && hasNew)
+            if (tasksLoaded && fresh.Count > 0)
+            {
                 SectionAttention?.Invoke("Tasks");
+
+                var lines = fresh.Select(t =>
+                {
+                    string subject = string.IsNullOrWhiteSpace(t.Subject) ? "" : $" ({t.Subject})";
+                    return ("New task", $"\"{t.Title}\"{subject}");
+                });
+
+                Show(lines.ToList());
+            }
 
             tasksLoaded = true;
         }
@@ -122,7 +135,7 @@ public sealed class ReminderService : IDisposable
             lastRefreshUtc = DateTime.UtcNow;
     }
 
-    private bool CollectEventReminders(List<string> messages)
+    private bool CollectEventReminders(List<(string Title, string Text)> messages)
     {
         bool any = false;
         var now = DateTime.Now;
@@ -138,7 +151,7 @@ public sealed class ReminderService : IDisposable
                 && fired.Add($"event-soon-{ev.Id}-{ev.StartUtc.Ticks}"))
             {
                 int minutes = Math.Max(1, (int)Math.Ceiling(untilStart.TotalMinutes));
-                messages.Add($"{Label(ev)} starts in {minutes} min ({start:HH:mm})");
+                messages.Add(("Upcoming event", $"{Label(ev)} starts in {minutes} min ({start:HH:mm})"));
                 any = true;
             }
             else if (untilStart <= TimeSpan.Zero
@@ -146,7 +159,7 @@ public sealed class ReminderService : IDisposable
                      && -untilStart <= TimeSpan.FromMinutes(StartGraceMinutes)
                      && fired.Add($"event-start-{ev.Id}-{ev.StartUtc.Ticks}"))
             {
-                messages.Add($"{Label(ev)} has started");
+                messages.Add(("Event started", $"{Label(ev)} has started"));
                 any = true;
             }
         }
@@ -154,7 +167,7 @@ public sealed class ReminderService : IDisposable
         return any;
     }
 
-    private bool CollectTaskReminders(List<string> messages)
+    private bool CollectTaskReminders(List<(string Title, string Text)> messages)
     {
         bool any = false;
         var today = DateTime.Today;
@@ -168,7 +181,7 @@ public sealed class ReminderService : IDisposable
                 continue;
 
             string subject = string.IsNullOrWhiteSpace(task.Subject) ? "" : $" ({task.Subject})";
-            messages.Add($"Task due today: \"{task.Title}\"{subject}");
+            messages.Add(("Task due today", $"\"{task.Title}\"{subject}"));
             any = true;
         }
 
@@ -180,22 +193,88 @@ public sealed class ReminderService : IDisposable
             ? $"Event \"{ev.Title}\""
             : $"Group event \"{ev.Title}\" ({ev.ChatTitle})";
 
-    private void Show(List<string> messages)
+    private void Show(List<(string Title, string Text)> messages)
     {
-        var window = new NotificationWindow(string.Join(Environment.NewLine, messages))
+        foreach (var (title, text) in messages)
         {
-            Topmost = true
-        };
+            NotificationLog.Add(NotificationKind.Study, $"{title}: {text}");
+            ShowToast(ownerProvider(), title, text);
+        }
+    }
 
-        var owner = ownerProvider();
+    public static void ShowNotice(Window? owner, string title, string text, NotificationKind kind)
+    {
+        NotificationLog.Add(kind, $"{title}: {text}");
+        ShowToast(owner, title, text);
+    }
+
+    public static async Task ShowAllAsync(Window? owner)
+    {
+        var client = UchatClientService.Instance;
+        var today = DateTime.Today;
+        var now = DateTime.Now;
+        var lines = new List<string>();
+
+        var eventsRes = await client.GetEventsAsync(ToUtc(today), ToUtc(today.AddDays(7)));
+        if (eventsRes.Success && eventsRes.Events is { } eventList)
+        {
+            foreach (var ev in eventList.OrderBy(e => e.StartUtc))
+            {
+                var start = ev.StartUtc.ToLocalTime();
+                var end = ev.EndUtc.ToLocalTime();
+
+                if (end <= now)
+                    continue;
+
+                string when = start.Date == today ? $"{start:HH:mm}" : $"{start:dd.MM HH:mm}";
+                lines.Add(start <= now
+                    ? $"{Label(ev)} has started"
+                    : $"{Label(ev)} starts at {when}");
+            }
+        }
+
+        var tasksRes = await client.GetTasksAsync();
+        if (tasksRes.Success && tasksRes.Tasks is { } taskList)
+        {
+            foreach (var task in taskList.OrderBy(t => t.DueDate))
+            {
+                if (task.Submitted || task.DueDate.Date < today || task.DueDate.Date > today.AddDays(7))
+                    continue;
+
+                string subject = string.IsNullOrWhiteSpace(task.Subject) ? "" : $" ({task.Subject})";
+                string due = task.DueDate.Date == today ? "Task due today" : $"Task due {task.DueDate:dd.MM}";
+                lines.Add($"{due}: \"{task.Title}\"{subject}");
+            }
+        }
+
+        const int maxLines = 8;
+        if (lines.Count > maxLines)
+        {
+            int rest = lines.Count - maxLines;
+            lines = lines.Take(maxLines).ToList();
+            lines.Add($"...and {rest} more");
+        }
+
+        if (lines.Count == 0)
+            lines.Add("No reminders");
+
+        ShowToast(owner, "Reminders", string.Join(Environment.NewLine, lines));
+    }
+
+    private static void ShowToast(Window? owner, string title, string text)
+    {
         if (owner is { IsLoaded: true, WindowState: not WindowState.Minimized })
         {
-            window.Owner = owner;
+            LumioToast.Show(owner, title, text);
+            return;
         }
-        else
+
+        var window = new NotificationWindow($"{title}{Environment.NewLine}{text}")
         {
-            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        }
+            Topmost = true,
+            ShowActivated = false,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
 
         window.Show();
     }

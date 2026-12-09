@@ -62,6 +62,7 @@ public partial class ChatWindow : FluentWindow
         {
             ShowSection(StartOnHome ? "Home" : "Chats");
             InitializeBadges();
+            InitializeNotificationCenter();
             StartReminders();
             await LoadChatsAsync();
         };
@@ -372,6 +373,21 @@ public partial class ChatWindow : FluentWindow
             {
                 chat.UnreadCount++;
                 UpdateUnreadBadges();
+            }
+
+            if (!isMine && !(isChatVisible && IsActive))
+            {
+                string body = string.IsNullOrWhiteSpace(dto.Text)
+                    ? (string.IsNullOrWhiteSpace(dto.AttachmentName) ? "New message" : dto.AttachmentName)
+                    : dto.Text.Trim();
+                if (body.Length > 80)
+                    body = body[..80] + "...";
+
+                string from = string.Equals(chat.Type, "Private", StringComparison.OrdinalIgnoreCase)
+                    ? dto.Sender
+                    : $"{dto.Sender} ({chat.Name})";
+
+                ReminderService.ShowNotice(this, from, body, NotificationKind.Message);
             }
         });
 

@@ -10,6 +10,8 @@ namespace LumioWpf.Views;
 
 public static class LumioToast
 {
+    private static readonly System.Collections.Generic.List<Window> open = new();
+
     public static void Show(Window? owner, string title, string message)
     {
         if (owner == null)
@@ -18,8 +20,11 @@ public static class LumioToast
         var toast = new Window
         {
             Owner = owner,
-            Width = 360,
-            SizeToContent = SizeToContent.Height,
+            Style = null,
+            MinWidth = 240,
+            MaxWidth = 420,
+            MinHeight = 0,
+            SizeToContent = SizeToContent.WidthAndHeight,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             AllowsTransparency = true,
@@ -88,6 +93,8 @@ public static class LumioToast
             Padding = new Thickness(18),
             BorderThickness = new Thickness(1),
             Child = grid,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
             Cursor = System.Windows.Input.Cursors.Hand
         };
 
@@ -111,12 +118,34 @@ public static class LumioToast
         };
 
         border.MouseLeftButtonDown += (_, _) => toast.Close();
-        toast.Closed += (_, _) => timer.Stop();
+        toast.Closed += (_, _) =>
+        {
+            timer.Stop();
+            open.Remove(toast);
+        };
 
         toast.Loaded += (_, _) =>
         {
-            toast.Left = owner.Left + owner.ActualWidth - toast.ActualWidth - 24;
-            toast.Top = owner.Top + owner.ActualHeight - toast.ActualHeight - 24;
+            var source = PresentationSource.FromVisual(owner);
+            var corner = new Point(owner.ActualWidth, owner.ActualHeight);
+
+            if (source?.CompositionTarget != null)
+            {
+                var screen = owner.PointToScreen(corner);
+                corner = source.CompositionTarget.TransformFromDevice.Transform(screen);
+            }
+            else
+            {
+                corner = new Point(owner.Left + owner.ActualWidth, owner.Top + owner.ActualHeight);
+            }
+
+            double lift = 0;
+            foreach (var other in open)
+                lift += other.ActualHeight + 10;
+
+            toast.Left = corner.X - toast.ActualWidth - 24;
+            toast.Top = corner.Y - toast.ActualHeight - 24 - lift;
+            open.Add(toast);
             timer.Start();
         };
 

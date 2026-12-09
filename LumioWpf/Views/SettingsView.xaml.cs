@@ -93,19 +93,13 @@ public partial class SettingsView : UserControl
             window.RefreshThemeIndicator();
     }
 
-    private void PreviewNotification_Click(object sender, RoutedEventArgs e)
+    private async void PreviewNotification_Click(object sender, RoutedEventArgs e)
     {
-        LumioToast.Show(
-            Window.GetWindow(this),
-            "New message",
-            "This is a notification preview.");
+        await Services.ReminderService.ShowAllAsync(Window.GetWindow(this));
     }
 
-    private void PreviewReminder_Click(object sender, RoutedEventArgs e)
+    private async void PreviewReminder_Click(object sender, RoutedEventArgs e)
     {
-        LumioToast.Show(
-            Window.GetWindow(this),
-            "Upcoming event",
-            "This is a reminder preview.");
+        await Services.ReminderService.ShowAllAsync(Window.GetWindow(this));
     }
 }
