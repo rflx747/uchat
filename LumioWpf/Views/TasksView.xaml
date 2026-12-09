@@ -155,6 +155,22 @@
                         </StackPanel>
                     </RadioButton>
 
+                    <RadioButton x:Name="AssignedButton"
+                             Style="{StaticResource TaskCategoryStyle}"
+                             GroupName="TaskCategories"
+                             Tag="Assigned"
+                             Checked="Category_Checked"
+                             Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ClipboardTask24"
+                                       FontSize="20"
+                                       Margin="0,0,12,0"/>
+                        <TextBlock Text="Assigned"
+                                   FontSize="16"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+
                 </StackPanel>
             </Border>
 

@@ -8,7 +8,9 @@ public sealed record TaskItemDto(
     DateTime DueDate,
     bool Submitted,
     string Attachment,
-    bool IsAssigned = false);
+    bool IsAssigned = false,
+    string ReviewStatus = "",
+    string? ReviewComment = null);
 
 public sealed record GetTasksRequestDto();
 
@@ -77,3 +79,44 @@ public sealed record DownloadTaskFileResponseDto(
     string? Error = null,
     string? FileName = null,
     string? Base64Data = null);
+
+public sealed record AssignedSubmissionDto(
+    int TaskId,
+    int StudentUserId,
+    string StudentName,
+    bool Submitted,
+    string ReviewStatus,
+    string? ReviewComment,
+    string Attachment,
+    DateTime? SubmittedAtUtc);
+
+public sealed record AssignedTaskGroupDto(
+    string AssignmentKey,
+    int? ChatId,
+    string GroupName,
+    string Title,
+    string Subject,
+    string Description,
+    DateTime DueDate,
+    DateTime CreatedAtUtc,
+    int TotalCount,
+    int SubmittedCount,
+    int AcceptedCount,
+    int ReturnedCount,
+    List<AssignedSubmissionDto> Submissions);
+
+public sealed record GetAssignedTasksResponseDto(
+    bool Success,
+    string? Error = null,
+    bool CanManageTasks = false,
+    List<AssignedTaskGroupDto>? Groups = null);
+
+public sealed record ReviewTaskRequestDto(
+    int TaskId,
+    bool Accept,
+    string? Comment = null);
+
+public sealed record ReviewTaskResponseDto(
+    bool Success,
+    string? Error = null,
+    AssignedSubmissionDto? Submission = null);

@@ -21,6 +21,7 @@ public partial class TasksView : UserControl
     public TasksView()
     {
         InitializeComponent();
+        InitializeTaskRealtime();
         ActiveButton.IsChecked = true;
 
 
@@ -38,6 +39,8 @@ public partial class TasksView : UserControl
         public bool Submitted { get; set; }
         public string Attachment { get; set; } = "";
         public bool IsAssigned { get; set; }
+        public string ReviewStatus { get; set; } = "";
+        public string? ReviewComment { get; set; }
 
         public string Status => Submitted
             ? "Submitted"
@@ -54,7 +57,9 @@ public partial class TasksView : UserControl
             DueDate = DateTime.SpecifyKind(dto.DueDate.Date, DateTimeKind.Unspecified),
             Submitted = dto.Submitted,
             Attachment = dto.Attachment,
-            IsAssigned = dto.IsAssigned
+            IsAssigned = dto.IsAssigned,
+            ReviewStatus = dto.ReviewStatus,
+            ReviewComment = dto.ReviewComment
         };
     }
 
@@ -74,6 +79,8 @@ public partial class TasksView : UserControl
             foreach (var dto in res.Tasks)
                 tasks.Add(TaskItem.FromDto(dto));
 
+            await LoadAssignedTasksAsync();
+
             RefreshTasks();
         }
         finally
@@ -88,6 +95,14 @@ public partial class TasksView : UserControl
         {
             category = button.Tag?.ToString() ?? "Active";
             RefreshTasks();
+
+            if (IsLoaded)
+            {
+                if (category == "Assigned")
+                    _ = ReloadAssignedAndRefreshAsync();
+                else
+                    _ = LoadTasksAsync();
+            }
         }
     }
 
@@ -100,6 +115,12 @@ public partial class TasksView : UserControl
         EmptyTasksText.Text = $"No {category.ToLowerInvariant()} tasks";
 
         TaskCards.Children.Clear();
+
+        if (category == "Assigned")
+        {
+            RenderAssignedTasks();
+            return;
+        }
 
         var visible = tasks
             .Where(t => t.Status == category)
@@ -177,6 +198,9 @@ public partial class TasksView : UserControl
         panel.Children.Add(title);
         panel.Children.Add(Text(task.Subject, 13, true));
         panel.Children.Add(Text(task.Description));
+
+        if (!string.IsNullOrWhiteSpace(task.ReviewStatus))
+       panel.Children.Add(CreateReviewBadge(task.Submitted, task.ReviewStatus));
 
         var footer = new DockPanel
         {
@@ -403,6 +427,12 @@ public partial class TasksView : UserControl
         if (task.IsAssigned)
             panel.Children.Add(Text("Assigned task (read-only)", 13, true));
 
+        if (!string.IsNullOrWhiteSpace(task.ReviewStatus))
+       panel.Children.Add(CreateReviewBadge(task.Submitted, task.ReviewStatus));
+
+        if (!string.IsNullOrWhiteSpace(task.ReviewComment))
+            panel.Children.Add(Text($"Comment: {task.ReviewComment}", 13, true));
+
        var attachment = Text(
             string.IsNullOrEmpty(task.Attachment)
                 ? "No file attached"
@@ -618,6 +648,8 @@ public partial class TasksView : UserControl
 
             task.Submitted = res.Task.Submitted;
             task.Attachment = res.Task.Attachment;
+            task.ReviewStatus = res.Task.ReviewStatus;
+            task.ReviewComment = res.Task.ReviewComment;
             dialog.Close();
             RefreshTasks();
         };

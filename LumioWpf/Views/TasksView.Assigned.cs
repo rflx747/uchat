@@ -1,0 +1,422 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using LumioWpf.Services;
+using Uchat.Shared.Contracts;
+
+namespace LumioWpf.Views;
+
+public partial class TasksView
+{
+    private readonly List<AssignedTaskGroupDto> _assignedGroups = new();
+    private bool _canManageAssigned;
+    private bool _realtimeSubscribed;
+    private Action? _refreshOpenReviewDialog;
+
+    private void InitializeTaskRealtime()
+    {
+        Loaded += (_, _) =>
+        {
+            if (_realtimeSubscribed)
+                return;
+
+            UchatClientService.Instance.TasksUpdated += OnTasksUpdatedFromServer;
+            _realtimeSubscribed = true;
+        };
+
+        Unloaded += (_, _) =>
+        {
+            if (!_realtimeSubscribed)
+                return;
+
+            UchatClientService.Instance.TasksUpdated -= OnTasksUpdatedFromServer;
+            _realtimeSubscribed = false;
+        };
+    }
+
+    private void OnTasksUpdatedFromServer()
+    {
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            if (!IsLoaded)
+                return;
+
+            await LoadTasksAsync();
+            _refreshOpenReviewDialog?.Invoke();
+        });
+    }
+
+    private async Task LoadAssignedTasksAsync()
+    {
+        var res = await UchatClientService.Instance.GetAssignedTasksAsync();
+        if (!res.Success)
+            return;
+
+        _assignedGroups.Clear();
+        if (res.Groups is not null)
+            _assignedGroups.AddRange(res.Groups);
+
+        _canManageAssigned = res.CanManageTasks;
+
+        if (AssignedButton is not null)
+            AssignedButton.Visibility = _canManageAssigned
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        if (!_canManageAssigned && category == "Assigned")
+        {
+            category = "Active";
+            if (ActiveButton is not null)
+                ActiveButton.IsChecked = true;
+        }
+    }
+
+    private async Task ReloadAssignedAndRefreshAsync()
+    {
+        await LoadAssignedTasksAsync();
+        if (category == "Assigned")
+            RefreshTasks();
+    }
+
+    private void RenderAssignedTasks()
+    {
+        EmptyTasksPanel.Visibility = _assignedGroups.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        foreach (var group in _assignedGroups)
+            TaskCards.Children.Add(CreateAssignedCard(group));
+    }
+
+    private Border CreateAssignedCard(AssignedTaskGroupDto group)
+    {
+        var panel = new StackPanel();
+
+        var title = Text(group.Title, 18);
+        title.FontWeight = FontWeights.SemiBold;
+
+        var subtitle = !string.IsNullOrWhiteSpace(group.GroupName) &&
+                       !string.Equals(group.GroupName, group.Subject, StringComparison.OrdinalIgnoreCase)
+            ? $"{group.GroupName}  •  {group.Subject}"
+            : group.Subject;
+
+        panel.Children.Add(title);
+        panel.Children.Add(Text(subtitle, 13, true));
+
+        if (!string.IsNullOrWhiteSpace(group.Description))
+            panel.Children.Add(Text(group.Description));
+
+        var statsText = $"Submitted: {group.SubmittedCount} / {group.TotalCount}   •   Accepted: {group.AcceptedCount}";
+        if (group.ReturnedCount > 0)
+            statsText += $"   •   Returned: {group.ReturnedCount}";
+
+        var stats = Text(statsText, 13);
+        stats.FontWeight = FontWeights.SemiBold;
+        stats.Margin = new Thickness(0, 6, 0, 4);
+        panel.Children.Add(stats);
+
+        var footer = new DockPanel
+        {
+            Margin = new Thickness(0, 10, 0, 0)
+        };
+
+        var review = ActionButton("Review", true);
+        review.Click += (_, _) => OpenReviewDialog(group.AssignmentKey);
+
+        DockPanel.SetDock(review, Dock.Right);
+        footer.Children.Add(review);
+
+        var date = Text($"Due: {group.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}", 13, true);
+        date.VerticalAlignment = VerticalAlignment.Center;
+        footer.Children.Add(date);
+
+        panel.Children.Add(footer);
+
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(18),
+            Margin = new Thickness(0, 0, 0, 14),
+            Child = panel
+        };
+
+        card.SetResourceReference(Border.BackgroundProperty, "Brush3B101B");
+        card.SetResourceReference(Border.BorderBrushProperty, "Brush4E182B");
+
+        return card;
+    }
+
+    private TextBlock CreateReviewBadge(bool submitted, string reviewStatus)
+    {
+        if (string.Equals(reviewStatus, "Accepted", StringComparison.OrdinalIgnoreCase))
+        {
+            var tb = Text("Accepted", 12);
+            tb.FontWeight = FontWeights.SemiBold;
+            tb.Foreground = new SolidColorBrush(Color.FromRgb(52, 179, 123));
+            return tb;
+        }
+
+        if (string.Equals(reviewStatus, "Returned", StringComparison.OrdinalIgnoreCase))
+        {
+            var tb = Text("Returned", 12);
+            tb.FontWeight = FontWeights.SemiBold;
+            tb.Foreground = new SolidColorBrush(Color.FromRgb(232, 93, 111));
+            return tb;
+        }
+
+        if (submitted || string.Equals(reviewStatus, "Pending", StringComparison.OrdinalIgnoreCase))
+        {
+            var tb = Text("Pending review", 12);
+            tb.FontWeight = FontWeights.SemiBold;
+            tb.Foreground = new SolidColorBrush(Color.FromRgb(229, 160, 53));
+            return tb;
+        }
+
+        return Text("Not submitted", 12, true);
+    }
+
+    private void OpenReviewDialog(string assignmentKey)
+    {
+        var initialGroup = _assignedGroups.FirstOrDefault(g => g.AssignmentKey == assignmentKey);
+        if (initialGroup is null)
+            return;
+
+        var dialog = CreateDialog(initialGroup.Title, out var panel);
+        dialog.Width = 560;
+
+        var meta = !string.IsNullOrWhiteSpace(initialGroup.GroupName) &&
+                   !string.Equals(initialGroup.GroupName, initialGroup.Subject, StringComparison.OrdinalIgnoreCase)
+            ? $"{initialGroup.GroupName}  •  {initialGroup.Subject}"
+            : initialGroup.Subject;
+
+        panel.Children.Add(Text(meta, 14, true));
+
+        if (!string.IsNullOrWhiteSpace(initialGroup.Description))
+            panel.Children.Add(Text(initialGroup.Description));
+
+        panel.Children.Add(Text(
+            $"Due: {initialGroup.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}",
+            13,
+            true));
+
+        var summaryText = Text("", 13);
+        summaryText.FontWeight = FontWeights.SemiBold;
+        summaryText.Margin = new Thickness(0, 6, 0, 8);
+        panel.Children.Add(summaryText);
+
+        var error = Text("");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
+        panel.Children.Add(error);
+
+        var submissionsPanel = new StackPanel
+        {
+            Margin = new Thickness(0, 4, 0, 8)
+        };
+        panel.Children.Add(submissionsPanel);
+
+        void RebuildSubmissions()
+        {
+            var group = _assignedGroups.FirstOrDefault(g => g.AssignmentKey == assignmentKey);
+            if (group is null)
+                return;
+
+            var summary = $"Submitted: {group.SubmittedCount} / {group.TotalCount}   •   Accepted: {group.AcceptedCount}";
+            if (group.ReturnedCount > 0)
+                summary += $"   •   Returned: {group.ReturnedCount}";
+            summaryText.Text = summary;
+
+            submissionsPanel.Children.Clear();
+
+            if (group.Submissions.Count == 0)
+            {
+                submissionsPanel.Children.Add(Text("No students assigned.", 13, true));
+                return;
+            }
+
+            foreach (var sub in group.Submissions)
+            {
+                var itemPanel = new StackPanel();
+
+                var header = new DockPanel();
+                var badge = CreateReviewBadge(sub.Submitted, sub.ReviewStatus);
+                badge.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(badge, Dock.Right);
+                header.Children.Add(badge);
+
+                var studentName = Text(sub.StudentName, 15);
+                studentName.FontWeight = FontWeights.SemiBold;
+                header.Children.Add(studentName);
+                itemPanel.Children.Add(header);
+
+                if (sub.SubmittedAtUtc is DateTime submittedAt)
+                {
+                    itemPanel.Children.Add(Text(
+                        $"Submitted: {submittedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB"))}",
+                        12,
+                        true));
+                }
+
+                if (!string.IsNullOrWhiteSpace(sub.Attachment))
+                {
+                    var fileRow = new DockPanel
+                    {
+                        Margin = new Thickness(0, 6, 0, 4)
+                    };
+
+                    var openBtn = ActionButton("Open file");
+                    openBtn.Height = 30;
+                    openBtn.Margin = new Thickness(8, 0, 0, 0);
+                    openBtn.Click += async (_, _) =>
+                    {
+                        openBtn.IsEnabled = false;
+                        await OpenSubmissionFileAsync(sub.TaskId, sub.Attachment, error);
+                        openBtn.IsEnabled = true;
+                    };
+
+                    DockPanel.SetDock(openBtn, Dock.Right);
+                    fileRow.Children.Add(openBtn);
+
+                    var fileName = Text(Path.GetFileName(sub.Attachment), 13, true);
+                    fileName.VerticalAlignment = VerticalAlignment.Center;
+                    fileRow.Children.Add(fileName);
+
+                    itemPanel.Children.Add(fileRow);
+                }
+                else if (sub.Submitted)
+                {
+                    itemPanel.Children.Add(Text("No file attached", 12, true));
+                }
+
+                if (!string.IsNullOrWhiteSpace(sub.ReviewComment))
+                    itemPanel.Children.Add(Text($"Last comment: {sub.ReviewComment}", 12, true));
+
+                if (sub.Submitted)
+                {
+                    itemPanel.Children.Add(Text("Comment (optional)", 12, true));
+
+                    var commentBox = new TextBox
+                    {
+                        Text = sub.ReviewComment ?? "",
+                        Height = 34,
+                        Padding = new Thickness(10, 0, 10, 0),
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, 8)
+                    };
+                    ApplyTheme(commentBox);
+                    itemPanel.Children.Add(commentBox);
+
+                    var actions = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right
+                    };
+
+                    var returnBtn = ActionButton("Return");
+                    returnBtn.Height = 32;
+
+                    var acceptBtn = ActionButton("Accept", true);
+                    acceptBtn.Height = 32;
+                    acceptBtn.IsEnabled = !string.Equals(sub.ReviewStatus, "Accepted", StringComparison.OrdinalIgnoreCase);
+
+                    async Task SubmitReviewAsync(bool accept)
+                    {
+                        error.Text = "";
+                        returnBtn.IsEnabled = false;
+                        acceptBtn.IsEnabled = false;
+
+                        var res = await UchatClientService.Instance.ReviewTaskAsync(
+                            sub.TaskId,
+                            accept,
+                            commentBox.Text);
+
+                        if (!res.Success)
+                        {
+                            error.Text = res.Error ?? "Failed to save review.";
+                            returnBtn.IsEnabled = true;
+                            acceptBtn.IsEnabled = !string.Equals(sub.ReviewStatus, "Accepted", StringComparison.OrdinalIgnoreCase);
+                            return;
+                        }
+
+                        await LoadAssignedTasksAsync();
+                        RefreshTasks();
+                        RebuildSubmissions();
+                    }
+
+                    returnBtn.Click += async (_, _) => await SubmitReviewAsync(false);
+                    acceptBtn.Click += async (_, _) => await SubmitReviewAsync(true);
+
+                    actions.Children.Add(returnBtn);
+                    actions.Children.Add(acceptBtn);
+                    itemPanel.Children.Add(actions);
+                }
+
+                var subCard = new Border
+                {
+                    CornerRadius = new CornerRadius(10),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(14),
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Child = itemPanel
+                };
+
+                subCard.SetResourceReference(Border.BackgroundProperty, "Brush3B101B");
+                subCard.SetResourceReference(Border.BorderBrushProperty, "Brush4E182B");
+
+                submissionsPanel.Children.Add(subCard);
+            }
+        }
+
+        RebuildSubmissions();
+
+        var footerRow = ButtonRow(panel);
+        var close = ActionButton("Close");
+        close.IsCancel = true;
+        footerRow.Children.Add(close);
+
+        Action rebuildAction = RebuildSubmissions;
+        _refreshOpenReviewDialog = rebuildAction;
+        dialog.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_refreshOpenReviewDialog, rebuildAction))
+                _refreshOpenReviewDialog = null;
+        };
+
+        dialog.ShowDialog();
+    }
+
+    private static async Task OpenSubmissionFileAsync(int taskId, string attachmentName, TextBlock error)
+    {
+        error.Text = "";
+        try
+        {
+            var res = await UchatClientService.Instance.DownloadTaskFileAsync(taskId);
+            if (!res.Success || string.IsNullOrWhiteSpace(res.Base64Data))
+            {
+                error.Text = res.Error ?? "Failed to download file.";
+                return;
+            }
+
+            var safeName = Path.GetFileName(res.FileName ?? attachmentName);
+            var tempDir = Path.Combine(Path.GetTempPath(), "Lumio", "tasks");
+            Directory.CreateDirectory(tempDir);
+
+            var localPath = Path.Combine(tempDir, $"{taskId}_{safeName}");
+            await File.WriteAllBytesAsync(localPath, Convert.FromBase64String(res.Base64Data));
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = localPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            error.Text = $"Cannot open file: {ex.Message}";
+        }
+    }
+}

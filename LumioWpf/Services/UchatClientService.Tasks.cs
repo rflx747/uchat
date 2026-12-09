@@ -9,6 +9,7 @@ namespace LumioWpf.Services;
 
 public sealed partial class UchatClientService
 {
+    public event Action? TasksUpdated;
     private TaskCompletionSource<GetTasksResponseDto>? _getTasksTcs;
     private TaskCompletionSource<CreateTaskResponseDto>? _createTaskTcs;
     private TaskCompletionSource<UpdateTaskResponseDto>? _updateTaskTcs;
@@ -16,6 +17,9 @@ public sealed partial class UchatClientService
     private TaskCompletionSource<SubmitTaskResponseDto>? _submitTaskTcs;
     private TaskCompletionSource<UploadTaskFileResponseDto>? _uploadTaskFileTcs;
     private TaskCompletionSource<DownloadTaskFileResponseDto>? _downloadTaskFileTcs;
+    private TaskCompletionSource<GetAssignedTasksResponseDto>? _getAssignedTasksTcs;
+    private TaskCompletionSource<ReviewTaskResponseDto>? _reviewTaskTcs;
+    
 
     private void TryHandleTaskPacket(Packet packet)
     {
@@ -55,6 +59,20 @@ public sealed partial class UchatClientService
                 if (packet.GetPayload<DownloadTaskFileResponseDto>() is { } downloadRes)
                     Interlocked.Exchange(ref _downloadTaskFileTcs, null)?.TrySetResult(downloadRes);
                 break;
+
+            case PacketType.GetAssignedTasksResponse:
+                if (packet.GetPayload<GetAssignedTasksResponseDto>() is { } assignedRes)
+                    Interlocked.Exchange(ref _getAssignedTasksTcs, null)?.TrySetResult(assignedRes);
+                break;
+
+            case PacketType.ReviewTaskResponse:
+                if (packet.GetPayload<ReviewTaskResponseDto>() is { } reviewRes)
+                    Interlocked.Exchange(ref _reviewTaskTcs, null)?.TrySetResult(reviewRes);
+                break;
+
+            case PacketType.TasksUpdated:
+                TasksUpdated?.Invoke();
+                break;
         }
     }
 
@@ -67,6 +85,8 @@ public sealed partial class UchatClientService
         Interlocked.Exchange(ref _submitTaskTcs, null)?.TrySetCanceled();
         Interlocked.Exchange(ref _uploadTaskFileTcs, null)?.TrySetCanceled();
         Interlocked.Exchange(ref _downloadTaskFileTcs, null)?.TrySetCanceled();
+        Interlocked.Exchange(ref _getAssignedTasksTcs, null)?.TrySetCanceled();
+        Interlocked.Exchange(ref _reviewTaskTcs, null)?.TrySetCanceled();
     }
 
     public async Task<GetTasksResponseDto> GetTasksAsync()
@@ -222,6 +242,50 @@ public sealed partial class UchatClientService
         catch
         {
             return new DownloadTaskFileResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<GetAssignedTasksResponseDto> GetAssignedTasksAsync()
+    {
+        var tcs = new TaskCompletionSource<GetAssignedTasksResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getAssignedTasksTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetAssignedTasksRequest, new { });
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getAssignedTasksTcs, null);
+            return new GetAssignedTasksResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch
+        {
+            return new GetAssignedTasksResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<ReviewTaskResponseDto> ReviewTaskAsync(int taskId, bool accept, string? comment = null)
+    {
+        var tcs = new TaskCompletionSource<ReviewTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _reviewTaskTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.ReviewTaskRequest, new ReviewTaskRequestDto(taskId, accept, comment));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _reviewTaskTcs, null);
+            return new ReviewTaskResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch
+        {
+            return new ReviewTaskResponseDto(false, "Server response timeout.");
         }
     }
 }

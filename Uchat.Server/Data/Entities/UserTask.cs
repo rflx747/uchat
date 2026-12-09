@@ -16,4 +16,10 @@ public class UserTask
     public string? AttachmentStoredName { get; set; }
     public long? AttachmentSize { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public int? ChatId { get; set; }
+    public string? AssignmentKey { get; set; }
+    public string ReviewStatus { get; set; } = string.Empty;
+    public string? ReviewComment { get; set; }
+    public DateTime? SubmittedAtUtc { get; set; }
 }

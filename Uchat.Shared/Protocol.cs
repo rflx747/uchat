@@ -85,6 +85,11 @@ public enum PacketType
     UploadTaskFileResponse,
     DownloadTaskFileRequest,
     DownloadTaskFileResponse,
+    GetAssignedTasksRequest,
+    GetAssignedTasksResponse,
+    ReviewTaskRequest,
+    ReviewTaskResponse,
+    TasksUpdated,
 }
 
 public class Packet

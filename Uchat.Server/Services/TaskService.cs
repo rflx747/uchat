@@ -91,10 +91,22 @@ public class TaskService
             }
             else
             {
-                // Regular group: Admin + галочка -> всей группе; иначе -> только себе
-                targetUserIds = isAdmin && dto.AssignToGroup
-                    ? members.Select(m => m.UserId).Distinct().ToList()
-                    : new List<int> { userId };
+                // Regular group: Admin + галочка -> всем остальным участникам; иначе -> только себе
+                if (isAdmin && dto.AssignToGroup)
+                {
+                    targetUserIds = members
+                        .Where(m => m.UserId != userId)
+                        .Select(m => m.UserId)
+                        .Distinct()
+                        .ToList();
+
+                    if (targetUserIds.Count == 0)
+                        return new CreateTaskResponseDto(false, "There are no other members in this group yet.", null);
+                }
+                else
+                {
+                    targetUserIds = new List<int> { userId };
+                }
             }
         }
         else
@@ -103,18 +115,27 @@ public class TaskService
         }
 
         var dueDate = NormalizeDate(dto.DueDate);
+
         var now = DateTime.UtcNow;
+        var assignmentKey = dto.ChatId.HasValue && targetUserIds.Any(id => id != userId)
+            ? Guid.NewGuid().ToString("N")
+            : null;
 
         var entities = targetUserIds.Select(targetId => new UserTask
         {
             UserId = targetId,
             CreatedByUserId = userId,
+            ChatId = dto.ChatId,
+            AssignmentKey = assignmentKey,
             Title = title,
             Subject = subject,
             Description = description,
             DueDate = dueDate,
             Submitted = false,
             Attachment = string.Empty,
+            ReviewStatus = string.Empty,
+            ReviewComment = null,
+            SubmittedAtUtc = null,
             CreatedAtUtc = now
         }).ToList();
 
@@ -221,7 +242,11 @@ public class TaskService
         if (entity is null)
             return new SubmitTaskResponseDto(false, "Task not found.", null);
 
+        bool isAssignedTask = entity.CreatedByUserId is not null && entity.CreatedByUserId != entity.UserId;
         entity.Submitted = true;
+        entity.ReviewStatus = isAssignedTask ? "Pending" : string.Empty;
+        entity.ReviewComment = null;
+        entity.SubmittedAtUtc = DateTime.UtcNow;
         if (!string.IsNullOrWhiteSpace(dto.Attachment))
             entity.Attachment = dto.Attachment.Trim();
 
@@ -265,8 +290,9 @@ public class TaskService
         NormalizeDate(t.DueDate),
         t.Submitted,
         t.Attachment,
-        t.CreatedByUserId is not null && t.CreatedByUserId != t.UserId);
-
+        t.CreatedByUserId is not null && t.CreatedByUserId != t.UserId,
+        t.ReviewStatus,
+        t.ReviewComment);
 
     public async Task<UploadTaskFileResponseDto> UploadTaskFileAsync(int userId, UploadTaskFileRequestDto dto)
     {
@@ -324,11 +350,26 @@ public class TaskService
     public async Task<DownloadTaskFileResponseDto> DownloadTaskFileAsync(int userId, DownloadTaskFileRequestDto dto)
     {
         await using var db = new AppDbContext();
-        var entity = await db.Tasks.FirstOrDefaultAsync(t =>
-            t.Id == dto.TaskId && (t.UserId == userId || t.CreatedByUserId == userId));
-
+        var entity = await db.Tasks.FirstOrDefaultAsync(t => t.Id == dto.TaskId);
         if (entity is null)
             return new DownloadTaskFileResponseDto(false, "Task not found or access denied.");
+
+        bool hasAccess = entity.UserId == userId || entity.CreatedByUserId == userId;
+        if (!hasAccess && entity.ChatId is int taskChatId)
+        {
+            var member = await db.ChatMembers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.ChatId == taskChatId && m.UserId == userId);
+
+            hasAccess = member is not null &&
+                string.Equals(member.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (!hasAccess)
+            return new DownloadTaskFileResponseDto(false, "Task not found or access denied.");
+
+        if (entity.UserId != userId && !entity.Submitted)
+            return new DownloadTaskFileResponseDto(false, "Student has not submitted this task yet.");   
 
         if (string.IsNullOrWhiteSpace(entity.AttachmentStoredName))
             return new DownloadTaskFileResponseDto(false, "File not found.");
@@ -359,5 +400,196 @@ public class TaskService
         var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", storedName);
         if (File.Exists(fullPath))
             File.Delete(fullPath);
+    }
+
+    public async Task<GetAssignedTasksResponseDto> GetAssignedTasksAsync(int userId)
+    {
+        await using var db = new AppDbContext();
+
+        var memberships = await db.ChatMembers
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .Select(m => new { m.ChatId, m.Role })
+            .ToListAsync();
+
+        var adminChatIds = memberships
+            .Where(m => string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.ChatId)
+            .ToHashSet();
+
+        if (adminChatIds.Count == 0)
+            return new GetAssignedTasksResponseDto(true, null, false, new List<AssignedTaskGroupDto>());
+
+        var rawTasks = await db.Tasks
+            .AsNoTracking()
+            .Include(t => t.User)
+            .Where(t =>
+                (t.ChatId != null && adminChatIds.Contains(t.ChatId.Value) &&
+                 t.CreatedByUserId != null && t.UserId != t.CreatedByUserId) ||
+                (t.ChatId == null && t.CreatedByUserId == userId && t.UserId != userId))
+            .OrderByDescending(t => t.CreatedAtUtc)
+            .ThenBy(t => t.Id)
+            .ToListAsync();
+
+        var chatIds = rawTasks
+            .Where(t => t.ChatId.HasValue)
+            .Select(t => t.ChatId!.Value)
+            .Distinct()
+            .ToList();
+
+        var chatNames = chatIds.Count == 0
+            ? new Dictionary<int, string>()
+            : await db.Chats
+                .AsNoTracking()
+                .Where(c => chatIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Title ?? string.Empty);
+
+        static string GetGroupKey(UserTask t) =>
+            !string.IsNullOrWhiteSpace(t.AssignmentKey)
+                ? t.AssignmentKey
+                : $"legacy:{t.CreatedByUserId}:{t.Title}:{t.Subject}:{t.DueDate:yyyyMMdd}:{t.CreatedAtUtc:yyyyMMddHHmmss}";
+
+        var groups = rawTasks
+            .GroupBy(GetGroupKey)
+            .Select(g =>
+            {
+                var first = g.First();
+                var groupName = first.ChatId is int cid && chatNames.TryGetValue(cid, out var cn)
+                    ? cn
+                    : first.Subject;
+
+                var submissions = g
+                    .Select(ToSubmissionDto)
+                    .OrderByDescending(s => s.Submitted)
+                    .ThenBy(s => s.ReviewStatus == "Pending" ? 0 : s.ReviewStatus == "Returned" ? 1 : s.ReviewStatus == "Accepted" ? 2 : 3)
+                    .ThenBy(s => s.StudentName, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                return new AssignedTaskGroupDto(
+                    g.Key,
+                    first.ChatId,
+                    groupName,
+                    first.Title,
+                    first.Subject,
+                    first.Description,
+                    NormalizeDate(first.DueDate),
+                    first.CreatedAtUtc,
+                    submissions.Count,
+                    submissions.Count(s => s.Submitted),
+                    submissions.Count(s => string.Equals(s.ReviewStatus, "Accepted", StringComparison.OrdinalIgnoreCase)),
+                    submissions.Count(s => string.Equals(s.ReviewStatus, "Returned", StringComparison.OrdinalIgnoreCase)),
+                    submissions);
+            })
+            .OrderByDescending(g => g.CreatedAtUtc)
+            .ToList();
+
+        bool canManage = adminChatIds.Count > 0 || groups.Count > 0;
+        return new GetAssignedTasksResponseDto(true, null, canManage, groups);
+    }
+
+    public async Task<ReviewTaskResponseDto> ReviewTaskAsync(int reviewerUserId, ReviewTaskRequestDto dto)
+    {
+        await using var db = new AppDbContext();
+
+        var entity = await db.Tasks
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.Id == dto.TaskId);
+
+        if (entity is null)
+            return new ReviewTaskResponseDto(false, "Task not found.");
+
+        bool canReview = entity.CreatedByUserId == reviewerUserId;
+        if (!canReview && entity.ChatId is int taskChatId)
+        {
+            var member = await db.ChatMembers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.ChatId == taskChatId && m.UserId == reviewerUserId);
+
+            canReview = member is not null &&
+                string.Equals(member.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (!canReview)
+            return new ReviewTaskResponseDto(false, "Only the task creator or group admin can review this task.");
+
+        if (!entity.Submitted)
+            return new ReviewTaskResponseDto(false, "Student has not submitted this task yet.");
+
+        var comment = string.IsNullOrWhiteSpace(dto.Comment) ? null : dto.Comment.Trim();
+        if (comment is not null && comment.Length > 500)
+            return new ReviewTaskResponseDto(false, "Comment is too long (max 500 characters).");
+
+        if (dto.Accept)
+        {
+            entity.Submitted = true;
+            entity.ReviewStatus = "Accepted";
+            entity.ReviewComment = comment;
+        }
+        else
+        {
+            entity.Submitted = false;
+            entity.ReviewStatus = "Returned";
+            entity.ReviewComment = comment;
+        }
+
+        await db.SaveChangesAsync();
+        return new ReviewTaskResponseDto(true, null, ToSubmissionDto(entity));
+    }
+
+    private static AssignedSubmissionDto ToSubmissionDto(UserTask t) => new(
+        t.Id,
+        t.UserId,
+        string.IsNullOrWhiteSpace(t.User?.Username) ? $"User #{t.UserId}" : t.User.Username,
+        t.Submitted,
+        t.ReviewStatus,
+        t.ReviewComment,
+        t.Submitted ? t.Attachment : string.Empty,
+        t.SubmittedAtUtc);
+
+    public async Task<List<int>> GetChatMemberIdsAsync(int chatId)
+    {
+        await using var db = new AppDbContext();
+        return await db.ChatMembers
+            .AsNoTracking()
+            .Where(m => m.ChatId == chatId)
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToListAsync();
+    }
+
+    public async Task<List<int>> GetTaskWatcherUserIdsAsync(int taskId, int excludeUserId)
+    {
+        await using var db = new AppDbContext();
+
+        var task = await db.Tasks
+            .AsNoTracking()
+            .Where(t => t.Id == taskId)
+            .Select(t => new { t.UserId, t.CreatedByUserId, t.ChatId })
+            .FirstOrDefaultAsync();
+
+        if (task is null)
+            return new List<int>();
+
+        var userIds = new HashSet<int> { task.UserId };
+        if (task.CreatedByUserId is int creatorId)
+            userIds.Add(creatorId);
+
+        if (task.ChatId is int chatId)
+        {
+            var members = await db.ChatMembers
+                .AsNoTracking()
+                .Where(m => m.ChatId == chatId)
+                .Select(m => new { m.UserId, m.Role })
+                .ToListAsync();
+
+            foreach (var m in members)
+            {
+                if (string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+                    userIds.Add(m.UserId);
+            }
+        }
+
+        userIds.Remove(excludeUserId);
+        return userIds.ToList();
     }
 }

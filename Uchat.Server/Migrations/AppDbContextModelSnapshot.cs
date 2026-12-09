@@ -206,6 +206,9 @@ namespace Uchat.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AssignmentKey")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Attachment")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -215,6 +218,9 @@ namespace Uchat.Server.Migrations
 
                     b.Property<string>("AttachmentStoredName")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("ChatId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
@@ -229,12 +235,22 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ReviewComment")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("Submitted")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Title")
                         .IsRequired()
