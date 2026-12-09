@@ -92,6 +92,10 @@ public enum PacketType
     TasksUpdated,
     DeleteAssignedTaskRequest,
     DeleteAssignedTaskResponse,
+    UpdateMemberRoleRequest,
+    UpdateMemberRoleResponse,
+    MemberRoleUpdated,
+    TypingStatus,
     }
 
 public class Packet

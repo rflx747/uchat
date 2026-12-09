@@ -16,6 +16,7 @@ public sealed partial class UchatClientService : IDisposable
     private Task? _readLoopTask;
     private int _disposed;
     private string? _sessionToken;
+    private TaskCompletionSource<UpdateMemberRoleResponseDto>? _updateMemberRoleTcs;
 
     public event Action<ChatCreatedDto>? ChatCreated;
     public event Action<NewMessageDto>? NewMessage;
@@ -29,6 +30,8 @@ public sealed partial class UchatClientService : IDisposable
     public event Action<string>? ServerNotice;
     public event Action? ConnectionLost;
     public event Action? Reconnected;
+    public event Action<MemberRoleUpdatedDto>? MemberRoleUpdated;
+    public event Action<TypingStatusDto>? TypingStatusReceived;
 
     private static readonly string TokenFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -475,10 +478,26 @@ public sealed partial class UchatClientService : IDisposable
                                 if (packet.GetPayload<MarkChatReadResponseDto>() is { } markReadRes)
                                     Interlocked.Exchange(ref _markChatReadTcs, null)?.TrySetResult(markReadRes);
                                 break;
-                        
-                                default:
-                                    TryHandleTaskPacket(packet);
+
+                            case PacketType.UpdateMemberRoleResponse:
+                            var res = packet.GetPayload<UpdateMemberRoleResponseDto>()
+                                ?? new UpdateMemberRoleResponseDto(false, "Invalid response.");
+                            Interlocked.Exchange(ref _updateMemberRoleTcs, null)?.TrySetResult(res);
+                            break;
+
+                            case PacketType.MemberRoleUpdated:
+                                if (packet.GetPayload<MemberRoleUpdatedDto>() is { } roleDto)
+                                MemberRoleUpdated?.Invoke(roleDto);
                                     break;
+                            
+                            case PacketType.TypingStatus:
+                            if (packet.GetPayload<TypingStatusDto>() is { } typingDto)
+                                TypingStatusReceived?.Invoke(typingDto);
+                            break;
+                                                
+                            default:
+                                TryHandleTaskPacket(packet);
+                                break;
                         }
                     }
                 }
@@ -510,6 +529,7 @@ public sealed partial class UchatClientService : IDisposable
             Interlocked.Exchange(ref _removeContactTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _markChatReadTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _updateMemberRoleTcs, null)?.TrySetCanceled();
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -1072,6 +1092,39 @@ public sealed partial class UchatClientService : IDisposable
         {
             return new RemoveGroupMemberResponseDto(false, "Server response timeout.");
         }
+    }
+
+    public async Task<UpdateMemberRoleResponseDto> UpdateMemberRoleAsync(int chatId, int targetUserId, string role)
+    {
+        var tcs = new TaskCompletionSource<UpdateMemberRoleResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _updateMemberRoleTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.UpdateMemberRoleRequest,
+            new UpdateMemberRoleRequestDto(chatId, targetUserId, role));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _updateMemberRoleTcs, null);
+            return new UpdateMemberRoleResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new UpdateMemberRoleResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public Task SendTypingStatusAsync(int chatId, bool isTyping)
+    {
+        var packet = Packet.Create(
+            PacketType.TypingStatus,
+            new TypingStatusDto(chatId, 0, "", isTyping));
+        return SendAsync(packet);
     }
 
     // ---- Календарь ----

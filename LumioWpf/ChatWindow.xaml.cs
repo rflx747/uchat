@@ -5,6 +5,7 @@ using System.Windows.Input;
 using LumioWpf.Services;
 using Uchat.Shared.Contracts;
 using Wpf.Ui.Controls;
+using System.Windows.Media;
 
 namespace LumioWpf;
 
@@ -47,13 +48,17 @@ public partial class ChatWindow : FluentWindow
         client.ConnectionLost += OnConnectionLost;
         client.Reconnected += OnReconnected;
         client.GroupRenamed += OnGroupRenamed;
+        client.MemberRoleUpdated += OnMemberRoleUpdated;
+        client.TypingStatusReceived += OnTypingStatusReceived;
         client.ChatDeleted += OnChatDeleted;
         client.GroupRoleUpdated += OnGroupRoleUpdated;
         client.UserStatusChanged += OnUserStatusChanged;
         client.UserUsernameChanged += OnUserUsernameChanged;
+        
 
         Closed += (_, _) =>
         {
+            DisposeTypingTimers();
             client.ChatCreated -= OnChatCreated;
             client.NewMessage -= OnNewMessage;
             client.MessageEdited -= OnMessageEdited;
@@ -62,6 +67,8 @@ public partial class ChatWindow : FluentWindow
             client.ConnectionLost -= OnConnectionLost;
             client.Reconnected -= OnReconnected;
             client.GroupRenamed -= OnGroupRenamed;
+            client.MemberRoleUpdated -= OnMemberRoleUpdated;
+            client.TypingStatusReceived -= OnTypingStatusReceived;
             client.ChatDeleted -= OnChatDeleted;
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
             client.UserStatusChanged -= OnUserStatusChanged;
@@ -315,6 +322,8 @@ public partial class ChatWindow : FluentWindow
     private void OnNewMessage(NewMessageDto dto) =>
         Dispatcher.InvokeAsync(() =>
         {
+            ClearTypingUser(dto.ChatId, dto.Sender);
+
             var me = UchatClientService.Instance.CurrentUsername;
             bool isMine = string.Equals(dto.Sender, me, StringComparison.OrdinalIgnoreCase);
 
@@ -574,6 +583,27 @@ public partial class ChatWindow : FluentWindow
                 RefreshChatInformation();
         });
 
+        private void OnMemberRoleUpdated(MemberRoleUpdatedDto dto)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (dto.TargetUserId != UchatClientService.Instance.CurrentUserId)
+                    return;
+
+                var chat = chats.FirstOrDefault(c => c.Id == dto.ChatId);
+                if (chat is null)
+                    return;
+
+                chat.Role = dto.Role;
+                RefreshChats();
+                if (ReferenceEquals(chat, selectedChat))
+                    RefreshChatInformation();
+
+                var roleLabel = GetRoleDisplayName(dto.Role, chat.Type);
+                ShowCompactToast($"You are now {roleLabel} in {chat.Name}");
+            });
+        }
+
     private void OnChatDeleted(ChatDeletedDto dto) =>
         Dispatcher.InvokeAsync(() => RemoveChatFromUi(dto.ChatId));
 
@@ -612,6 +642,7 @@ public partial class ChatWindow : FluentWindow
         if (!ReferenceEquals(selectedChat, chatEntry))
         {
             CancelEdit();
+            StopTypingForCurrentChat();
             ClearAttachment();
         }
 
@@ -676,6 +707,14 @@ public partial class ChatWindow : FluentWindow
         }
 
         bool isPrivate = selectedChat.Type == "Private";
+        if (selectedChat.ChatId is int activeChatId && TryGetTypingDisplayText(activeChatId, isPrivate, out var typingText))
+        {
+            ConversationOnlineDot.Visibility = Visibility.Collapsed;
+            ConversationStatus.Text = typingText;
+            ConversationStatus.Foreground = new SolidColorBrush(Color.FromRgb(60, 216, 118));
+            return;
+        }
+
         bool online = isPrivate && selectedChat.IsOnline;
 
         ConversationOnlineDot.Visibility = online
@@ -794,6 +833,8 @@ public partial class ChatWindow : FluentWindow
     {
         if (selectedChat?.ChatId is not int chatId)
             return;
+
+        StopTypingForCurrentChat();
 
         string text = MessageInput.Text.Trim();
 

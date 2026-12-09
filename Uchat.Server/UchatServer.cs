@@ -975,6 +975,67 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.UpdateMemberRoleRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(
+                            PacketType.UpdateMemberRoleResponse,
+                            new UpdateMemberRoleResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<UpdateMemberRoleRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(
+                            PacketType.UpdateMemberRoleResponse,
+                            new UpdateMemberRoleResponseDto(false, "Invalid request.")));
+                        continue;
+                    }
+
+                    var result = await chatService.UpdateMemberRoleAsync(userId, req);
+                    if (!result.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(
+                            PacketType.UpdateMemberRoleResponse,
+                            new UpdateMemberRoleResponseDto(false, result.Error)));
+                        continue;
+                    }
+
+                    var data = result.Value!; // если в ChatResult свойство называется Data — замени на result.Data!
+                    var dto = data.Dto;
+
+                    await session.SendSafeAsync(Packet.Create(
+                        PacketType.UpdateMemberRoleResponse,
+                        new UpdateMemberRoleResponseDto(true, null, dto.ChatId, dto.TargetUserId, dto.Role)));
+
+                    var push = Packet.Create(PacketType.MemberRoleUpdated, dto);
+                    await SendToUsersAsync(sessions, data.MemberIds, push);
+                    continue;
+                }
+
+                if (packet.Type == PacketType.TypingStatus)
+                {
+                    if (session.UserId is not int userId)
+                        continue;
+
+                    var req = packet.GetPayload<TypingStatusDto>();
+                    if (req is null || req.ChatId <= 0)
+                        continue;
+
+                    var targets = await chatService.GetTypingTargetsAsync(req.ChatId, userId);
+                    if (targets is null || targets.Value.RecipientIds.Length == 0)
+                        continue;
+
+                    var push = Packet.Create(
+                        PacketType.TypingStatus,
+                        new TypingStatusDto(req.ChatId, userId, targets.Value.Username, req.IsTyping));
+
+                    await SendToUsersAsync(sessions, targets.Value.RecipientIds, push);
+                    continue;
+                }
+
                 if (packet.Type == PacketType.GetContactsRequest)
                 {
                     var res = session.UserId is not int userId
