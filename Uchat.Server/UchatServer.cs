@@ -608,6 +608,37 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.DeleteAssignedTaskRequest)
+                {
+                    DeleteAssignedTaskResponseDto res;
+                    var notifyUserIds = new List<int>();
+
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DeleteAssignedTaskResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<DeleteAssignedTaskRequestDto>();
+                        if (req is null)
+                        {
+                            res = new DeleteAssignedTaskResponseDto(false, "Invalid request payload.");
+                        }
+                        else
+                        {
+                            (res, notifyUserIds) = await taskService.DeleteAssignedTaskAsync(userId, req);
+                        }
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteAssignedTaskResponse, res));
+
+                    if (res.Success && notifyUserIds.Count > 0)
+                    {
+                        await NotifyTasksUpdatedAsync(sessions, notifyUserIds);
+                    }
+                    continue;
+                }
+
                 if (packet.Type == PacketType.CreateChatRequest)
                 {
                     if (session.UserId is not int userId)

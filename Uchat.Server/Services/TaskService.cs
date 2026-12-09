@@ -592,4 +592,89 @@ public class TaskService
         userIds.Remove(excludeUserId);
         return userIds.ToList();
     }
+
+    public async Task<(DeleteAssignedTaskResponseDto Response, List<int> NotifyUserIds)> DeleteAssignedTaskAsync(
+        int userId,
+        DeleteAssignedTaskRequestDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.AssignmentKey))
+            return (new DeleteAssignedTaskResponseDto(false, "Invalid assignment key."), new List<int>());
+
+        await using var db = new AppDbContext();
+
+        var memberships = await db.ChatMembers
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .ToListAsync();
+
+        var adminChatIds = memberships
+            .Where(m => string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.ChatId)
+            .ToHashSet();
+
+        if (adminChatIds.Count == 0)
+            return (new DeleteAssignedTaskResponseDto(false, "Access denied."), new List<int>());
+
+        var candidateTasks = await db.Tasks
+            .Where(t =>
+                (t.ChatId.HasValue && adminChatIds.Contains(t.ChatId.Value)
+                    && t.CreatedByUserId != null && t.UserId != t.CreatedByUserId)
+                || (t.CreatedByUserId == userId && t.UserId != userId))
+            .ToListAsync();
+
+        static string GetGroupKey(UserTask t) =>
+            !string.IsNullOrWhiteSpace(t.AssignmentKey)
+                ? t.AssignmentKey
+                : $"legacy:{t.ChatId}:{t.CreatedByUserId}:{t.Title}:{t.Subject}:{t.DueDate:yyyyMMdd}:{t.CreatedAtUtc:yyyyMMddHHmmss}";
+
+        var key = dto.AssignmentKey.Trim();
+        var matchingTasks = candidateTasks
+            .Where(t => string.Equals(GetGroupKey(t), key, StringComparison.Ordinal))
+            .ToList();
+
+        if (matchingTasks.Count == 0)
+            return (new DeleteAssignedTaskResponseDto(false, "Assigned task not found or access denied."), new List<int>());
+
+        var notifyUserIds = new HashSet<int>();
+        var chatIds = new HashSet<int>();
+        var storedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var t in matchingTasks)
+        {
+            notifyUserIds.Add(t.UserId);
+            if (t.CreatedByUserId is int creatorId)
+                notifyUserIds.Add(creatorId);
+            if (t.ChatId is int cid)
+                chatIds.Add(cid);
+            if (!string.IsNullOrWhiteSpace(t.AttachmentStoredName))
+                storedFiles.Add(t.AttachmentStoredName);
+        }
+
+        if (chatIds.Count > 0)
+        {
+            var chatMembers = await db.ChatMembers
+                .AsNoTracking()
+                .Where(m => chatIds.Contains(m.ChatId))
+                .Select(m => new { m.UserId, m.Role })
+                .ToListAsync();
+
+            foreach (var m in chatMembers)
+            {
+                if (string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+                    notifyUserIds.Add(m.UserId);
+            }
+        }
+
+        notifyUserIds.Remove(userId);
+
+        db.Tasks.RemoveRange(matchingTasks);
+        await db.SaveChangesAsync();
+
+        foreach (var storedName in storedFiles)
+        {
+            await DeleteStoredFileIfUnusedAsync(db, storedName, 0);
+        }
+
+        return (new DeleteAssignedTaskResponseDto(true, null, matchingTasks.Count), notifyUserIds.ToList());
+    }
 }

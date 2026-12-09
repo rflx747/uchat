@@ -194,7 +194,9 @@
                FontWeight="Light"
                VerticalAlignment="Center"/>
 
-    <Button Style="{StaticResource TaskActionButtonStyle}" Content="+ Create task"
+    <Button x:Name="CreateTaskButton" 
+               Style="{StaticResource TaskActionButtonStyle}"
+               Content="+ Create task"
                HorizontalAlignment="Right"
                Height="38"
                Padding="16,0"
@@ -223,7 +225,8 @@
                                    HorizontalAlignment="Center"
                                    Margin="0,18,0,8"/>
 
-                        <TextBlock Text="Your assignments will appear here"
+                        <TextBlock x:Name="EmptyTasksSubText" 
+                                   Text="Your assignments will appear here"
                                    FontSize="14"
                                    Foreground="{DynamicResource BrushC6A4AD}"
                                    HorizontalAlignment="Center"/>

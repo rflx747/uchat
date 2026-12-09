@@ -114,6 +114,14 @@ public partial class TasksView : UserControl
         CategoryTitle.Text = $"{category} tasks";
         EmptyTasksText.Text = $"No {category.ToLowerInvariant()} tasks";
 
+        CreateTaskButton.Visibility = category == "Active"
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+        EmptyTasksSubText.Text = category == "Assigned"
+        ? "Create a task from a group chat to assign it to members"
+        : "Your assignments will appear here";
+
         TaskCards.Children.Clear();
 
         if (category == "Assigned")

@@ -120,3 +120,11 @@ public sealed record ReviewTaskResponseDto(
     bool Success,
     string? Error = null,
     AssignedSubmissionDto? Submission = null);
+
+public sealed record DeleteAssignedTaskRequestDto(
+    string AssignmentKey);
+
+public sealed record DeleteAssignedTaskResponseDto(
+    bool Success,
+    string? Error = null,
+    int DeletedCount = 0);

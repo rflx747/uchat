@@ -90,7 +90,9 @@ public enum PacketType
     ReviewTaskRequest,
     ReviewTaskResponse,
     TasksUpdated,
-}
+    DeleteAssignedTaskRequest,
+    DeleteAssignedTaskResponse,
+    }
 
 public class Packet
 {

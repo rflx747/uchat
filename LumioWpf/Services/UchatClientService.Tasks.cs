@@ -19,6 +19,7 @@ public sealed partial class UchatClientService
     private TaskCompletionSource<DownloadTaskFileResponseDto>? _downloadTaskFileTcs;
     private TaskCompletionSource<GetAssignedTasksResponseDto>? _getAssignedTasksTcs;
     private TaskCompletionSource<ReviewTaskResponseDto>? _reviewTaskTcs;
+    private TaskCompletionSource<DeleteAssignedTaskResponseDto>? _deleteAssignedTaskTcs;
     
 
     private void TryHandleTaskPacket(Packet packet)
@@ -73,6 +74,15 @@ public sealed partial class UchatClientService
             case PacketType.TasksUpdated:
                 TasksUpdated?.Invoke();
                 break;
+
+            case PacketType.DeleteAssignedTaskResponse:
+            {
+                var res = packet.GetPayload<DeleteAssignedTaskResponseDto>()
+                    ?? new DeleteAssignedTaskResponseDto(false, "Invalid response.");
+                _deleteAssignedTaskTcs?.TrySetResult(res);
+                _deleteAssignedTaskTcs = null;
+                break;
+            }
         }
     }
 
@@ -287,5 +297,18 @@ public sealed partial class UchatClientService
         {
             return new ReviewTaskResponseDto(false, "Server response timeout.");
         }
+    }
+
+    public Task<DeleteAssignedTaskResponseDto> DeleteAssignedTaskAsync(string assignmentKey)
+    {
+        var tcs = new TaskCompletionSource<DeleteAssignedTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _deleteAssignedTaskTcs = tcs;
+
+        var packet = Packet.Create(
+            PacketType.DeleteAssignedTaskRequest,
+            new DeleteAssignedTaskRequestDto(assignmentKey));
+
+        _ = SendAsync(packet);
+        return tcs.Task;
     }
 }

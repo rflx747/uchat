@@ -123,16 +123,27 @@ public partial class TasksView
             Margin = new Thickness(0, 10, 0, 0)
         };
 
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal
+        };
+
+        var deleteBtn = ActionButton("Delete");
+        deleteBtn.Margin = new Thickness(0, 0, 8, 0);
+        deleteBtn.Click += (_, _) => ConfirmAndDeleteAssignedTask(group);
+
         var review = ActionButton("Review", true);
         review.Click += (_, _) => OpenReviewDialog(group.AssignmentKey);
 
-        DockPanel.SetDock(review, Dock.Right);
-        footer.Children.Add(review);
+        actions.Children.Add(deleteBtn);
+        actions.Children.Add(review);
 
-        var date = Text($"Due: {group.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}", 13, true);
-        date.VerticalAlignment = VerticalAlignment.Center;
-        footer.Children.Add(date);
-
+        DockPanel.SetDock(actions, Dock.Right);
+        var due = Text($"Due {group.DueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-US"))}", 12, true);
+        due.VerticalAlignment = VerticalAlignment.Center;
+        footer.Children.Add(actions);
+        footer.Children.Add(due);
+        
         panel.Children.Add(footer);
 
         var card = new Border
@@ -148,6 +159,65 @@ public partial class TasksView
         card.SetResourceReference(Border.BorderBrushProperty, "Brush4E182B");
 
         return card;
+    }
+
+    private void ConfirmAndDeleteAssignedTask(AssignedTaskGroupDto group)
+    {
+        var dialog = CreateDialog("Delete assigned task", out var panel);
+
+        panel.Children.Add(Text(
+            $"Delete \"{group.Title}\" for all {group.TotalCount} assigned member(s)?",
+            14));
+
+        var note = Text("All student submissions and attached files for this task will be permanently removed.", 12, true);
+        note.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(note);
+
+        var error = Text("", 12);
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.Margin = new Thickness(0, 8, 0, 0);
+        panel.Children.Add(error);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+
+        var cancelBtn = ActionButton("Cancel");
+        cancelBtn.IsCancel = true;
+        cancelBtn.Margin = new Thickness(0, 0, 8, 0);
+        cancelBtn.Click += (_, _) => dialog.Close();
+
+        var confirmBtn = ActionButton("Delete", true);
+        confirmBtn.Background = new SolidColorBrush(Color.FromRgb(217, 72, 72));
+        confirmBtn.Foreground = Brushes.White;
+        confirmBtn.Click += async (_, _) =>
+        {
+            error.Text = "";
+            cancelBtn.IsEnabled = false;
+            confirmBtn.IsEnabled = false;
+
+            var res = await UchatClientService.Instance.DeleteAssignedTaskAsync(group.AssignmentKey);
+            if (!res.Success)
+            {
+                error.Text = res.Error ?? "Failed to delete assigned task.";
+                cancelBtn.IsEnabled = true;
+                confirmBtn.IsEnabled = true;
+                return;
+            }
+
+            dialog.Close();
+            await LoadAssignedTasksAsync();
+            RefreshTasks();
+        };
+
+        buttons.Children.Add(cancelBtn);
+        buttons.Children.Add(confirmBtn);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
     }
 
     private TextBlock CreateReviewBadge(bool submitted, string reviewStatus)
@@ -215,15 +285,27 @@ public partial class TasksView
 
         var submissionsPanel = new StackPanel
         {
-            Margin = new Thickness(0, 4, 0, 8)
+            Margin = new Thickness(0, 4, 4, 8)
         };
-        panel.Children.Add(submissionsPanel);
+
+        var submissionsScroll = new ScrollViewer
+        {
+            Content = submissionsPanel,
+            MaxHeight = 380,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
+        panel.Children.Add(submissionsScroll);
 
         void RebuildSubmissions()
         {
             var group = _assignedGroups.FirstOrDefault(g => g.AssignmentKey == assignmentKey);
             if (group is null)
+            {
+                dialog.Close();
                 return;
+            }
 
             var summary = $"Submitted: {group.SubmittedCount} / {group.TotalCount}   •   Accepted: {group.AcceptedCount}";
             if (group.ReturnedCount > 0)
