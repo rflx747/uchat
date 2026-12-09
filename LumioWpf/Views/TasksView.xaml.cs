@@ -21,6 +21,7 @@ public partial class TasksView : UserControl
     public TasksView()
     {
         InitializeComponent();
+        InitializeTaskRealtime();
         ActiveButton.IsChecked = true;
 
 
@@ -38,6 +39,8 @@ public partial class TasksView : UserControl
         public bool Submitted { get; set; }
         public string Attachment { get; set; } = "";
         public bool IsAssigned { get; set; }
+        public string ReviewStatus { get; set; } = "";
+        public string? ReviewComment { get; set; }
 
         public string Status => Submitted
             ? "Submitted"
@@ -54,7 +57,9 @@ public partial class TasksView : UserControl
             DueDate = DateTime.SpecifyKind(dto.DueDate.Date, DateTimeKind.Unspecified),
             Submitted = dto.Submitted,
             Attachment = dto.Attachment,
-            IsAssigned = dto.IsAssigned
+            IsAssigned = dto.IsAssigned,
+            ReviewStatus = dto.ReviewStatus,
+            ReviewComment = dto.ReviewComment
         };
     }
 
@@ -74,6 +79,8 @@ public partial class TasksView : UserControl
             foreach (var dto in res.Tasks)
                 tasks.Add(TaskItem.FromDto(dto));
 
+            await LoadAssignedTasksAsync();
+
             RefreshTasks();
         }
         finally
@@ -88,6 +95,14 @@ public partial class TasksView : UserControl
         {
             category = button.Tag?.ToString() ?? "Active";
             RefreshTasks();
+
+            if (IsLoaded)
+            {
+                if (category == "Assigned")
+                    _ = ReloadAssignedAndRefreshAsync();
+                else
+                    _ = LoadTasksAsync();
+            }
         }
     }
 
@@ -99,7 +114,21 @@ public partial class TasksView : UserControl
         CategoryTitle.Text = $"{category} tasks";
         EmptyTasksText.Text = $"No {category.ToLowerInvariant()} tasks";
 
+        CreateTaskButton.Visibility = category == "Active"
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+        EmptyTasksSubText.Text = category == "Assigned"
+        ? "Create a task from a group chat to assign it to members"
+        : "Your assignments will appear here";
+
         TaskCards.Children.Clear();
+
+        if (category == "Assigned")
+        {
+            RenderAssignedTasks();
+            return;
+        }
 
         var visible = tasks
             .Where(t => t.Status == category)
@@ -177,6 +206,9 @@ public partial class TasksView : UserControl
         panel.Children.Add(title);
         panel.Children.Add(Text(task.Subject, 13, true));
         panel.Children.Add(Text(task.Description));
+
+        if (!string.IsNullOrWhiteSpace(task.ReviewStatus))
+       panel.Children.Add(CreateReviewBadge(task.Submitted, task.ReviewStatus));
 
         var footer = new DockPanel
         {
@@ -403,6 +435,12 @@ public partial class TasksView : UserControl
         if (task.IsAssigned)
             panel.Children.Add(Text("Assigned task (read-only)", 13, true));
 
+        if (!string.IsNullOrWhiteSpace(task.ReviewStatus))
+       panel.Children.Add(CreateReviewBadge(task.Submitted, task.ReviewStatus));
+
+        if (!string.IsNullOrWhiteSpace(task.ReviewComment))
+            panel.Children.Add(Text($"Comment: {task.ReviewComment}", 13, true));
+
        var attachment = Text(
             string.IsNullOrEmpty(task.Attachment)
                 ? "No file attached"
@@ -411,23 +449,38 @@ public partial class TasksView : UserControl
             true);
 
         var error = Text("");
-        error.SetResourceReference(
-            TextBlock.ForegroundProperty, "BrushD84870");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
 
-        void OpenAttachment()
+        async void OpenAttachment()
         {
-            error.Text = "";
-            if (string.IsNullOrWhiteSpace(task.Attachment) || !File.Exists(task.Attachment))
+            if (string.IsNullOrWhiteSpace(task.Attachment))
             {
-                error.Text = "File not found on this device.";
+                error.Text = "No file attached.";
                 return;
             }
 
+            error.Text = "";
+
             try
             {
+                var res = await UchatClientService.Instance.DownloadTaskFileAsync(task.Id);
+                if (!res.Success || string.IsNullOrWhiteSpace(res.Base64Data))
+                {
+                    error.Text = res.Error ?? "Failed to download file.";
+                    return;
+                }
+
+                var safeName = Path.GetFileName(res.FileName ?? task.Attachment);
+                var tempDir = Path.Combine(Path.GetTempPath(), "Lumio", "tasks");
+                Directory.CreateDirectory(tempDir);
+
+                var localPath = Path.Combine(tempDir, $"{task.Id}_{safeName}");
+                await File.WriteAllBytesAsync(localPath, Convert.FromBase64String(res.Base64Data));
+
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                 {
-                    FileName = task.Attachment,
+                    FileName = localPath,
                     UseShellExecute = true
                 });
             }
@@ -504,29 +557,54 @@ public partial class TasksView : UserControl
 
             if (picker.ShowDialog() == true)
             {
-                attach.IsEnabled = false;
-                error.Text = "";
-
-                var res = await UchatClientService.Instance.UpdateTaskAsync(
-                    task.Id,
-                    task.Title,
-                    task.Subject,
-                    task.Description,
-                    task.DueDate,
-                    picker.FileName);
-
-                if (!res.Success || res.Task is null)
+                var fileInfo = new FileInfo(picker.FileName);
+                if (fileInfo.Length == 0)
                 {
-                    error.Text = res.Error ?? "Failed to save attachment.";
-                    attach.IsEnabled = !task.Submitted;
+                    error.Text = "File is empty.";
                     return;
                 }
 
-                task.Attachment = res.Task.Attachment;
-                UpdateAttachmentUi();
-                openFile.IsEnabled = true;
-                removeFile.IsEnabled = !task.Submitted; 
-                attach.IsEnabled = !task.Submitted;
+                if (fileInfo.Length > 10 * 1024 * 1024)
+                {
+                    error.Text = "File size cannot exceed 10 MB.";
+                    return;
+                }
+
+                attach.IsEnabled = false;
+                removeFile.IsEnabled = false;
+                error.Text = "";
+
+                try
+                {
+                    var bytes = await File.ReadAllBytesAsync(picker.FileName);
+                    var base64 = Convert.ToBase64String(bytes);
+
+                    var res = await UchatClientService.Instance.UploadTaskFileAsync(
+                        task.Id,
+                        fileInfo.Name,
+                        base64);
+
+                    if (!res.Success || res.Task is null)
+                    {
+                        error.Text = res.Error ?? "Failed to upload attachment.";
+                        attach.IsEnabled = !task.Submitted;
+                        removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+                        return;
+                    }
+
+                    task.Attachment = res.Task.Attachment;
+                    UpdateAttachmentUi();
+                    openFile.IsEnabled = true;
+                    removeFile.IsEnabled = !task.Submitted;
+                    attach.IsEnabled = !task.Submitted;
+                    RefreshTasks();
+                }
+                catch (Exception ex)
+                {
+                    error.Text = $"Failed to upload file: {ex.Message}";
+                    attach.IsEnabled = !task.Submitted;
+                    removeFile.IsEnabled = !task.Submitted && !string.IsNullOrWhiteSpace(task.Attachment);
+                }
             }
         };
 
@@ -578,6 +656,8 @@ public partial class TasksView : UserControl
 
             task.Submitted = res.Task.Submitted;
             task.Attachment = res.Task.Attachment;
+            task.ReviewStatus = res.Task.ReviewStatus;
+            task.ReviewComment = res.Task.ReviewComment;
             dialog.Close();
             RefreshTasks();
         };
@@ -599,8 +679,8 @@ public partial class TasksView : UserControl
         panel.Children.Add(Text($"Delete \"{task.Title}\"?"));
 
         var error = Text("");
-        error.SetResourceReference(
-            TextBlock.ForegroundProperty, "BrushD84870");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
         panel.Children.Add(error);
 
         var row = ButtonRow(panel);

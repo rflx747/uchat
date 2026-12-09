@@ -1322,6 +1322,11 @@ public partial class ChatWindow
                 }
 
                 dialog.Close();
+
+                var toastText = assignToGroup
+                ? $"Task \"{title}\" assigned to {chat.Name}"
+                : $"Task \"{title}\" created for {chat.Name}";
+                ShowCompactToast(toastText);
             }
             finally
             {
@@ -1674,5 +1679,59 @@ public partial class ChatWindow
         overlay.ShowDialog();
     }
 
-    
+    private void ShowCompactToast(string message)
+    {
+        var toast = new Window
+        {
+            Owner = this,
+            Style = null,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = Brushes.Transparent,
+            ResizeMode = ResizeMode.NoResize,
+            MinWidth = 0,
+            MinHeight = 0,
+            MaxWidth = 420,
+            Width = double.NaN,
+            Height = double.NaN,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            IsHitTestVisible = false,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Content = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(44, 14, 24)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(204, 48, 88)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(16, 8, 16, 8),
+                VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock
+                {
+                    Text = message,
+                    Foreground = Brushes.White,
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                }
+            }
+        };
+
+        toast.Loaded += async (_, _) =>
+        {
+            var source = PresentationSource.FromVisual(this);
+            var toDip = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+            var anchor = toDip.Transform(PointToScreen(new Point(ActualWidth / 2.0, 210)));
+
+            toast.Left = anchor.X - toast.ActualWidth / 2.0;
+            toast.Top = anchor.Y;
+
+            await Task.Delay(2500);
+            if (toast.IsLoaded)
+                toast.Close();
+        };
+
+        toast.Show();
+    }    
 }

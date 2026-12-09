@@ -155,6 +155,22 @@
                         </StackPanel>
                     </RadioButton>
 
+                    <RadioButton x:Name="AssignedButton"
+                             Style="{StaticResource TaskCategoryStyle}"
+                             GroupName="TaskCategories"
+                             Tag="Assigned"
+                             Checked="Category_Checked"
+                             Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ClipboardTask24"
+                                       FontSize="20"
+                                       Margin="0,0,12,0"/>
+                        <TextBlock Text="Assigned"
+                                   FontSize="16"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+
                 </StackPanel>
             </Border>
 
@@ -178,7 +194,9 @@
                FontWeight="Light"
                VerticalAlignment="Center"/>
 
-    <Button Style="{StaticResource TaskActionButtonStyle}" Content="+ Create task"
+    <Button x:Name="CreateTaskButton" 
+               Style="{StaticResource TaskActionButtonStyle}"
+               Content="+ Create task"
                HorizontalAlignment="Right"
                Height="38"
                Padding="16,0"
@@ -207,7 +225,8 @@
                                    HorizontalAlignment="Center"
                                    Margin="0,18,0,8"/>
 
-                        <TextBlock Text="Your assignments will appear here"
+                        <TextBlock x:Name="EmptyTasksSubText" 
+                                   Text="Your assignments will appear here"
                                    FontSize="14"
                                    Foreground="{DynamicResource BrushC6A4AD}"
                                    HorizontalAlignment="Center"/>
