@@ -13,4 +13,27 @@ public sealed record AuthResponseDto(
     string? ErrorMessage = null,
     int? UserId = null,
     string? Username = null,
-    string? Token = null);
+    string? Token = null,
+    int AvatarVersion = 0);
+
+public sealed record UploadAvatarRequestDto(string Base64Data);
+
+public sealed record UploadAvatarResponseDto(
+    bool Success,
+    string? Error = null,
+    int AvatarVersion = 0);
+
+public sealed record DeleteAvatarRequestDto();
+
+public sealed record DeleteAvatarResponseDto(bool Success, string? Error = null);
+
+public sealed record GetAvatarRequestDto(int UserId);
+
+public sealed record GetAvatarResponseDto(
+    bool Success,
+    string? Error = null,
+    int UserId = 0,
+    int AvatarVersion = 0,
+    string? Base64Data = null);
+
+public sealed record UserAvatarUpdatedDto(int UserId, int AvatarVersion);

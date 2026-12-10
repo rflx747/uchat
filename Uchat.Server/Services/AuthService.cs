@@ -53,7 +53,7 @@ public class AuthService
         await db.SaveChangesAsync();
 
         var token = GenerateJwt(user);
-        return new AuthResponseDto(true, null, user.Id, user.Username, token);
+        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto dto)
@@ -73,7 +73,7 @@ public class AuthService
             return new AuthResponseDto(false, "Invalid username or password.");
 
         var token = GenerateJwt(user);
-        return new AuthResponseDto(true, null, user.Id, user.Username, token);
+        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion);
     }
 
     public async Task<AuthResponseDto> LoginWithTokenAsync(TokenLoginRequestDto dto)
@@ -87,7 +87,7 @@ public class AuthService
         if (user is null)
             return new AuthResponseDto(false, "Account not found.");
 
-        return new AuthResponseDto(true, null, user.Id, user.Username, dto.Token);
+        return new AuthResponseDto(true, null, user.Id, user.Username, dto.Token, user.AvatarVersion);
     }
 
     private string GenerateJwt(User user)

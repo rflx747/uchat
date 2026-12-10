@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Imaging;
 using LumioWpf.Services;
 using Microsoft.Win32;
 
@@ -18,7 +18,6 @@ public partial class ProfileView
         public string Role = "";
         public string University = "";
         public string Group = "";
-        public string Avatar = "";
     }
 
     private static readonly Dictionary<string, ProfileDraft> profiles = new();
@@ -39,7 +38,6 @@ public partial class ProfileView
             Role = role,
             University = university,
             Group = group,
-            Avatar = avatar,
             Status = "Online"
         };
     }
@@ -94,36 +92,41 @@ public partial class ProfileView
         ProfileUniversity.Text = EmptyValue(draft.University, "Not specified");
         ProfileGroup.Text = EmptyValue(draft.Group, "Not specified");
 
-        AvatarBrush.ImageSource = null;
-        DefaultAvatar.Visibility = Visibility.Visible;
+        _ = RefreshProfileAvatarAsync();
+    }
 
-        if (!string.IsNullOrWhiteSpace(draft.Avatar))
+    private async Task RefreshProfileAvatarAsync()
+    {
+        int? userId = UchatClientService.Instance.CurrentUserId;
+        if (userId is not int uid || uid <= 0)
         {
-            try
-            {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.UriSource = new Uri(draft.Avatar);
-                image.EndInit();
+            AvatarBrush.ImageSource = null;
+            DefaultAvatar.Visibility = Visibility.Visible;
+            return;
+        }
 
-                AvatarBrush.ImageSource = image;
-                DefaultAvatar.Visibility = Visibility.Collapsed;
-            }
-            catch
-            {
-                AvatarBrush.ImageSource = null;
-            }
+        var img = await AvatarService.Instance.GetAvatarAsync(uid);
+        if (img is not null)
+        {
+            AvatarBrush.ImageSource = img;
+            DefaultAvatar.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            AvatarBrush.ImageSource = null;
+            DefaultAvatar.Visibility = Visibility.Visible;
         }
     }
 
     private static string EmptyValue(string value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value;
 
-    private void EditProfile_Click(object sender, RoutedEventArgs e)
+    private async void EditProfile_Click(object sender, RoutedEventArgs e)
     {
         var draft = Draft;
-        string avatarPath = draft.Avatar;
+        string? newAvatarBase64 = null;
+        bool avatarRemoved = false;
+        bool hasServerAvatar = UchatClientService.Instance.CurrentAvatarVersion > 0;
 
         var dialog = new Window
         {
@@ -166,7 +169,6 @@ public partial class ProfileView
             FontWeight = FontWeights.Light,
             VerticalAlignment = VerticalAlignment.Center
         });
-
 
         root.Children.Add(header);
 
@@ -327,37 +329,18 @@ public partial class ProfileView
         {
             Content = "Remove avatar",
             Style = (Style)FindResource("PageButton"),
-            Margin = new Thickness(0, 6, 0, 0)
+            Margin = new Thickness(0, 6, 0, 0),
+            IsEnabled = hasServerAvatar
         };
 
-        bool LoadAvatar(string file)
+        if (UchatClientService.Instance.CurrentUserId is int currentUid && hasServerAvatar)
         {
-            if (string.IsNullOrWhiteSpace(file))
+            var existingImg = await AvatarService.Instance.GetAvatarAsync(currentUid);
+            if (existingImg is not null)
             {
-                previewBrush.ImageSource = null;
-                initial.Visibility = Visibility.Visible;
-                removeAvatar.IsEnabled = false;
-                return true;
-            }
-
-            try
-            {
-                var image = new BitmapImage();
-
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.UriSource = new Uri(file);
-                image.EndInit();
-
-                previewBrush.ImageSource = image;
+                previewBrush.ImageSource = existingImg;
                 initial.Visibility = Visibility.Collapsed;
                 removeAvatar.IsEnabled = true;
-
-                return true;
-            }
-            catch
-            {
-                return false;
             }
         }
 
@@ -365,41 +348,45 @@ public partial class ProfileView
         {
             var picker = new OpenFileDialog
             {
-                Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp",
+                Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",
                 CheckFileExists = true
             };
 
-            if (picker.ShowDialog(dialog) == true)
+            if (picker.ShowDialog(dialog) != true)
+                return;
+
+            try
             {
-                if (LoadAvatar(picker.FileName))
-                    avatarPath = picker.FileName;
-                else
-                    MessageBox.Show(
-                        dialog,
-                        "Unable to open this image.",
-                        "Lumio");
+                var cropper = new AvatarCropWindow(picker.FileName) { Owner = dialog };
+                if (cropper.ShowDialog() != true || string.IsNullOrEmpty(cropper.EncodedBase64))
+                    return;
+
+                newAvatarBase64 = cropper.EncodedBase64;
+                previewBrush.ImageSource = cropper.PreviewImage;
+                initial.Visibility = Visibility.Collapsed;
+                removeAvatar.IsEnabled = true;
+                avatarRemoved = false;
+            }
+            catch
+            {
+                MessageBox.Show(dialog, "Unable to open this image.", "Lumio");
             }
         };
 
         removeAvatar.Click += (_, _) =>
         {
-            avatarPath = "";
-            LoadAvatar("");
+            newAvatarBase64 = null;
+            avatarRemoved = true;
+            previewBrush.ImageSource = null;
+            initial.Visibility = Visibility.Visible;
+            removeAvatar.IsEnabled = false;
         };
-
-        if (!LoadAvatar(avatarPath))
-        {
-            avatarPath = "";
-            LoadAvatar("");
-        }
 
         avatarActions.Children.Add(avatarButton);
         avatarActions.Children.Add(removeAvatar);
 
         avatarRow.Children.Add(avatarActions);
         personal.Children.Add(avatarRow);
-
-
 
         var name = Field(personal, "Display name", draft.Name);
 
@@ -441,8 +428,6 @@ public partial class ProfileView
             status.SelectedIndex = 0;
 
         personal.Children.Add(status);
-
-
 
         var educationCard = Card("Education", out var education);
         educationColumn.Children.Add(educationCard);
@@ -522,18 +507,47 @@ public partial class ProfileView
             MinWidth = 140
         };
 
-        save.Click += (_, _) =>
+        save.Click += async (_, _) =>
         {
-            draft.Name = name.Text.Trim();
-            draft.Status = status.SelectedItem?.ToString() ?? "Online";
-            draft.Description = description.Text.Trim();
-            draft.Role = role.Text.Trim();
-            draft.University = university.Text.Trim();
-            draft.Group = group.Text.Trim();
-            draft.Avatar = avatarPath;
+            save.IsEnabled = false;
+            cancel.IsEnabled = false;
 
-            RefreshProfile();
-            dialog.Close();
+            try
+            {
+                if (!string.IsNullOrEmpty(newAvatarBase64))
+                {
+                    var uploadRes = await UchatClientService.Instance.UploadAvatarAsync(newAvatarBase64);
+                    if (!uploadRes.Success)
+                    {
+                        MessageBox.Show(dialog, uploadRes.Error ?? "Failed to upload avatar.", "Lumio");
+                        return;
+                    }
+                }
+                else if (avatarRemoved && hasServerAvatar)
+                {
+                    var delRes = await UchatClientService.Instance.DeleteAvatarAsync();
+                    if (!delRes.Success)
+                    {
+                        MessageBox.Show(dialog, delRes.Error ?? "Failed to remove avatar.", "Lumio");
+                        return;
+                    }
+                }
+
+                draft.Name = name.Text.Trim();
+                draft.Status = status.SelectedItem?.ToString() ?? "Online";
+                draft.Description = description.Text.Trim();
+                draft.Role = role.Text.Trim();
+                draft.University = university.Text.Trim();
+                draft.Group = group.Text.Trim();
+
+                RefreshProfile();
+                dialog.Close();
+            }
+            finally
+            {
+                save.IsEnabled = true;
+                cancel.IsEnabled = true;
+            }
         };
 
         buttons.Children.Add(cancel);

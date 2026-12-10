@@ -1,7 +1,8 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Imaging;
+using LumioWpf.Services;
 using LumioWpf.Views;
 using Microsoft.Win32;
 
@@ -11,6 +12,7 @@ public partial class OnboardingWindow : Window
 {
     private readonly string username;
     private string avatarPath = "";
+    private string avatarBase64 = "";
     private int step = 1;
 
     public OnboardingWindow(string username)
@@ -62,7 +64,7 @@ public partial class OnboardingWindow : Window
     {
         var picker = new OpenFileDialog
         {
-            Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp",
+            Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",
             CheckFileExists = true
         };
 
@@ -71,26 +73,31 @@ public partial class OnboardingWindow : Window
 
         try
         {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri(picker.FileName);
-            image.EndInit();
+            var cropper = new AvatarCropWindow(picker.FileName) { Owner = this };
+            if (cropper.ShowDialog() != true || string.IsNullOrEmpty(cropper.EncodedBase64))
+                return;
 
-            AvatarPreview.ImageSource = image;
+            avatarBase64 = cropper.EncodedBase64;
+            AvatarPreview.ImageSource = cropper.PreviewImage;
             AvatarInitial.Visibility = Visibility.Collapsed;
-            avatarPath = picker.FileName;
+
+            string tempFile = Path.Combine(Path.GetTempPath(), $"lumio_avatar_{Guid.NewGuid():N}.jpg");
+            File.WriteAllBytes(tempFile, Convert.FromBase64String(avatarBase64));
+            avatarPath = tempFile;
         }
         catch
         {
             System.Windows.MessageBox.Show(
-                "Unable to open this image.");
+                this,
+                "Unable to open this image.",
+                "Lumio");
         }
     }
 
     private void RemoveAvatar_Click(object sender, RoutedEventArgs e)
     {
         avatarPath = "";
+        avatarBase64 = "";
         AvatarPreview.ImageSource = null;
         AvatarInitial.Visibility = Visibility.Visible;
     }
@@ -125,7 +132,7 @@ public partial class OnboardingWindow : Window
         UpdateStep();
     }
 
-    private void Next_Click(object sender, RoutedEventArgs e)
+    private async void Next_Click(object sender, RoutedEventArgs e)
     {
         if (step < 3)
         {
@@ -134,19 +141,43 @@ public partial class OnboardingWindow : Window
             return;
         }
 
-        string role = RoleInput.SelectedIndex > 0
-            ? (RoleInput.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? ""
-            : "";
+        NextButton.IsEnabled = false;
+        BackButton.IsEnabled = false;
 
-        ProfileView.InitializeProfile(
-            username,
-            DisplayNameInput.Text.Trim(),
-            DescriptionInput.Text.Trim(),
-            role,
-            UniversityInput.Text.Trim(),
-            GroupInput.Text.Trim(),
-            avatarPath);
+        try
+        {
+            if (!string.IsNullOrEmpty(avatarBase64))
+            {
+                var uploadRes = await UchatClientService.Instance.UploadAvatarAsync(avatarBase64);
+                if (!uploadRes.Success)
+                {
+                    System.Windows.MessageBox.Show(
+                        this,
+                        uploadRes.Error ?? "Failed to upload avatar.",
+                        "Lumio");
+                    return;
+                }
+            }
 
-        DialogResult = true;
+            string role = RoleInput.SelectedIndex > 0
+                ? (RoleInput.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? ""
+                : "";
+
+            ProfileView.InitializeProfile(
+                username,
+                DisplayNameInput.Text.Trim(),
+                DescriptionInput.Text.Trim(),
+                role,
+                UniversityInput.Text.Trim(),
+                GroupInput.Text.Trim(),
+                avatarPath);
+
+            DialogResult = true;
+        }
+        finally
+        {
+            NextButton.IsEnabled = true;
+            BackButton.IsEnabled = true;
+        }
     }
 }

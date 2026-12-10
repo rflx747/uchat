@@ -27,7 +27,6 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Левая карточка: список и фильтры -->
                     <Border Grid.Column="0" Style="{StaticResource PageCard}" Margin="0,0,12,0">
                         <StackPanel>
                             <Grid Margin="0,0,0,16">
@@ -75,10 +74,8 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Правая карточка: инфа о выбранном контакте -->
                     <Border Grid.Column="1" Style="{StaticResource PageCard}" Margin="0" VerticalAlignment="Top" MinHeight="380">
                         <Grid>
-                            <!-- Заглушка, пока никто не выбран -->
                             <StackPanel x:Name="NoContactSelectedPanel"
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
@@ -97,7 +94,6 @@
                                            TextAlignment="Center"/>
                             </StackPanel>
 
-                            <!-- Детали выбранного контакта -->
                             <StackPanel x:Name="ContactDetailsPanel"
                                         Visibility="Collapsed"
                                         VerticalAlignment="Center"
@@ -108,7 +104,14 @@
                                             Background="{DynamicResource Brush591426}"
                                             BorderBrush="{DynamicResource BrushA53C57}"
                                             BorderThickness="1">
-                                        <ui:SymbolIcon Symbol="Person24" FontSize="42"/>
+                                        <Grid>
+                                            <ui:SymbolIcon Symbol="Person24" FontSize="42"/>
+                                            <Ellipse>
+                                                <Ellipse.Fill>
+                                                    <ImageBrush x:Name="SelectedAvatarBrush" Stretch="UniformToFill"/>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                        </Grid>
                                     </Border>
                                     <Ellipse x:Name="SelectedStatusDot"
                                              Width="18"

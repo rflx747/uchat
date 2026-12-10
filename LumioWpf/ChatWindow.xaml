@@ -567,11 +567,18 @@
                                                             BorderBrush="{DynamicResource BrushA53C57}"
                                                             BorderThickness="1">
 
-                                                        <ui:SymbolIcon Symbol="{Binding Icon}"
-                                                                       FontSize="27"
-                                                                       Foreground="{DynamicResource BrushE8D3D9}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"/>
+                                                        <Grid>
+                                                            <ui:SymbolIcon Symbol="{Binding Icon}"
+                                                                           FontSize="27"
+                                                                           Foreground="{DynamicResource BrushE8D3D9}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"/>
+                                                            <Ellipse>
+                                                                <Ellipse.Fill>
+                                                                    <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill"/>
+                                                                </Ellipse.Fill>
+                                                            </Ellipse>
+                                                        </Grid>
 
                                                     </Border>
 
@@ -630,10 +637,17 @@
                                                             BorderBrush="{DynamicResource BrushA53C57}"
                                                             BorderThickness="1">
 
-                                                        <ui:SymbolIcon Symbol="{Binding Icon}"
-                                                                       FontSize="25"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"/>
+                                                        <Grid>
+                                                            <ui:SymbolIcon Symbol="{Binding Icon}"
+                                                                           FontSize="25"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"/>
+                                                            <Ellipse>
+                                                                <Ellipse.Fill>
+                                                                    <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill"/>
+                                                                </Ellipse.Fill>
+                                                            </Ellipse>
+                                                        </Grid>
 
                                                     </Border>
 
@@ -982,12 +996,19 @@
                                                             BorderBrush="{DynamicResource BrushA53C57}"
                                                             BorderThickness="1">
 
-                                                        <ui:SymbolIcon x:Name="ChatAvatar"
-                                                                       Symbol="Person24"
-                                                                       FontSize="23"
-                                                                       Foreground="{DynamicResource BrushFFF5F6}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"/>
+                                                        <Grid>
+                                                            <ui:SymbolIcon x:Name="ChatAvatar"
+                                                                           Symbol="Person24"
+                                                                           FontSize="23"
+                                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"/>
+                                                            <Ellipse>
+                                                                <Ellipse.Fill>
+                                                                    <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill"/>
+                                                                </Ellipse.Fill>
+                                                            </Ellipse>
+                                                        </Grid>
 
                                                     </Border>
 
@@ -1185,11 +1206,18 @@
                                                     BorderBrush="{DynamicResource BrushA53C57}"
                                                     BorderThickness="1">
 
-                                                <ui:SymbolIcon Symbol="Chat24"
-                                                               FontSize="22"
-                                                               Foreground="{DynamicResource BrushFFF5F6}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
+                                                <Grid>
+                                                    <ui:SymbolIcon Symbol="Chat24"
+                                                                   FontSize="22"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    <Ellipse>
+                                                        <Ellipse.Fill>
+                                                            <ImageBrush x:Name="ConversationAvatarBrush" Stretch="UniformToFill"/>
+                                                        </Ellipse.Fill>
+                                                    </Ellipse>
+                                                </Grid>
 
                                             </Border>
 
@@ -1792,10 +1820,17 @@
                                         BorderBrush="{DynamicResource Brush65303D}"
                                         BorderThickness="1"
                                         HorizontalAlignment="Center">
-                                    <ui:SymbolIcon x:Name="InfoAvatar"
-                                                   Symbol="Chat24"
-                                                   FontSize="36"
-                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                    <Grid>
+                                        <ui:SymbolIcon x:Name="InfoAvatar"
+                                                       Symbol="Chat24"
+                                                       FontSize="36"
+                                                       Foreground="{DynamicResource BrushFFF5F6}"/>
+                                        <Ellipse>
+                                            <Ellipse.Fill>
+                                                <ImageBrush x:Name="InfoAvatarBrush" Stretch="UniformToFill"/>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                    </Grid>
                                 </Border>
 
                                 <TextBlock Text="{Binding Name}"

@@ -358,6 +358,82 @@ static async Task HandleClientAsync(
                     await session.SendSafeAsync(Packet.Create(PacketType.MarkChatReadResponse, res));
                     continue;
                 }
+
+                if (packet.Type == PacketType.UploadAvatarRequest)
+                {
+                    UploadAvatarResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UploadAvatarResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UploadAvatarRequestDto>();
+                        res = req is null
+                            ? new UploadAvatarResponseDto(false, "Invalid request payload.")
+                            : await chatService.UploadAvatarAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UploadAvatarResponse, res));
+
+                    if (res.Success && session.UserId is int uid)
+                    {
+                        var notice = Packet.Create(PacketType.UserAvatarUpdated,
+                            new UserAvatarUpdatedDto(uid, res.AvatarVersion));
+                        foreach (var s in sessions.Values)
+                        {
+                            if (s.UserId is not null)
+                                await s.SendSafeAsync(notice);
+                        }
+                    }
+                    continue;
+                }
+
+                if (packet.Type == PacketType.DeleteAvatarRequest)
+                {
+                    DeleteAvatarResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new DeleteAvatarResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        res = await chatService.DeleteAvatarAsync(userId);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.DeleteAvatarResponse, res));
+
+                    if (res.Success && session.UserId is int uid)
+                    {
+                        var notice = Packet.Create(PacketType.UserAvatarUpdated,
+                            new UserAvatarUpdatedDto(uid, 0));
+                        foreach (var s in sessions.Values)
+                        {
+                            if (s.UserId is not null)
+                                await s.SendSafeAsync(notice);
+                        }
+                    }
+                    continue;
+                }
+
+                if (packet.Type == PacketType.GetAvatarRequest)
+                {
+                    GetAvatarResponseDto res;
+                    if (session.UserId is null)
+                    {
+                        res = new GetAvatarResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<GetAvatarRequestDto>();
+                        res = req is null
+                            ? new GetAvatarResponseDto(false, "Invalid request payload.")
+                            : await chatService.GetAvatarAsync(req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetAvatarResponse, res));
+                    continue;
+                }
                 
                 if (packet.Type == PacketType.CreateEventRequest)
                 {

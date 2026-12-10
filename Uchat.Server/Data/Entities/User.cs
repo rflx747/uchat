@@ -7,6 +7,9 @@ public class User
     public string PasswordHash { get; set; } = string.Empty; 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; 
 
+    public byte[]? AvatarData { get; set; }
+    public int AvatarVersion { get; set; }
+    
     public ICollection<ChatMember> ChatMemberships { get; set; } = [];
     public ICollection<Message> Messages { get; set; } = [];
 }

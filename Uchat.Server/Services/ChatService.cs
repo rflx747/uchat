@@ -130,9 +130,9 @@ public class ChatService
             .Distinct()
             .ToList();
 
-        var usernames = await db.Users
+        var partners = await db.Users
             .Where(u => otherUserIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Username);
+            .ToDictionaryAsync(u => u.Id, u => new { u.Username, u.AvatarVersion });
 
         var chats = rawChats
             .OrderByDescending(c =>
@@ -141,17 +141,17 @@ public class ChatService
                     : c.CreatedAtUtc)
             .Select(c =>
             {
+                partners.TryGetValue(c.OtherUserId, out var partner);
                 var title = (c.IsGroup
                     ? c.Title
-                    : (usernames.TryGetValue(c.OtherUserId, out var partnerName)
-                        ? partnerName
-                        : c.Title)) ?? $"Chat #{c.Id}";
+                    : (partner?.Username ?? c.Title)) ?? $"Chat #{c.Id}";
 
                 int? otherId = !c.IsGroup && c.OtherUserId != 0 ? c.OtherUserId : null;
                 bool isOnline = otherId.HasValue && onlineUserIds.Contains(otherId.Value);
                 int unread = unreadCounts.TryGetValue(c.Id, out var count) ? count : 0;
+                int avatarVersion = partner?.AvatarVersion ?? 0;
 
-                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role, otherId, isOnline, unread);
+                return new ChatDto(c.Id, title, c.IsGroup, c.IsStudyGroup, c.IsPinned, c.PinnedAtUtc, c.IsMuted, c.Role, otherId, isOnline, unread, avatarVersion);
             })
             .ToList();
 
@@ -248,7 +248,7 @@ public class ChatService
         {
             await EnsureContactAsync(db, userId, partner.Id);
             return new(new ChatCreatedResult(
-                new ChatCreatedDto(existingId, partner.Username, OtherUserId: partner.Id),
+                new ChatCreatedDto(existingId, partner.Username, OtherUserId: partner.Id, AvatarVersion: partner.AvatarVersion),
                 [userId, partner.Id]), null);
         }
 
@@ -266,7 +266,7 @@ public class ChatService
         await EnsureContactAsync(db, userId, partner.Id);
 
         return new(new ChatCreatedResult(
-            new ChatCreatedDto(chat.Id, partner.Username, OtherUserId: partner.Id),
+            new ChatCreatedDto(chat.Id, partner.Username, OtherUserId: partner.Id, AvatarVersion: partner.AvatarVersion),
             [userId, partner.Id]), null);
     }
 
@@ -525,7 +525,7 @@ public class ChatService
         db.ChatMembers.Add(member);
         await db.SaveChangesAsync();
 
-        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role, onlineUserIds.Contains(targetUser.Id));
+        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role, onlineUserIds.Contains(targetUser.Id), targetUser.AvatarVersion);
         return new AddMemberResult(
             new AddGroupMemberResponseDto(true, null, memberDto),
             targetUser.Id,
@@ -551,7 +551,8 @@ public class ChatService
                 cm.User.Username,
                 cm.JoinedAtUtc,
                 cm.Role,
-                onlineUserIds.Contains(cm.UserId)))
+                onlineUserIds.Contains(cm.UserId),
+                cm.User.AvatarVersion))
             .ToListAsync();
 
         return new GetGroupMembersResponseDto(true, null, members);
@@ -838,7 +839,8 @@ public class ChatService
             {
                 uc.ContactUserId,
                 uc.ContactUser.Username,
-                uc.AddedAtUtc
+                uc.AddedAtUtc,
+                uc.ContactUser.AvatarVersion
             })
             .ToListAsync();
 
@@ -847,7 +849,8 @@ public class ChatService
                 c.ContactUserId,
                 c.Username,
                 c.AddedAtUtc,
-                onlineUserIds.Contains(c.ContactUserId)))
+                onlineUserIds.Contains(c.ContactUserId),
+                c.AvatarVersion))
             .OrderByDescending(c => c.IsOnline)
             .ThenBy(c => c.Username, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -886,7 +889,7 @@ public class ChatService
         db.Contacts.Add(contact);
         await db.SaveChangesAsync();
 
-        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, onlineUserIds.Contains(target.Id));
+        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, onlineUserIds.Contains(target.Id), target.AvatarVersion);
         return new AddContactResponseDto(true, null, dto);
     }
 
@@ -940,4 +943,75 @@ public class ChatService
             new UpdateUsernameResponseDto(true, null, newUsername),
             new UserUsernameChangedDto(userId, oldUsername, newUsername));
     }
+    private const int MaxAvatarSizeBytes = 512 * 1024;
+
+    public async Task<UploadAvatarResponseDto> UploadAvatarAsync(int userId, UploadAvatarRequestDto req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Base64Data))
+            return new UploadAvatarResponseDto(false, "Avatar data is empty.");
+
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(req.Base64Data);
+        }
+        catch
+        {
+            return new UploadAvatarResponseDto(false, "Corrupted image data.");
+        }
+
+        if (bytes.Length == 0)
+            return new UploadAvatarResponseDto(false, "Avatar data is empty.");
+
+        if (bytes.Length > MaxAvatarSizeBytes)
+            return new UploadAvatarResponseDto(false, "Avatar size cannot exceed 512 KB.");
+
+        await using var db = new AppDbContext();
+        var user = await db.Users.FindAsync(userId);
+        if (user is null)
+            return new UploadAvatarResponseDto(false, "User not found.");
+
+        user.AvatarData = bytes;
+        user.AvatarVersion++;
+        await db.SaveChangesAsync();
+
+        return new UploadAvatarResponseDto(true, null, user.AvatarVersion);
+    }
+
+    public async Task<DeleteAvatarResponseDto> DeleteAvatarAsync(int userId)
+    {
+        await using var db = new AppDbContext();
+        var user = await db.Users.FindAsync(userId);
+        if (user is null)
+            return new DeleteAvatarResponseDto(false, "User not found.");
+
+        user.AvatarData = null;
+        user.AvatarVersion = 0;
+        await db.SaveChangesAsync();
+
+        return new DeleteAvatarResponseDto(true);
+    }
+
+    public async Task<GetAvatarResponseDto> GetAvatarAsync(GetAvatarRequestDto req)
+    {
+        await using var db = new AppDbContext();
+        var user = await db.Users
+            .Where(u => u.Id == req.UserId)
+            .Select(u => new { u.Id, u.AvatarVersion, u.AvatarData })
+            .FirstOrDefaultAsync();
+
+        if (user is null)
+            return new GetAvatarResponseDto(false, "User not found.");
+
+        if (user.AvatarVersion == 0 || user.AvatarData is null || user.AvatarData.Length == 0)
+            return new GetAvatarResponseDto(true, null, user.Id, 0, null);
+
+        return new GetAvatarResponseDto(
+            true,
+            null,
+            user.Id,
+            user.AvatarVersion,
+            Convert.ToBase64String(user.AvatarData));
+    }
+
 }

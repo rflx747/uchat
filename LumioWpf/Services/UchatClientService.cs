@@ -43,6 +43,9 @@ public sealed partial class UchatClientService : IDisposable
 
     public int? CurrentUserId { get; private set; }
     public string? CurrentUsername { get; private set; }
+    public event Action<UserAvatarUpdatedDto>? UserAvatarUpdated;
+    public int CurrentAvatarVersion { get; private set; }
+
 
     private UchatClientService() { }
 
@@ -165,6 +168,7 @@ public sealed partial class UchatClientService : IDisposable
         _sessionToken = null;
         CurrentUserId = null;
         CurrentUsername = null;
+        CurrentAvatarVersion = 0;
 
         await _lock.WaitAsync();
         try
@@ -191,6 +195,7 @@ public sealed partial class UchatClientService : IDisposable
     {
         CurrentUserId = res.UserId;
         CurrentUsername = res.Username;
+        CurrentAvatarVersion = res.AvatarVersion;
 
         if (startReadLoop)
         {
@@ -494,6 +499,41 @@ public sealed partial class UchatClientService : IDisposable
                             if (packet.GetPayload<TypingStatusDto>() is { } typingDto)
                                 TypingStatusReceived?.Invoke(typingDto);
                             break;
+
+                            case PacketType.UploadAvatarResponse:
+                                if (packet.GetPayload<UploadAvatarResponseDto>() is { } uploadAvatarRes)
+                                {
+                                    if (uploadAvatarRes.Success)
+                                        CurrentAvatarVersion = uploadAvatarRes.AvatarVersion;
+                                    Interlocked.Exchange(ref _uploadAvatarTcs, null)?.TrySetResult(uploadAvatarRes);
+                                }
+                                break;
+
+                            case PacketType.DeleteAvatarResponse:
+                                if (packet.GetPayload<DeleteAvatarResponseDto>() is { } deleteAvatarRes)
+                                {
+                                    if (deleteAvatarRes.Success)
+                                        CurrentAvatarVersion = 0;
+                                    Interlocked.Exchange(ref _deleteAvatarTcs, null)?.TrySetResult(deleteAvatarRes);
+                                }
+                                break;
+
+                            case PacketType.GetAvatarResponse:
+                                if (packet.GetPayload<GetAvatarResponseDto>() is { } getAvatarRes
+                                    && _getAvatarTcs.TryRemove(getAvatarRes.UserId, out var avatarTcs))
+                                {
+                                    avatarTcs.TrySetResult(getAvatarRes);
+                                }
+                                break;
+
+                            case PacketType.UserAvatarUpdated:
+                                if (packet.GetPayload<UserAvatarUpdatedDto>() is { } avatarUpdatedDto)
+                                {
+                                    if (CurrentUserId == avatarUpdatedDto.UserId)
+                                        CurrentAvatarVersion = avatarUpdatedDto.AvatarVersion;
+                                    UserAvatarUpdated?.Invoke(avatarUpdatedDto);
+                                }
+                                break;
                                                 
                             default:
                                 TryHandleTaskPacket(packet);
@@ -530,6 +570,15 @@ public sealed partial class UchatClientService : IDisposable
             Interlocked.Exchange(ref _updateUsernameTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _markChatReadTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _updateMemberRoleTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _uploadAvatarTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _deleteAvatarTcs, null)?.TrySetCanceled();
+
+            foreach (var key in _getAvatarTcs.Keys)
+            {
+                if (_getAvatarTcs.TryRemove(key, out var pendingAvatarTcs))
+                    pendingAvatarTcs.TrySetCanceled();
+            }
+
             CancelPendingTaskRequests();
 
             if (token.IsCancellationRequested)
@@ -670,6 +719,9 @@ public sealed partial class UchatClientService : IDisposable
     private TaskCompletionSource<AddGroupMemberResponseDto>? _addGroupMemberTcs;
     private TaskCompletionSource<GetGroupMembersResponseDto>? _getGroupMembersTcs;
     private TaskCompletionSource<MarkChatReadResponseDto>? _markChatReadTcs;
+    private TaskCompletionSource<UploadAvatarResponseDto>? _uploadAvatarTcs;
+    private TaskCompletionSource<DeleteAvatarResponseDto>? _deleteAvatarTcs;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource<GetAvatarResponseDto>> _getAvatarTcs = new();
 
     private static void SaveToken(string token)
     {
@@ -1342,4 +1394,75 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
     private TaskCompletionSource<UpdateUsernameResponseDto>? _updateUsernameTcs;
+    public async Task<UploadAvatarResponseDto> UploadAvatarAsync(string base64Data)
+    {
+        var tcs = new TaskCompletionSource<UploadAvatarResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _uploadAvatarTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.UploadAvatarRequest, new UploadAvatarRequestDto(base64Data));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _uploadAvatarTcs, null);
+            return new UploadAvatarResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch
+        {
+            return new UploadAvatarResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<DeleteAvatarResponseDto> DeleteAvatarAsync()
+    {
+        var tcs = new TaskCompletionSource<DeleteAvatarResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _deleteAvatarTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.DeleteAvatarRequest, new DeleteAvatarRequestDto());
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _deleteAvatarTcs, null);
+            return new DeleteAvatarResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new DeleteAvatarResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<GetAvatarResponseDto> GetAvatarAsync(int userId)
+    {
+        var tcs = new TaskCompletionSource<GetAvatarResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_getAvatarTcs.TryAdd(userId, tcs))
+        {
+            if (_getAvatarTcs.TryGetValue(userId, out var existing))
+                return await existing.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        var packet = Packet.Create(PacketType.GetAvatarRequest, new GetAvatarRequestDto(userId));
+        if (!await SendAsync(packet))
+        {
+            _getAvatarTcs.TryRemove(userId, out _);
+            return new GetAvatarResponseDto(false, "Cannot connect to server.", userId);
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch
+        {
+            _getAvatarTcs.TryRemove(userId, out _);
+            return new GetAvatarResponseDto(false, "Server response timeout.", userId);
+        }
+    }
+
 }

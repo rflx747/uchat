@@ -163,6 +163,12 @@ namespace Uchat.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("AvatarData")
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("AvatarVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 

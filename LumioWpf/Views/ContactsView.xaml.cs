@@ -21,13 +21,16 @@ public partial class ContactsView : UserControl
         public string Username { get; init; } = string.Empty;
         public DateTime AddedAtUtc { get; init; }
         public bool IsOnline { get; set; }
+        public int AvatarVersion { get; set; }
+        public ImageSource? AvatarImage { get; set; }
 
         public static ContactItem FromDto(ContactDto dto) => new()
         {
             UserId = dto.UserId,
             Username = dto.Username,
             AddedAtUtc = dto.AddedAtUtc,
-            IsOnline = dto.IsOnline
+            IsOnline = dto.IsOnline,
+            AvatarVersion = dto.AvatarVersion
         };
     }
 
@@ -48,12 +51,15 @@ public partial class ContactsView : UserControl
     {
         UchatClientService.Instance.UserStatusChanged -= OnUserStatusChanged;
         UchatClientService.Instance.UserStatusChanged += OnUserStatusChanged;
+        AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
+        AvatarService.Instance.AvatarChanged += OnAvatarChanged;
         await LoadContactsAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         UchatClientService.Instance.UserStatusChanged -= OnUserStatusChanged;
+        AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
     }
 
     private void OnUserStatusChanged(UserStatusChangedDto dto) =>
@@ -66,6 +72,27 @@ public partial class ContactsView : UserControl
             contact.IsOnline = dto.IsOnline;
             RefreshContacts();
         });
+
+    private void OnAvatarChanged(int userId) =>
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            var contact = contacts.FirstOrDefault(c => c.UserId == userId);
+            if (contact is null)
+                return;
+
+            contact.AvatarImage = await AvatarService.Instance.GetAvatarAsync(userId);
+            RefreshContacts();
+        });
+
+    private async Task LoadContactAvatarAsync(ContactItem contact)
+    {
+        var img = await AvatarService.Instance.GetAvatarAsync(contact.UserId, contact.AvatarVersion);
+        if (ReferenceEquals(contact.AvatarImage, img))
+            return;
+
+        contact.AvatarImage = img;
+        RefreshContacts();
+    }
 
     private async Task LoadContactsAsync()
     {
@@ -81,7 +108,11 @@ public partial class ContactsView : UserControl
 
             contacts.Clear();
             foreach (var dto in res.Contacts)
-                contacts.Add(ContactItem.FromDto(dto));
+            {
+                var item = ContactItem.FromDto(dto);
+                contacts.Add(item);
+                _ = LoadContactAvatarAsync(item);
+            }
 
             if (selectedContact != null)
                 selectedContact = contacts.FirstOrDefault(c => c.UserId == selectedContact.UserId);
@@ -180,6 +211,8 @@ public partial class ContactsView : UserControl
         avatarCircle.SetResourceReference(Border.BackgroundProperty, "Brush591426");
         avatarCircle.SetResourceReference(Border.BorderBrushProperty, "BrushA53C57");
 
+        var avatarLayers = new Grid();
+
         var avatarIcon = new Wpf.Ui.Controls.SymbolIcon
         {
             Symbol = Wpf.Ui.Controls.SymbolRegular.Person24,
@@ -188,7 +221,21 @@ public partial class ContactsView : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
         avatarIcon.SetResourceReference(Control.ForegroundProperty, "BrushFFF5F6");
-        avatarCircle.Child = avatarIcon;
+        avatarLayers.Children.Add(avatarIcon);
+
+        if (contact.AvatarImage is not null)
+        {
+            avatarLayers.Children.Add(new Ellipse
+            {
+                Fill = new ImageBrush
+                {
+                    ImageSource = contact.AvatarImage,
+                    Stretch = Stretch.UniformToFill
+                }
+            });
+        }
+
+        avatarCircle.Child = avatarLayers;
 
         var statusDot = new Ellipse
         {
@@ -288,12 +335,14 @@ public partial class ContactsView : UserControl
         {
             NoContactSelectedPanel.Visibility = Visibility.Visible;
             ContactDetailsPanel.Visibility = Visibility.Collapsed;
+            SelectedAvatarBrush.ImageSource = null;
             return;
         }
 
         NoContactSelectedPanel.Visibility = Visibility.Collapsed;
         ContactDetailsPanel.Visibility = Visibility.Visible;
 
+        SelectedAvatarBrush.ImageSource = selectedContact.AvatarImage;
         SelectedUsernameText.Text = selectedContact.Username;
         SelectedStatusText.Text = selectedContact.IsOnline ? "Online" : "Offline";
         SelectedStatusText.SetResourceReference(
@@ -471,6 +520,7 @@ public partial class ContactsView : UserControl
             {
                 existing = ContactItem.FromDto(res.Contact);
                 contacts.Add(existing);
+                _ = LoadContactAvatarAsync(existing);
             }
 
             selectedContact = existing;

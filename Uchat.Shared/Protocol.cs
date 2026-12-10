@@ -96,7 +96,14 @@ public enum PacketType
     UpdateMemberRoleResponse,
     MemberRoleUpdated,
     TypingStatus,
-    }
+    UploadAvatarRequest,
+    UploadAvatarResponse,
+    DeleteAvatarRequest,
+    DeleteAvatarResponse,
+    GetAvatarRequest,
+    GetAvatarResponse,
+    UserAvatarUpdated
+}
 
 public class Packet
 {

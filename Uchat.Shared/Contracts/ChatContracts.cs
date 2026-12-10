@@ -11,7 +11,8 @@ public sealed record ChatDto(
     string Role = "Member",
     int? OtherUserId = null,
     bool IsOnline = false,
-    int UnreadCount = 0);
+    int UnreadCount = 0,
+    int AvatarVersion = 0);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
@@ -34,7 +35,8 @@ public sealed record ChatCreatedDto(
     bool IsStudyGroup = false,
     string Role = "Member",
     int? OtherUserId = null,
-    bool IsOnline = false);
+    bool IsOnline = false,
+    int AvatarVersion = 0);
 
 public sealed record SendMessageRequestDto(int ChatId, string Text);
 
@@ -76,7 +78,8 @@ public sealed record GroupMemberDto(
     string Username,
     DateTime JoinedAtUtc,
     string Role = "Member",
-    bool IsOnline = false);
+    bool IsOnline = false,
+    int AvatarVersion = 0);
 public sealed record AddGroupMemberRequestDto(int ChatId, string Username);
 
 public sealed record AddGroupMemberResponseDto(
@@ -116,7 +119,11 @@ public sealed record UpdateMemberRoleResponseDto(bool Success, string? Error = n
 public sealed record MemberRoleUpdatedDto(int ChatId, int TargetUserId, string Role);
 public sealed record TypingStatusDto(int ChatId, int UserId, string Username, bool IsTyping);
 
-public sealed record ContactDto(int UserId, string Username, DateTime AddedAtUtc, bool IsOnline = false);
+public sealed record ContactDto(
+    int UserId, string Username,
+    DateTime AddedAtUtc,
+    bool IsOnline = false,
+    int AvatarVersion = 0);
 public sealed record GetContactsRequestDto();
 public sealed record GetContactsResponseDto(bool Success, string? Error = null, List<ContactDto>? Contacts = null);
 public sealed record AddContactRequestDto(string Username);

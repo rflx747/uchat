@@ -87,6 +87,7 @@ public partial class ChatWindow : FluentWindow
         client.GroupRoleUpdated += OnGroupRoleUpdated;
         client.UserStatusChanged += OnUserStatusChanged;
         client.UserUsernameChanged += OnUserUsernameChanged;
+        AvatarService.Instance.AvatarChanged += OnAvatarChanged;
 
         Closed += (_, _) =>
         {
@@ -106,6 +107,7 @@ public partial class ChatWindow : FluentWindow
             client.GroupRoleUpdated -= OnGroupRoleUpdated;
             client.UserStatusChanged -= OnUserStatusChanged;
             client.UserUsernameChanged -= OnUserUsernameChanged;
+            AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
         };
     }
 
@@ -234,6 +236,52 @@ public partial class ChatWindow : FluentWindow
     private ChatMessageItem? editingMessage;
     private bool isRefreshingChats;
 
+    private async Task LoadChatAvatarAsync(ChatEntry chat, int versionHint = 0)
+    {
+        if (chat.Type != "Private" || chat.OtherUserId is not int uid)
+        {
+            chat.AvatarImage = null;
+            return;
+        }
+
+        var img = await AvatarService.Instance.GetAvatarAsync(uid, versionHint);
+        chat.AvatarImage = img;
+
+        if (chat.IsPinned)
+            RefreshPinnedChats();
+
+        if (ReferenceEquals(chat, selectedChat))
+        {
+            ConversationAvatarBrush.ImageSource = img;
+            InfoAvatarBrush.ImageSource = img;
+        }
+    }
+
+    private void OnAvatarChanged(int userId) =>
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            var matching = chats
+                .Where(c => c.Type == "Private" && c.OtherUserId == userId)
+                .ToList();
+
+            if (matching.Count == 0)
+                return;
+
+            var img = await AvatarService.Instance.GetAvatarAsync(userId);
+            foreach (var chat in matching)
+            {
+                chat.AvatarImage = img;
+                if (ReferenceEquals(chat, selectedChat))
+                {
+                    ConversationAvatarBrush.ImageSource = img;
+                    InfoAvatarBrush.ImageSource = img;
+                }
+            }
+
+            if (matching.Any(c => c.IsPinned))
+                RefreshPinnedChats();
+        });
+
     private async void NewChat_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new NewChatWindow { Owner = this };
@@ -310,6 +358,7 @@ public partial class ChatWindow : FluentWindow
 
             pendingChatUsername = null;
             RefreshChats();
+            _ = LoadChatAvatarAsync(chat, dto.AvatarVersion);
 
             if (createdByMe)
                 ChatList.SelectedItem = chat;
@@ -322,6 +371,7 @@ public partial class ChatWindow : FluentWindow
                 {
                     chat.OtherUserId = serverChat.OtherUserId ?? partnerId;
                     chat.IsOnline = serverChat.IsOnline;
+                    _ = LoadChatAvatarAsync(chat, serverChat.AvatarVersion);
                     RefreshPinnedChats();
                     if (ReferenceEquals(chat, selectedChat))
                         UpdateConversationHeaderStatus();
@@ -484,7 +534,10 @@ public partial class ChatWindow : FluentWindow
                       string.Equals(chat.Name, dto.Username, StringComparison.OrdinalIgnoreCase))))
                 {
                     if (!chat.OtherUserId.HasValue)
+                    {
                         chat.OtherUserId = dto.UserId;
+                        _ = LoadChatAvatarAsync(chat);
+                    }
 
                     chat.IsOnline = dto.IsOnline;
                     anyChanged = true;
@@ -767,6 +820,9 @@ public partial class ChatWindow : FluentWindow
             "Regular group" => SymbolRegular.People24,
             _ => SymbolRegular.Person24
         };
+
+        ConversationAvatarBrush.ImageSource = selectedChat?.AvatarImage;
+        InfoAvatarBrush.ImageSource = selectedChat?.AvatarImage;
 
         InfoMembers.Visibility =
             selectedChat != null && selectedChat.Type != "Private"
@@ -1059,6 +1115,7 @@ public partial class ChatWindow : FluentWindow
             }
 
             chats.Add(entry);
+            _ = LoadChatAvatarAsync(entry, c.AvatarVersion);
         }
 
         if (selectedChatId.HasValue)
@@ -1146,7 +1203,7 @@ public partial class ChatWindow : FluentWindow
                 _ => SymbolRegular.Person24
             };
 
-            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline, unread: chat.UnreadCount)
+            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline, unread: chat.UnreadCount, avatarImage: chat.AvatarImage)
             {
                 Chat = chat
             });
@@ -1458,6 +1515,7 @@ public class PinnedChat
     public string LastMessage { get; }
     public int Unread { get; }
     public Visibility UnreadVisibility => Unread > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public ImageSource? AvatarImage { get; }
 
     public PinnedChat(
         string name,
@@ -1465,7 +1523,8 @@ public class PinnedChat
         bool online,
         bool isExpanded = false,
         string lastMessage = "",
-        int unread = 0)
+        int unread = 0,
+        ImageSource? avatarImage = null)
     {
         Name = name;
         Icon = icon;
@@ -1476,6 +1535,7 @@ public class PinnedChat
         IsExpanded = isExpanded;
         LastMessage = lastMessage;
         Unread = unread;
+        AvatarImage = avatarImage;
     }
 }
 
@@ -1485,6 +1545,7 @@ public class ChatEntry : INotifyPropertyChanged
     private string type = "";
     private bool isOnline;
     private int unreadCount;
+    private ImageSource? avatarImage;
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
@@ -1494,6 +1555,19 @@ public class ChatEntry : INotifyPropertyChanged
     public DateTime? PinnedAtUtc { get; set; }
     public bool IsMuted { get; set; }
     public string Role { get; set; } = "Member";
+
+    public ImageSource? AvatarImage
+    {
+        get => avatarImage;
+        set
+        {
+            if (ReferenceEquals(avatarImage, value))
+                return;
+
+            avatarImage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvatarImage)));
+        }
+    }
 
     public int UnreadCount
     {
