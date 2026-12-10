@@ -5,6 +5,8 @@
     Width="780" Height="740"
     MinWidth="560" MinHeight="540"
     WindowStartupLocation="CenterOwner"
+    WindowStyle="None"
+    ResizeMode="NoResize"
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}"
     Background="{DynamicResource Brush26060D}">
@@ -43,6 +45,8 @@
                            FontSize="14"/>
             </StackPanel>
         </ContentControl>
+
+        
 
         <StackPanel Grid.Row="1" Margin="0,18">
             <TextBlock x:Name="StepText"

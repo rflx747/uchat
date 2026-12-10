@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using LumioWpf.Services;
@@ -15,6 +15,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+
+
 
         if (e.Args.Length != 2 || 
             string.IsNullOrWhiteSpace(e.Args[0]) || 
@@ -33,12 +36,12 @@ public partial class App : Application
         UchatClientService.Instance.Host = e.Args[0].Trim();
         UchatClientService.Instance.Port = port;
 
-        ApplicationAccentColorManager.Apply(
-            Color.FromRgb(158, 27, 74),
-            ApplicationTheme.Dark
-        );
+        LumioWpf.Themes.ThemeManager.ApplyLoginTheme();
 
         var autoLogin = await UchatClientService.Instance.TryAutoLoginAsync();
+
+        if (autoLogin is { Success: true })
+            LumioWpf.Themes.ThemeManager.Restore();
 
         Window startWindow = autoLogin is { Success: true }
             ? new ChatWindow()

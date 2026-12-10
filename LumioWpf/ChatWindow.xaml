@@ -13,43 +13,42 @@
     Background="{DynamicResource Brush180307}">
 
     <ui:FluentWindow.Resources>
-        <Style x:Key="NavigationButtonStyle"
-               TargetType="ui:Button">
+        <Style x:Key="NavigationButtonStyle" TargetType="ui:Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Template">
+        <Setter.Value>
+            <ControlTemplate TargetType="ui:Button">
+                <Border x:Name="NavigationBorder"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="8"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"/>
+                </Border>
 
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="BorderThickness" Value="0"/>
+                <ControlTemplate.Triggers>
+                    <MultiTrigger>
+                        <MultiTrigger.Conditions>
+                            <Condition Property="IsMouseOver" Value="True"/>
+                            <Condition Property="Background" Value="Transparent"/>
+                        </MultiTrigger.Conditions>
+                        <Setter TargetName="NavigationBorder"
+                                Property="Background"
+                                Value="{DynamicResource Brush591426}"/>
+                    </MultiTrigger>
 
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ui:Button">
-                        <Border x:Name="NavigationBorder"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="5"
-                                Padding="{TemplateBinding Padding}">
-
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
-
-                        </Border>
-
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavigationBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource BrushB51640}"/>
-                            </Trigger>
-
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="NavigationBorder"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush68091F}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter TargetName="NavigationBorder"
+                                Property="Opacity"
+                                Value="0.85"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>
     </ui:FluentWindow.Resources>
 
     <Grid Background="{DynamicResource Brush180307}">
@@ -78,10 +77,10 @@
               Margin="0,0,50,0"
               HorizontalAlignment="Right"
               VerticalAlignment="Center"
-              Background="Transparent"
+              Background="Transparent" Foreground="{DynamicResource BrushFFF5F6}"
               BorderThickness="0"
               Cursor="Hand"
-              ToolTip="Notifications">
+              FocusVisualStyle="{x:Null}" ToolTip="Notifications">
 
     <ToggleButton.Template>
         <ControlTemplate TargetType="ToggleButton">
@@ -98,6 +97,7 @@
                             Value="{DynamicResource Brush591426}"/>
                 </Trigger>
                 <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
                     <Setter TargetName="BellSurface"
                             Property="Background"
                             Value="{DynamicResource Brush900D30}"/>
@@ -108,7 +108,7 @@
 
     <ui:SymbolIcon Symbol="Alert24"
                    FontSize="24"
-                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
 </ToggleButton>
 
 <Popup x:Name="NotificationCenter"
@@ -138,7 +138,43 @@
                         BorderThickness="0"
                         Foreground="{DynamicResource BrushFFF5F6}">
 
-                <TabItem Header="All">
+                <TabControl.Resources>
+    <Style TargetType="TabItem">
+        <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="12,9"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border x:Name="TabSurface"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="7"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="0,0,4,0">
+                        <ContentPresenter ContentSource="Header"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="TabSurface"
+                                    Property="Background"
+                                    Value="{DynamicResource Brush591426}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="TabSurface"
+                                    Property="Background"
+                                    Value="{DynamicResource Brush900D30}"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</TabControl.Resources>
+<TabItem Header="All">
                     <StackPanel Margin="0,24,0,20">
                         <ui:SymbolIcon Symbol="Alert24"
                                        FontSize="42"
@@ -189,7 +225,7 @@
                     Background="{DynamicResource Brush65303D}"
                     Margin="0,8,0,12"/>
 
-            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Notification center preview"
+            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Notification center"
                        FontSize="12"
                        Opacity="0.6"
                        HorizontalAlignment="Center"/>
@@ -197,14 +233,14 @@
     </Border>
 </Popup>
 
-                <ui:Button x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
+                <ui:Button Style="{StaticResource NavigationButtonStyle}" x:Name="ThemeToggleButton" Panel.ZIndex="100" IsHitTestVisible="True" IsEnabled="True"
                            Width="44"
                            Height="44"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"
                            Background="Transparent"
                            BorderThickness="0"
-                           ToolTip="Switch theme"
+                           FocusVisualStyle="{x:Null}" ToolTip="Switch theme"
                            Click="ThemeToggle_Click">
                     <ui:SymbolIcon x:Name="ThemeIcon"
                                    Symbol="WeatherMoon24"
@@ -339,7 +375,7 @@
                                    Height="44"
                                    Background="Transparent"
                                    BorderThickness="0"
-                                   ToolTip="Settings"
+                                   ToolTip="Settings" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Tag="Settings"
                                    Click="Navigate_Click">
                             <ui:SymbolIcon Symbol="Settings24"
@@ -351,7 +387,7 @@
                                    Height="44"
                                    Background="Transparent"
                                    BorderThickness="0"
-                                   ToolTip="Profile"
+                                   ToolTip="Profile" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Tag="Profile"
                                    Click="Navigate_Click">
                             <ui:SymbolIcon Symbol="Person24"
@@ -363,13 +399,13 @@
                                    Height="44"
                                    Padding="0"
                                    Margin="0,6,0,0"
-                                   Background="{DynamicResource Brush900D30}"
-                                   Foreground="White"
+                                   Background="Transparent"
+                                   Foreground="{DynamicResource BrushFFF5F6}"
                                    BorderThickness="0"
-                                   ToolTip="Exit"
+                                   ToolTip="Exit" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Click="Exit_Click">
 
-                            <ui:SymbolIcon Symbol="Power24" FontSize="23" Foreground="White"/>
+                            <ui:SymbolIcon Symbol="Power24" FontSize="23" Foreground="{DynamicResource BrushFFF5F6}"/>
 
                         </ui:Button>
 
@@ -383,7 +419,7 @@
                                    Margin="0,0,0,12"
                                    Background="Transparent"
                                    BorderThickness="0"
-                                   ToolTip="Home"
+                                   ToolTip="Home" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Tag="Home"
                                    Click="Navigate_Click">
                             <ui:SymbolIcon Symbol="Home24"
@@ -396,7 +432,7 @@
                                    Margin="0,0,0,12"
                                    Background="Transparent"
                                    BorderThickness="0"
-                                   ToolTip="Contacts"
+                                   ToolTip="Contacts" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Tag="Contacts"
                                    Click="Navigate_Click">
                             <ui:SymbolIcon Symbol="People24"
@@ -409,7 +445,7 @@
                                    Margin="0,0,0,12"
                                    Background="Transparent"
                                    BorderThickness="0"
-                                   ToolTip="Files"
+                                   ToolTip="Files" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="12" ToolTipService.InitialShowDelay="500"
                                    Tag="Files"
                                    Click="Navigate_Click">
 
@@ -544,14 +580,22 @@
                                                                     <Trigger Property="IsMouseOver" Value="True">
                                                                         <Setter TargetName="CardSurface"
                                                                                 Property="Background"
-                                                                                Value="{DynamicResource PinnedChatHoverBrush}"/>
+                                                                                Value="{DynamicResource Brush381019}"/>
                                                                     </Trigger>
                                                                     <Trigger Property="IsPressed" Value="True">
                                                                         <Setter TargetName="CardSurface"
                                                                                 Property="Opacity"
                                                                                 Value="0.75"/>
                                                                     </Trigger>
-                                                                </ControlTemplate.Triggers>
+
+        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+            <Setter TargetName="CardSurface"
+                    Property="Background"
+                    Value="{DynamicResource Brush591426}"/>
+
+
+        </DataTrigger>
+</ControlTemplate.Triggers>
                                                             </ControlTemplate>
                                                         </Setter.Value>
                                                     </Setter>

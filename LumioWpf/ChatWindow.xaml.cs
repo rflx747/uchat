@@ -720,6 +720,7 @@ public partial class ChatWindow : FluentWindow
         }
 
         selectedChat = chatEntry;
+        RefreshPinnedChats();
         ShowConversation();
 
         if (selectedChat?.ChatId is not null)
@@ -1205,7 +1206,8 @@ public partial class ChatWindow : FluentWindow
 
             pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline, unread: chat.UnreadCount, avatarImage: chat.AvatarImage)
             {
-                Chat = chat
+                Chat = chat,
+                IsSelected = ReferenceEquals(chat, selectedChat)
             });
         }
 
@@ -1507,6 +1509,8 @@ public partial class ChatWindow : FluentWindow
 
 public class PinnedChat
 {
+    public bool IsSelected { get; set; }
+
     public ChatEntry? Chat { get; set; }
     public string Name { get; }
     public SymbolRegular Icon { get; }

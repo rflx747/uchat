@@ -1,3 +1,4 @@
+using LumioWpf.Services;
 using System.Windows;
 using System.Windows.Controls;
 using LumioWpf.Themes;
@@ -6,31 +7,22 @@ namespace LumioWpf.Views;
 
 public partial class SettingsView : UserControl
 {
-    private static bool messages = true;
-    private static bool groups = true;
-    private static bool sounds = true;
-    private static bool events = true;
-    private static bool tasks = true;
-    private static bool preview = true;
-    private static bool study = false;
-    private static bool mutePersonal = true;
-    private static bool keepCalendar = true;
-    private static bool keepTasks = true;
+    private readonly LocalSettings preferences = LocalSettings.Current;
 
     public SettingsView()
     {
         InitializeComponent();
 
-        MessageNotifications.IsChecked = messages;
-        GroupNotifications.IsChecked = groups;
-        NotificationSounds.IsChecked = sounds;
-        EventReminders.IsChecked = events;
-        TaskReminders.IsChecked = tasks;
-        MessagePreview.IsChecked = preview;
-        StudyMode.IsChecked = study;
-        MutePersonal.IsChecked = mutePersonal;
-        KeepCalendar.IsChecked = keepCalendar;
-        KeepTasks.IsChecked = keepTasks;
+        MessageNotifications.IsChecked = preferences.Messages;
+        GroupNotifications.IsChecked = preferences.Groups;
+        NotificationSounds.IsChecked = preferences.Sounds;
+        EventReminders.IsChecked = preferences.Events;
+        TaskReminders.IsChecked = preferences.Tasks;
+        MessagePreview.IsChecked = preferences.Preview;
+        StudyMode.IsChecked = preferences.Study;
+        MutePersonal.IsChecked = preferences.MutePersonal;
+        KeepCalendar.IsChecked = preferences.KeepCalendar;
+        KeepTasks.IsChecked = preferences.KeepTasks;
 
         Loaded += (_, _) => RefreshThemeCards();
 
@@ -42,19 +34,43 @@ public partial class SettingsView : UserControl
                 RefreshThemeCards();
         };
 
-        Unloaded += (_, _) =>
+        void SavePreferences()
         {
-            messages = MessageNotifications.IsChecked == true;
-            groups = GroupNotifications.IsChecked == true;
-            sounds = NotificationSounds.IsChecked == true;
-            events = EventReminders.IsChecked == true;
-            tasks = TaskReminders.IsChecked == true;
-            preview = MessagePreview.IsChecked == true;
-            study = StudyMode.IsChecked == true;
-            mutePersonal = MutePersonal.IsChecked == true;
-            keepCalendar = KeepCalendar.IsChecked == true;
-            keepTasks = KeepTasks.IsChecked == true;
+            preferences.Messages = MessageNotifications.IsChecked == true;
+            preferences.Groups = GroupNotifications.IsChecked == true;
+            preferences.Sounds = NotificationSounds.IsChecked == true;
+            preferences.Events = EventReminders.IsChecked == true;
+            preferences.Tasks = TaskReminders.IsChecked == true;
+            preferences.Preview = MessagePreview.IsChecked == true;
+            preferences.Study = StudyMode.IsChecked == true;
+            preferences.MutePersonal = MutePersonal.IsChecked == true;
+            preferences.KeepCalendar = KeepCalendar.IsChecked == true;
+            preferences.KeepTasks = KeepTasks.IsChecked == true;
+
+            preferences.Save();
+        }
+
+        var controls = new System.Windows.Controls.Primitives.ToggleButton[]
+        {
+            MessageNotifications,
+            GroupNotifications,
+            NotificationSounds,
+            EventReminders,
+            TaskReminders,
+            MessagePreview,
+            StudyMode,
+            MutePersonal,
+            KeepCalendar,
+            KeepTasks
         };
+
+        foreach (var control in controls)
+        {
+            control.Checked += (_, _) => SavePreferences();
+            control.Unchecked += (_, _) => SavePreferences();
+        }
+
+        Unloaded += (_, _) => SavePreferences();
     }
 
     private void LightTheme_Click(object sender, RoutedEventArgs e)
@@ -75,8 +91,11 @@ public partial class SettingsView : UserControl
     {
         bool light = ThemeManager.IsLight;
 
-        LightThemeState.Text = light ? "Active" : "Select";
-        DarkThemeState.Text = light ? "Select" : "Active";
+        LightThemeState.Text =
+            light ? "Active" : "Select";
+
+        DarkThemeState.Text =
+            !light ? "Active" : "Select";
 
         LightThemeCard.SetResourceReference(
             Border.BorderBrushProperty,
@@ -84,10 +103,10 @@ public partial class SettingsView : UserControl
 
         DarkThemeCard.SetResourceReference(
             Border.BorderBrushProperty,
-            light ? "Brush65303D" : "Brush900D30");
+            !light ? "Brush900D30" : "Brush65303D");
     }
 
-    private void RefreshIndicator()
+private void RefreshIndicator()
     {
         if (Window.GetWindow(this) is ChatWindow window)
             window.RefreshThemeIndicator();
@@ -101,5 +120,15 @@ public partial class SettingsView : UserControl
     private async void PreviewReminder_Click(object sender, RoutedEventArgs e)
     {
         await Services.ReminderService.ShowAllAsync(Window.GetWindow(this));
+    }
+
+    private void CustomTheme_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new CustomThemeWindow
+        {
+            Owner = Window.GetWindow(this)
+        };
+
+        window.ShowDialog();
     }
 }

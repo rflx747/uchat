@@ -186,7 +186,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Color24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Appearance"/>
+                            <TextBlock Text="Appearance"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -198,20 +198,101 @@
                                 <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Choose your workspace style"
                                            Style="{StaticResource SettingsHint}"/>
 
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
+                                <Grid MaxWidth="600" HorizontalAlignment="Stretch">
+    <Grid.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface"
+                                Background="Transparent"
+                                CornerRadius="12">
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface"
+                                        Property="Background"
+                                        Value="{DynamicResource Brush591426}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface"
+                                        Property="Opacity"
+                                        Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Grid.Resources>
+
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="20"/>
+        <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="20"/>
+        <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+<Button Grid.Row="2" Grid.ColumnSpan="3" Width="280" HorizontalAlignment="Center" Click="CustomTheme_Click"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        HorizontalContentAlignment="Stretch"
+                                        Cursor="Hand">
+
+                                    <Border x:Name="CustomThemeCard"
+                                            Padding="12"
+                                            CornerRadius="12"
+                                            BorderThickness="2"
+                                            BorderBrush="{DynamicResource Brush65303D}">
+
+                                        <StackPanel>
+                                            <Border Height="124"
+                                                    CornerRadius="8">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                        <GradientStop Color="#FF3333" Offset="0"/>
+                                                        <GradientStop Color="#FFFF33" Offset="0.17"/>
+                                                        <GradientStop Color="#33EE33" Offset="0.33"/>
+                                                        <GradientStop Color="#33EEEE" Offset="0.5"/>
+                                                        <GradientStop Color="#3333FF" Offset="0.67"/>
+                                                        <GradientStop Color="#AA33FF" Offset="0.83"/>
+                                                        <GradientStop Color="#FF33AA" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+
+                                            <TextBlock Text="Custom theme"
+                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                       FontSize="15"
+                                                       Margin="0,12,0,0"/>
+
+                                            <TextBlock x:Name="CustomThemeState"
+                                                       Text="Select"
+                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                       FontSize="12"
+                                                       Opacity="0.7"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Button>
+
+    
 
                                     <Button Click="LightTheme_Click"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             Cursor="Hand"
-                                            HorizontalContentAlignment="Center">
+                                            HorizontalContentAlignment="Stretch">
 
-                                        <Border x:Name="LightThemeCard" Width="240"
+                                        <Border x:Name="LightThemeCard"
                                                 BorderBrush="{DynamicResource Brush65303D}"
                                                 BorderThickness="2"
                                                 CornerRadius="12"
@@ -245,7 +326,7 @@
                                                                 <Border Background="#B4C8E5"
                                                                         Height="25"
                                                                         CornerRadius="5"
-                                                                        Margin="35,0,0,8"/>
+                                                                        Margin="16,0,0,8"/>
                                                                 <Border Background="White"
                                                                         Height="22"
                                                                         CornerRadius="5"/>
@@ -269,9 +350,9 @@
                                             Background="Transparent"
                                             BorderThickness="0"
                                             Cursor="Hand"
-                                            HorizontalContentAlignment="Center">
+                                            HorizontalContentAlignment="Stretch">
 
-                                        <Border x:Name="DarkThemeCard" Width="240"
+                                        <Border x:Name="DarkThemeCard"
                                                 BorderBrush="{DynamicResource Brush65303D}"
                                                 BorderThickness="2"
                                                 CornerRadius="12"
@@ -305,7 +386,7 @@
                                                                 <Border Background="#900D30"
                                                                         Height="25"
                                                                         CornerRadius="5"
-                                                                        Margin="35,0,0,8"/>
+                                                                        Margin="16,0,0,8"/>
                                                                 <Border Background="#381019"
                                                                         Height="22"
                                                                         CornerRadius="5"/>
@@ -323,19 +404,12 @@
                                             </StackPanel>
                                         </Border>
                                     </Button>
+
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource SettingsCard}">
-                            <StackPanel>
-                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Make it yours"
-                                           FontSize="20"/>
-                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="A little light in every connection"
-                                           Opacity="0.7"
-                                           Margin="0,8,0,0"/>
-                            </StackPanel>
-                        </Border>
+                        
                     </StackPanel>
                 </TabItem>
 
@@ -343,7 +417,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Alert24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Notifications"/>
+                            <TextBlock Text="Notifications"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -388,7 +462,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="CalendarMonth24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Reminders"/>
+                            <TextBlock Text="Reminders"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -425,7 +499,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Book24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Study mode"/>
+                            <TextBlock Text="Study mode"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -473,7 +547,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Shield24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Privacy"/>
+                            <TextBlock Text="Privacy"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -500,7 +574,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Folder24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Storage"/>
+                            <TextBlock Text="Storage"/>
                         </StackPanel>
                     </TabItem.Header>
 
@@ -527,7 +601,7 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Info24" Margin="0,0,12,0"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="About Lumio"/>
+                            <TextBlock Text="About Lumio"/>
                         </StackPanel>
                     </TabItem.Header>
 
