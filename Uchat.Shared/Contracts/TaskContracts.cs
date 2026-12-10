@@ -128,3 +128,15 @@ public sealed record DeleteAssignedTaskResponseDto(
     bool Success,
     string? Error = null,
     int DeletedCount = 0);
+
+public sealed record UpdateAssignedTaskRequestDto(
+    string AssignmentKey,
+    string Title,
+    string Subject,
+    string Description,
+    DateTime DueDate);
+
+public sealed record UpdateAssignedTaskResponseDto(
+    bool Success,
+    string? Error = null,
+    int UpdatedCount = 0);

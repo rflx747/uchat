@@ -102,7 +102,9 @@ public enum PacketType
     DeleteAvatarResponse,
     GetAvatarRequest,
     GetAvatarResponse,
-    UserAvatarUpdated
+    UserAvatarUpdated,
+    UpdateAssignedTaskRequest,
+    UpdateAssignedTaskResponse,
 }
 
 public class Packet

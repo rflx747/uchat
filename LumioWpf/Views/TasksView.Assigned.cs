@@ -128,6 +128,10 @@ public partial class TasksView
             Orientation = Orientation.Horizontal
         };
 
+        var editBtn = ActionButton("Edit");
+        editBtn.Margin = new Thickness(0, 0, 8, 0);
+        editBtn.Click += (_, _) => OpenEditAssignedTaskDialog(group);
+
         var deleteBtn = ActionButton("Delete");
         deleteBtn.Margin = new Thickness(0, 0, 8, 0);
         deleteBtn.Click += (_, _) => ConfirmAndDeleteAssignedTask(group);
@@ -135,6 +139,7 @@ public partial class TasksView
         var review = ActionButton("Review", true);
         review.Click += (_, _) => OpenReviewDialog(group.AssignmentKey);
 
+        actions.Children.Add(editBtn);
         actions.Children.Add(deleteBtn);
         actions.Children.Add(review);
 
@@ -213,6 +218,121 @@ public partial class TasksView
 
         buttons.Children.Add(cancelBtn);
         buttons.Children.Add(confirmBtn);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
+    }
+
+
+    private void OpenEditAssignedTaskDialog(AssignedTaskGroupDto group)
+    {
+        var dialog = CreateDialog("Edit assigned task", out var panel);
+
+        TextBox CreateInput(string initialText, bool multiline = false)
+        {
+            var tb = new TextBox
+            {
+                Text = initialText,
+                Margin = new Thickness(0, 4, 0, 10),
+                Padding = new Thickness(10, 8, 10, 8),
+                BorderThickness = new Thickness(1),
+                FontSize = 13,
+                CaretBrush = Brushes.White
+            };
+
+            if (multiline)
+            {
+                tb.AcceptsReturn = true;
+                tb.TextWrapping = TextWrapping.Wrap;
+                tb.Height = 84;
+                tb.VerticalContentAlignment = VerticalAlignment.Top;
+                tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            }
+
+            tb.SetResourceReference(Control.BackgroundProperty, "Brush3B101B");
+            tb.SetResourceReference(Control.BorderBrushProperty, "Brush4E182B");
+            tb.SetResourceReference(Control.ForegroundProperty, "BrushFFF5F6");
+            return tb;
+        }
+
+        panel.Children.Add(Text("Title", 12, true));
+        var titleBox = CreateInput(group.Title);
+        panel.Children.Add(titleBox);
+
+        panel.Children.Add(Text("Subject", 12, true));
+        var subjectBox = CreateInput(group.Subject);
+        panel.Children.Add(subjectBox);
+
+        panel.Children.Add(Text("Description", 12, true));
+        var descriptionBox = CreateInput(group.Description, multiline: true);
+        panel.Children.Add(descriptionBox);
+
+        panel.Children.Add(Text("Due date", 12, true));
+        var datePicker = new DatePicker
+        {
+            SelectedDate = group.DueDate.Date,
+            Margin = new Thickness(0, 4, 0, 10)
+        };
+        panel.Children.Add(datePicker);
+
+        var note = Text($"Changes will apply to all {group.TotalCount} assigned member(s). Existing submissions stay intact.", 11, true);
+        note.Margin = new Thickness(0, 2, 0, 0);
+        panel.Children.Add(note);
+
+        var error = Text("", 12);
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.Margin = new Thickness(0, 8, 0, 0);
+        panel.Children.Add(error);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+
+        var cancelBtn = ActionButton("Cancel");
+        cancelBtn.IsCancel = true;
+        cancelBtn.Margin = new Thickness(0, 0, 8, 0);
+        cancelBtn.Click += (_, _) => dialog.Close();
+
+        var saveBtn = ActionButton("Save", true);
+        saveBtn.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(titleBox.Text) || datePicker.SelectedDate == null)
+            {
+                error.Text = "Enter a task title and due date.";
+                return;
+            }
+
+            error.Text = "";
+            cancelBtn.IsEnabled = false;
+            saveBtn.IsEnabled = false;
+
+            var dueDate = DateTime.SpecifyKind(datePicker.SelectedDate.Value.Date, DateTimeKind.Unspecified);
+
+            var res = await UchatClientService.Instance.UpdateAssignedTaskAsync(
+                group.AssignmentKey,
+                titleBox.Text.Trim(),
+                subjectBox.Text.Trim(),
+                descriptionBox.Text.Trim(),
+                dueDate);
+
+            if (!res.Success)
+            {
+                error.Text = res.Error ?? "Failed to update assigned task.";
+                cancelBtn.IsEnabled = true;
+                saveBtn.IsEnabled = true;
+                return;
+            }
+
+            dialog.Close();
+            await LoadAssignedTasksAsync();
+            RefreshTasks();
+        };
+
+        buttons.Children.Add(cancelBtn);
+        buttons.Children.Add(saveBtn);
         panel.Children.Add(buttons);
 
         dialog.ShowDialog();

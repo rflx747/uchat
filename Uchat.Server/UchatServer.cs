@@ -715,6 +715,37 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.UpdateAssignedTaskRequest)
+                {
+                    UpdateAssignedTaskResponseDto res;
+                    var notifyUserIds = new List<int>();
+
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UpdateAssignedTaskResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UpdateAssignedTaskRequestDto>();
+                        if (req is null)
+                        {
+                            res = new UpdateAssignedTaskResponseDto(false, "Invalid request payload.");
+                        }
+                        else
+                        {
+                            (res, notifyUserIds) = await taskService.UpdateAssignedTaskAsync(userId, req);
+                        }
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UpdateAssignedTaskResponse, res));
+
+                    if (res.Success && notifyUserIds.Count > 0)
+                    {
+                        await NotifyTasksUpdatedAsync(sessions, notifyUserIds);
+                    }
+                    continue;
+                }
+
                 if (packet.Type == PacketType.CreateChatRequest)
                 {
                     if (session.UserId is not int userId)

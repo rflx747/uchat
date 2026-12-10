@@ -20,6 +20,7 @@ public sealed partial class UchatClientService
     private TaskCompletionSource<GetAssignedTasksResponseDto>? _getAssignedTasksTcs;
     private TaskCompletionSource<ReviewTaskResponseDto>? _reviewTaskTcs;
     private TaskCompletionSource<DeleteAssignedTaskResponseDto>? _deleteAssignedTaskTcs;
+    private TaskCompletionSource<UpdateAssignedTaskResponseDto>? _updateAssignedTaskTcs;
     
 
     private void TryHandleTaskPacket(Packet packet)
@@ -81,6 +82,15 @@ public sealed partial class UchatClientService
                     ?? new DeleteAssignedTaskResponseDto(false, "Invalid response.");
                 _deleteAssignedTaskTcs?.TrySetResult(res);
                 _deleteAssignedTaskTcs = null;
+                break;
+            }
+
+            case PacketType.UpdateAssignedTaskResponse:
+            {
+                var res = packet.GetPayload<UpdateAssignedTaskResponseDto>()
+                    ?? new UpdateAssignedTaskResponseDto(false, "Invalid response.");
+                _updateAssignedTaskTcs?.TrySetResult(res);
+                _updateAssignedTaskTcs = null;
                 break;
             }
         }
@@ -307,6 +317,24 @@ public sealed partial class UchatClientService
         var packet = Packet.Create(
             PacketType.DeleteAssignedTaskRequest,
             new DeleteAssignedTaskRequestDto(assignmentKey));
+
+        _ = SendAsync(packet);
+        return tcs.Task;
+    }
+
+    public Task<UpdateAssignedTaskResponseDto> UpdateAssignedTaskAsync(
+     string assignmentKey,
+     string title,
+     string subject,
+     string description,
+     DateTime dueDate)
+    {
+        var tcs = new TaskCompletionSource<UpdateAssignedTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _updateAssignedTaskTcs = tcs;
+
+        var packet = Packet.Create(
+            PacketType.UpdateAssignedTaskRequest,
+            new UpdateAssignedTaskRequestDto(assignmentKey, title, subject, description, dueDate));
 
         _ = SendAsync(packet);
         return tcs.Task;

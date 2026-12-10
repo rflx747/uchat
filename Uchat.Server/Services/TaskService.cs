@@ -677,4 +677,111 @@ public class TaskService
 
         return (new DeleteAssignedTaskResponseDto(true, null, matchingTasks.Count), notifyUserIds.ToList());
     }
+
+    public async Task<(UpdateAssignedTaskResponseDto Response, List<int> NotifyUserIds)> UpdateAssignedTaskAsync(
+        int userId,
+        UpdateAssignedTaskRequestDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.AssignmentKey))
+            return (new UpdateAssignedTaskResponseDto(false, "Invalid assignment key."), new List<int>());
+
+        var error = Validate(dto.Title, dto.Subject, dto.Description, out var title, out var subject, out var description);
+        if (error is not null)
+            return (new UpdateAssignedTaskResponseDto(false, error), new List<int>());
+
+        await using var db = new AppDbContext();
+
+        var memberships = await db.ChatMembers
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .ToListAsync();
+
+        var adminChatIds = memberships
+            .Where(m => string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.ChatId)
+            .ToHashSet();
+
+        if (adminChatIds.Count == 0)
+            return (new UpdateAssignedTaskResponseDto(false, "Access denied."), new List<int>());
+
+        var candidateTasks = await db.Tasks
+            .Where(t =>
+                (t.ChatId.HasValue && adminChatIds.Contains(t.ChatId.Value)
+                    && t.CreatedByUserId != null && t.UserId != t.CreatedByUserId)
+                || (t.CreatedByUserId == userId && t.UserId != userId))
+            .ToListAsync();
+
+        static string GetGroupKey(UserTask t) =>
+            !string.IsNullOrWhiteSpace(t.AssignmentKey)
+                ? t.AssignmentKey
+                : $"legacy:{t.ChatId}:{t.CreatedByUserId}:{t.Title}:{t.Subject}:{t.DueDate:yyyyMMdd}:{t.CreatedAtUtc:yyyyMMddHHmmss}";
+
+        var key = dto.AssignmentKey.Trim();
+        var matchingTasks = candidateTasks
+            .Where(t => string.Equals(GetGroupKey(t), key, StringComparison.Ordinal))
+            .ToList();
+
+        if (matchingTasks.Count == 0)
+            return (new UpdateAssignedTaskResponseDto(false, "Assigned task not found or access denied."), new List<int>());
+
+        var firstChatId = matchingTasks.FirstOrDefault(t => t.ChatId.HasValue)?.ChatId;
+        if (string.IsNullOrWhiteSpace(subject) && firstChatId is int chatId)
+        {
+            var chatTitle = await db.Chats
+                .AsNoTracking()
+                .Where(c => c.Id == chatId)
+                .Select(c => c.Title)
+                .FirstOrDefaultAsync();
+
+            if (!string.IsNullOrWhiteSpace(chatTitle))
+            {
+                subject = chatTitle.Trim();
+                if (subject.Length > MaxSubjectLength)
+                    subject = subject[..MaxSubjectLength];
+            }
+        }
+
+        var dueDate = NormalizeDate(dto.DueDate);
+        var legacyNewKey = matchingTasks.Any(t => string.IsNullOrWhiteSpace(t.AssignmentKey))
+            ? Guid.NewGuid().ToString("N")
+            : null;
+
+        var notifyUserIds = new HashSet<int>();
+        var chatIds = new HashSet<int>();
+
+        foreach (var t in matchingTasks)
+        {
+            t.Title = title;
+            t.Subject = subject;
+            t.Description = description;
+            t.DueDate = dueDate;
+
+            if (legacyNewKey is not null && string.IsNullOrWhiteSpace(t.AssignmentKey))
+                t.AssignmentKey = legacyNewKey;
+
+            notifyUserIds.Add(t.UserId);
+            if (t.CreatedByUserId is int creatorId)
+                notifyUserIds.Add(creatorId);
+            if (t.ChatId is int cid)
+                chatIds.Add(cid);
+        }
+
+        if (chatIds.Count > 0)
+        {
+            var chatMembers = await db.ChatMembers
+                .AsNoTracking()
+                .Where(m => chatIds.Contains(m.ChatId))
+                .ToListAsync();
+
+            foreach (var m in chatMembers)
+            {
+                if (string.Equals(m.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+                    notifyUserIds.Add(m.UserId);
+            }
+        }
+
+        await db.SaveChangesAsync();
+
+        return (new UpdateAssignedTaskResponseDto(true, null, matchingTasks.Count), notifyUserIds.ToList());
+    }
 }
