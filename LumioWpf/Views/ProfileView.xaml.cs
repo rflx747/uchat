@@ -20,6 +20,8 @@ public partial class ProfileView : UserControl
         await UchatClientService.Instance.LogoutAsync();
 
         var currentWindow = Window.GetWindow(this);
+        LumioWpf.Themes.ThemeManager.ApplyLoginTheme();
+
         var login = new MainWindow();
         Application.Current.MainWindow = login;
         login.Show();

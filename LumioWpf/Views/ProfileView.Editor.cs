@@ -404,8 +404,8 @@ public partial class ProfileView
         var name = Field(personal, "Display name", draft.Name);
 
         var usernameInput = Field(personal, "Username", Username);
-        usernameInput.IsReadOnly = true;
-        usernameInput.ToolTip = "Username editing is not available yet.";
+        usernameInput.IsReadOnly = false;
+        usernameInput.ToolTip = "Enter a unique username, 3-32 characters.";
 
         name.TextChanged += (_, _) =>
         {
@@ -522,8 +522,58 @@ public partial class ProfileView
             MinWidth = 140
         };
 
-        save.Click += (_, _) =>
+        save.Click += async (_, _) =>
         {
+            var oldUsername = Username;
+            var newUsername = usernameInput.Text.Trim();
+
+            if (newUsername != oldUsername)
+            {
+                if (newUsername.Length < 3 ||
+                    newUsername.Length > 32 ||
+                    System.Linq.Enumerable.Any(newUsername, char.IsWhiteSpace))
+                {
+                    usernameInput.ToolTip = "Use 3-32 characters without spaces.";
+                    usernameInput.Focus();
+                    MessageBox.Show(dialog,
+                        "Username must contain 3-32 characters without spaces.",
+                        "Lumio");
+                    return;
+                }
+
+                save.IsEnabled = false;
+                cancel.IsEnabled = false;
+                usernameInput.IsEnabled = false;
+
+                try
+                {
+                    var result = await UchatClientService.Instance
+                        .UpdateUsernameAsync(newUsername);
+
+                    if (!result.Success)
+                    {
+                        MessageBox.Show(dialog,
+                            result.Error ?? "Unable to update username.",
+                            "Lumio");
+                        return;
+                    }
+
+                    profiles.Remove(oldUsername);
+                    profiles[Username] = draft;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(dialog, ex.Message, "Lumio");
+                    return;
+                }
+                finally
+                {
+                    save.IsEnabled = true;
+                    cancel.IsEnabled = true;
+                    usernameInput.IsEnabled = true;
+                }
+            }
+
             draft.Name = name.Text.Trim();
             draft.Status = status.SelectedItem?.ToString() ?? "Online";
             draft.Description = description.Text.Trim();

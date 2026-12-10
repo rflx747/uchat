@@ -157,6 +157,8 @@ public partial class MainWindow : FluentWindow
 
     private void OpenChatWindow(bool startOnHome = false)
     {
+        LumioWpf.Themes.ThemeManager.Restore();
+
         var chatWindow = new ChatWindow { StartOnHome = startOnHome };
         Application.Current.MainWindow = chatWindow;
         chatWindow.Show();

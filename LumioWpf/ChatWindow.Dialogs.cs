@@ -933,7 +933,7 @@ public partial class ChatWindow
                     Text = m.Username,
                     FontSize = 14,
                     FontWeight = FontWeights.Medium,
-                    Foreground = DialogBrush("BrushFFF5F4", "#FFF5F4"),
+                    Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
@@ -944,7 +944,7 @@ public partial class ChatWindow
                     FontWeight = isAdmin ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = isAdmin
                         ? Brushes.White
-                        : DialogBrush("BrushE0C6C4", "#EAD6D5"),
+                        : DialogBrush("BrushFFF5F6", "#FFF5F6"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
@@ -955,12 +955,12 @@ public partial class ChatWindow
                     Margin = new Thickness(8, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     Background = isAdmin
-                        ? DialogBrush("Brush900B38", "#900B38")
-                        : DialogBrush("Brush38141B", "#38141B"),
+                        ? DialogBrush("Brush900D30", "#900D30")
+                        : DialogBrush("Brush591426", "#591426"),
                     BorderThickness = isAdmin ? new Thickness(0) : new Thickness(1),
                     BorderBrush = isAdmin
                         ? Brushes.Transparent
-                        : DialogBrush("Brush633B3D", "#6E3E44"),
+                        : DialogBrush("Brush65303D", "#65303D"),
                     Child = roleText
                 };
 
@@ -978,7 +978,7 @@ public partial class ChatWindow
                 {
                     Text = m.JoinedAtUtc.ToLocalTime().ToString("dd.MM HH:mm"),
                     FontSize = 12,
-                    Foreground = DialogBrush("Brush9CA3AF", "#9CA3AF"),
+                    Foreground = DialogBrush("BrushC6A4AD", "#C6A4AD"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 rightStack.Children.Add(dateBlock);
@@ -995,9 +995,9 @@ public partial class ChatWindow
                         FontSize = 12,
                         Padding = new Thickness(8, 5, 8, 5),
                         Margin = new Thickness(10, 0, 0, 0),
-                        Background = DialogBrush("Brush3B141E", "#3B141E"),
+                        Background = DialogBrush("Brush900D30", "#900D30"),
                         Foreground = Brushes.White,
-                        BorderBrush = DialogBrush("Brush990038", "#990038"),
+                        BorderBrush = DialogBrush("Brush900D30", "#900D30"),
                         BorderThickness = new Thickness(1),
                         Cursor = System.Windows.Input.Cursors.Hand,
                         VerticalAlignment = VerticalAlignment.Center
@@ -1037,7 +1037,7 @@ public partial class ChatWindow
                         roleText.Text = newLabel;
                         roleText.Foreground = Brushes.White;
                         roleText.FontWeight = FontWeights.SemiBold;
-                        roleBadge.Background = DialogBrush("Brush990038", "#990038");
+                        roleBadge.Background = DialogBrush("Brush900D30", "#900D30");
                         roleBadge.BorderThickness = new Thickness(0);
 
                         rightStack.Children.Remove(makeAdminBtn);
@@ -1315,7 +1315,7 @@ public partial class ChatWindow
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 6)
             };
-            label.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+            label.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
 
             var input = new TextBox
             {
@@ -1346,7 +1346,7 @@ public partial class ChatWindow
             Margin = new Thickness(0, 0, 0, 6)
         };
 
-        dateLabel.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+        dateLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
         var dueDatePicker = new DatePicker
         {
             SelectedDate = DateTime.Today.AddDays(1),
@@ -1371,7 +1371,7 @@ public partial class ChatWindow
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
             };
-            info.Foreground = DialogBrush("BrushF08CA8", "#F28BA8");
+            info.Foreground = DialogBrush("BrushF04B70", "#F04B70");
             panel.Children.Add(info);
         }
         else if (isGroup && !isStudyGroup && isAdmin)
@@ -1383,7 +1383,7 @@ public partial class ChatWindow
                 FontSize = 13,
                 Margin = new Thickness(0, 0, 0, 12)
             };
-            assignAllCheck.Foreground = DialogBrush("BrushFFF5F4", "#FFF5F4");
+            assignAllCheck.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
             panel.Children.Add(assignAllCheck);
         }
         else
@@ -1395,7 +1395,7 @@ public partial class ChatWindow
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
             };
-            info.Foreground = DialogBrush("BrushC6AAA8", "#D4BCBA");
+            info.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
             panel.Children.Add(info);
         }
 
@@ -1406,7 +1406,7 @@ public partial class ChatWindow
             Visibility = Visibility.Collapsed,
             Margin = new Thickness(0, 0, 0, 10)
         };
-        errorText.Foreground = DialogBrush("BrushFF8A9E", "#FF8A9E");
+        errorText.Foreground = DialogBrush("BrushF04B70", "#F04B70");
         panel.Children.Add(errorText);
 
         var buttons = new StackPanel
@@ -1493,7 +1493,7 @@ public partial class ChatWindow
         var errorText = new TextBlock
         {
             FontSize = 12,
-            Foreground = DialogBrush("BrushFF8A9E", "#FF8A9E"),
+            Foreground = DialogBrush("BrushF04B70", "#F04B70"),
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
             Margin = new Thickness(0, 0, 0, 10)
@@ -1651,7 +1651,7 @@ public partial class ChatWindow
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             AllowsTransparency = true,
-            Background = new SolidColorBrush(Color.FromArgb(220, 14, 3, 6)),
+            Background = DialogBrush("Brush26060D", "#26060D"),
             ShowInTaskbar = false,
             Left = Left,
             Top = Top,
