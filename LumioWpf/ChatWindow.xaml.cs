@@ -220,8 +220,8 @@ public partial class ChatWindow : FluentWindow
         {
             if (selectedChat is { UnreadCount: > 0 } activeChat)
             {
-                activeChat.UnreadCount = 0;
-                _ = MarkChatReadOnServerAsync(activeChat);
+                MarkFirstUnreadMessage(activeChat, activeChat.UnreadCount);
+                ScrollToUnreadOrEnd(activeChat);
             }
 
             UpdateUnreadBadges();
@@ -421,14 +421,30 @@ public partial class ChatWindow : FluentWindow
             MoveChatToTop(chat);
 
             bool isChatVisible = ReferenceEquals(chat, selectedChat)
-                                 && ChatsArea.Visibility == Visibility.Visible;
+            && ChatsArea.Visibility == Visibility.Visible;
 
             if (isChatVisible)
             {
-                ScrollMessagesToEnd();
-                if (!isMine && dto.MessageId > 0)
-                    _ = UchatClientService.Instance.MarkChatReadAsync(dto.ChatId, dto.MessageId);
+                if (isMine)
+                {
+                    ClearUnreadDivider(chat);
+                    ScrollMessagesToEnd();
+                }
+                else if (_isUserNearBottom)
+                {
+                    ScrollMessagesToEnd();
+                    if (dto.MessageId > 0)
+                        _ = UchatClientService.Instance.MarkChatReadAsync(dto.ChatId, dto.MessageId);
+                }
+                else
+                {
+                    chat.UnreadCount++;
+                    UpdateUnreadBadges();
+                    UpdateScrollToBottomBadge();
+                    UpdateScrollToBottomButtonVisibility();
+                }
             }
+
             else if (!isMine)
             {
                 chat.UnreadCount++;
@@ -632,6 +648,7 @@ public partial class ChatWindow : FluentWindow
             CancelEdit();
             ClearAttachment();
             selectedChat = null;
+            RestoreSelectedChatDraft();
             ShowConversation();
             RefreshChatInformation();
         }
@@ -712,14 +729,29 @@ public partial class ChatWindow : FluentWindow
 
     private async Task OpenChatAsync(ChatEntry? chatEntry)
     {
-        if (!ReferenceEquals(selectedChat, chatEntry))
+        bool chatChanged = !ReferenceEquals(selectedChat, chatEntry);
+        if (chatChanged)
         {
-            CancelEdit();
+            SaveCurrentChatDraft();
+            ClearUnreadDivider(selectedChat);
+            ResetScrollToBottomState();
             StopTypingForCurrentChat();
             ClearAttachment();
+
+            if (editingMessage != null)
+            {
+                editingMessage = null;
+                EditMessageBanner.Visibility = Visibility.Collapsed;
+            }
         }
 
         selectedChat = chatEntry;
+        if (chatChanged && selectedChat != null)
+            PrepareUnreadDividerForChatOpen(selectedChat);
+
+        if (chatChanged)
+            RestoreSelectedChatDraft();
+
         RefreshPinnedChats();
         ShowConversation();
 
@@ -765,17 +797,16 @@ public partial class ChatWindow : FluentWindow
             addedAny = true;
         }
 
-        chat.IsHistoryLoaded = true;
-
-        if (ReferenceEquals(chat, selectedChat) && chat.UnreadCount > 0)
+        if (ReferenceEquals(chat, selectedChat))
         {
-            chat.UnreadCount = 0;
-            UpdateUnreadBadges();
-            await MarkChatReadOnServerAsync(chat);
+            int unreadCount = ConsumeEffectiveUnreadCount(chat);
+            if (unreadCount > 0)
+                MarkFirstUnreadMessage(chat, unreadCount);
+
         }
 
         if (addedAny && ReferenceEquals(chat, selectedChat))
-            ScrollMessagesToEnd();
+            ScrollToUnreadOrEnd(chat);
     }
 
     private void UpdateConversationHeaderStatus()
@@ -852,14 +883,8 @@ public partial class ChatWindow : FluentWindow
             new System.Windows.Data.Binding(nameof(ChatEntry.Name)) { Source = selectedChat });
 
         MessagesList.ItemsSource = selectedChat!.Messages;
-        ScrollMessagesToEnd();
+        ScrollToUnreadOrEnd(selectedChat);
         MessageInput.Focus();
-    }
-
-    private void ScrollMessagesToEnd()
-    {
-        if (MessagesList.Items.Count > 0)
-            MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
     }
 
     private void BeginEditMessage(ChatMessageItem message)
@@ -868,6 +893,7 @@ public partial class ChatWindow : FluentWindow
             return;
 
         ClearAttachment();
+        SaveCurrentChatDraft();
         editingMessage = message;
         EditMessagePreview.Text = message.Text;
         EditMessageBanner.Visibility = Visibility.Visible;
@@ -882,9 +908,8 @@ public partial class ChatWindow : FluentWindow
             return;
 
         editingMessage = null;
-        EditMessagePreview.Text = string.Empty;
         EditMessageBanner.Visibility = Visibility.Collapsed;
-        MessageInput.Text = string.Empty;
+        RestoreSelectedChatDraft();
     }
 
     private void CancelEdit_Click(object sender, RoutedEventArgs e)
@@ -1108,13 +1133,18 @@ public partial class ChatWindow : FluentWindow
                 UnreadCount = c.UnreadCount
             };
 
-            if (existingById.TryGetValue(c.Id, out var prev) && prev.IsHistoryLoaded)
+            if (existingById.TryGetValue(c.Id, out var prev))
             {
-                entry.IsHistoryLoaded = true;
-                foreach (var msg in prev.Messages)
-                    entry.Messages.Add(msg);
-            }
+                entry.DraftText = prev.DraftText;
+                entry.TypingText = prev.TypingText;
 
+                if (prev.IsHistoryLoaded)
+                {
+                    entry.IsHistoryLoaded = true;
+                    foreach (var msg in prev.Messages)
+                        entry.Messages.Add(msg);
+                }
+            }
             chats.Add(entry);
             _ = LoadChatAvatarAsync(entry, c.AvatarVersion);
         }
@@ -1128,13 +1158,6 @@ public partial class ChatWindow : FluentWindow
 
         RefreshChats();
         RefreshPinnedChats();
-
-        if (selectedChat != null && ChatsArea.Visibility == Visibility.Visible && selectedChat.UnreadCount > 0)
-        {
-            selectedChat.UnreadCount = 0;
-            _ = MarkChatReadOnServerAsync(selectedChat);
-        }
-
         UpdateUnreadBadges();
     }
 
@@ -1616,6 +1639,7 @@ public class ChatEntry : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OnlineVisibility)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SubtitleText)));
         }
     }
 
@@ -1647,6 +1671,66 @@ public class ChatEntry : INotifyPropertyChanged
     public string DisplayName => $"{Name} - {Type}";
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    private string _typingText = string.Empty;
+    private string _draftText = string.Empty;
+
+    public string TypingText
+    {
+        get => _typingText;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_typingText == next)
+                return;
+
+            _typingText = next;
+            NotifySubtitleChanged();
+        }
+    }
+
+    public string DraftText
+    {
+        get => _draftText;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_draftText == next)
+                return;
+
+            _draftText = next;
+            NotifySubtitleChanged();
+        }
+    }
+
+    public bool IsTypingActive => !string.IsNullOrEmpty(_typingText);
+
+    public bool HasDraft => !IsTypingActive && !string.IsNullOrWhiteSpace(_draftText);
+
+    public string SubtitleText
+    {
+        get
+        {
+            if (IsTypingActive)
+                return _typingText;
+
+            if (!string.IsNullOrWhiteSpace(_draftText))
+            {
+                var oneLine = _draftText.Replace("\r", " ").Replace("\n", " ").Trim();
+                return $"Draft: {oneLine}";
+            }
+
+            return Type;
+        }
+    }
+
+    private void NotifySubtitleChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TypingText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DraftText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsTypingActive)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasDraft)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SubtitleText)));
+    }
 }
 
 public class ChatMessageItem(
@@ -1717,6 +1801,20 @@ public class ChatMessageItem(
         if (bytes < 1024 * 1024)
             return $"{bytes / 1024.0:0.#} KB";
         return $"{bytes / (1024.0 * 1024.0):0.##} MB";
+    }
+    private bool _isFirstUnread;
+
+    public bool IsFirstUnread
+    {
+        get => _isFirstUnread;
+        set
+        {
+            if (_isFirstUnread == value)
+                return;
+
+            _isFirstUnread = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFirstUnread)));
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -13,11 +13,17 @@ public partial class ChatWindow
     private DispatcherTimer? _remoteTypingCleanupTimer;
     private int? _activeTypingChatId;
     private DateTime _lastTypingSentUtc = DateTime.MinValue;
+    private bool _isRestoringDraft;
 
     private void MessageInput_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        if (editingMessage != null)
+        if (_isRestoringDraft || editingMessage != null)
             return;
+
+        if (selectedChat != null && !string.IsNullOrEmpty(selectedChat.DraftText))
+        selectedChat.DraftText = string.IsNullOrWhiteSpace(MessageInput.Text)
+            ? string.Empty
+            : MessageInput.Text;
 
         if (selectedChat?.ChatId is not int chatId)
             return;
@@ -98,6 +104,8 @@ public partial class ChatWindow
                 if (users.Count == 0)
                     _remoteTypingUsers.Remove(dto.ChatId);
             }
+            
+            UpdateChatListTypingIndicator(dto.ChatId);
 
             if (selectedChat?.ChatId == dto.ChatId)
                 UpdateConversationHeaderStatus();
@@ -126,6 +134,8 @@ public partial class ChatWindow
         if (users.Count == 0)
             _remoteTypingUsers.Remove(chatId);
 
+        UpdateChatListTypingIndicator(chatId);
+
         if (selectedChat?.ChatId == chatId)
             UpdateConversationHeaderStatus();
     }
@@ -147,6 +157,7 @@ public partial class ChatWindow
         var now = DateTime.UtcNow;
         bool activeChatAffected = false;
         int? activeChatId = selectedChat?.ChatId;
+        var affectedChatIds = new List<int>();
 
         foreach (var chatId in _remoteTypingUsers.Keys.ToList())
         {
@@ -156,8 +167,12 @@ public partial class ChatWindow
             foreach (var userId in expired)
                 users.Remove(userId);
 
-            if (expired.Count > 0 && activeChatId == chatId)
-                activeChatAffected = true;
+            if (expired.Count > 0)
+            {
+                affectedChatIds.Add(chatId);
+                if (activeChatId == chatId)
+                    activeChatAffected = true;
+            }
 
             if (users.Count == 0)
                 _remoteTypingUsers.Remove(chatId);
@@ -165,6 +180,9 @@ public partial class ChatWindow
 
         if (_remoteTypingUsers.Count == 0)
             _remoteTypingCleanupTimer?.Stop();
+
+        foreach (var affectedChatId in affectedChatIds)
+            UpdateChatListTypingIndicator(affectedChatId);
 
         if (activeChatAffected)
             UpdateConversationHeaderStatus();
@@ -200,5 +218,74 @@ public partial class ChatWindow
             _ => $"{names[0]}, {names[1]} and {names.Count - 2} more are typing..."
         };
         return true;
+    }
+
+    private void UpdateChatListTypingIndicator(int chatId)
+    {
+        var chat = chats.FirstOrDefault(c => c.ChatId == chatId);
+        if (chat == null)
+            return;
+
+        bool isPrivate = chat.Type == "Private";
+        chat.TypingText = TryGetChatListTypingDisplayText(chatId, isPrivate, out var typingText)
+            ? typingText
+            : string.Empty;
+    }
+
+    private bool TryGetChatListTypingDisplayText(int chatId, bool isPrivate, out string text)
+    {
+        text = string.Empty;
+
+        if (!_remoteTypingUsers.TryGetValue(chatId, out var users) || users.Count == 0)
+            return false;
+
+        var now = DateTime.UtcNow;
+        var names = users.Values
+            .Where(x => x.ExpiresUtc > now)
+            .Select(x => x.Username)
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (names.Count == 0)
+            return false;
+
+        if (isPrivate)
+        {
+            text = "typing...";
+            return true;
+        }
+
+        text = names.Count == 1
+            ? $"{names[0]} is typing..."
+            : $"{names.Count} typing...";
+
+        return true;
+    }
+
+    private void SaveCurrentChatDraft()
+    {
+        if (selectedChat == null || editingMessage != null || MessageInput == null)
+            return;
+
+        selectedChat.DraftText = string.IsNullOrWhiteSpace(MessageInput.Text)
+            ? string.Empty
+            : MessageInput.Text;
+    }
+
+    private void RestoreSelectedChatDraft()
+    {
+        if (MessageInput == null)
+            return;
+
+        _isRestoringDraft = true;
+        try
+        {
+            MessageInput.Text = selectedChat?.DraftText ?? string.Empty;
+            MessageInput.CaretIndex = MessageInput.Text.Length;
+        }
+        finally
+        {
+            _isRestoringDraft = false;
+        }
     }
 }

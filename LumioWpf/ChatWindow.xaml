@@ -1077,10 +1077,26 @@
                                                                Foreground="{DynamicResource BrushFFF5F6}"
                                                                TextTrimming="CharacterEllipsis"/>
 
-                                                    <TextBlock Text="{Binding Type}"
+                                                   <TextBlock Text="{Binding SubtitleText}"
                                                                FontSize="12"
-                                                               Foreground="{DynamicResource BrushC6A4AD}"
-                                                               Margin="0,4,0,0"/>
+                                                               Margin="0,4,0,0"
+                                                               TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BrushC6A4AD}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasDraft}" Value="True">
+                                                                            <Setter Property="Foreground" Value="#E05A4F" />
+                                                                            <Setter Property="FontWeight" Value="Medium" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsTypingActive}" Value="True">
+                                                                            <Setter Property="Foreground" Value="#46DC6E" />
+                                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
 
                                                     <StackPanel Orientation="Horizontal"
                                                                 Margin="0,3,0,0">
@@ -1331,7 +1347,8 @@
                                          Background="Transparent"
                                          BorderThickness="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         ScrollViewer.ScrollChanged="MessagesList_ScrollChanged">
 
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
@@ -1352,7 +1369,50 @@
 
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
+                                        <StackPanel>
 
+                                <Grid Margin="12,8,12,10">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFirstUnread}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0"
+                                            Height="1"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource BrushF04B70}"
+                                            Opacity="0.45"/>
+
+                                    <Border Grid.Column="1"
+                                            Margin="10,0"
+                                            Padding="12,3"
+                                            CornerRadius="10"
+                                            Background="{DynamicResource Brush360406}"
+                                            BorderBrush="{DynamicResource BrushF04B70}"
+                                            BorderThickness="1">
+                                        <TextBlock Text="Unread messages"
+                                                FontSize="11"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource BrushFFF5F6}"/>
+                                    </Border>
+
+                                    <Border Grid.Column="2"
+                                            Height="1"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource BrushF04B70}"
+                                            Opacity="0.45"/>
+                                </Grid>
                                             <Grid Margin="4,2,4,2">
 
                                                 <Border x:Name="MessageBubble"
@@ -1517,6 +1577,8 @@
 
                                             </Grid>
 
+                                            </StackPanel>
+
                                             <DataTemplate.Triggers>
 
                                                 <DataTrigger Binding="{Binding IsMine}" Value="True">
@@ -1561,6 +1623,73 @@
                                     </ListBox.ItemTemplate>
 
                                 </ListBox>
+
+                                <Grid x:Name="ScrollToBottomContainer"
+                                Grid.Row="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,18,14"
+                                Visibility="Collapsed"
+                                Panel.ZIndex="10">
+                                <Button x:Name="ScrollToBottomButton"
+                                        Width="40"
+                                        Height="40"
+                                        Padding="0"
+                                        Cursor="Hand"
+                                        ToolTip="Scroll to bottom"
+                                        Click="ScrollToBottomButton_Click">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="BtnBorder"
+                                                    Width="40"
+                                                    Height="40"
+                                                    CornerRadius="20"
+                                                    Background="#3E0C16"
+                                                    BorderBrush="#7D2438"
+                                                    BorderThickness="1.2">
+                                                <Path Data="M 0,0 L 6,6 L 12,0"
+                                                    Stroke="{DynamicResource BrushFFF5F6}"
+                                                    StrokeThickness="2"
+                                                    StrokeStartLineCap="Round"
+                                                    StrokeEndLineCap="Round"
+                                                    StrokeLineJoin="Round"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,2,0,0"
+                                                    IsHitTestVisible="False"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#5C1423"/>
+                                                    <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushF04B70}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#751A2E"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Border x:Name="ScrollToBottomBadge"
+                                        Background="{DynamicResource BrushF04B70}"
+                                        CornerRadius="9"
+                                        MinWidth="18"
+                                        Height="18"
+                                        Padding="5,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-6,-4,0"
+                                        Visibility="Collapsed"
+                                        IsHitTestVisible="False">
+                                    <TextBlock x:Name="ScrollToBottomBadgeText"
+                                            Foreground="{DynamicResource BrushFFF5F6}"
+                                            FontSize="10"
+                                            FontWeight="SemiBold"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
 
                                 <Border Grid.Row="2"
                                         BorderBrush="{DynamicResource Brush65303D}"
