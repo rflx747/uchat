@@ -241,6 +241,16 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MaterialFileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("MaterialSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MaterialStoredName")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ReviewComment")
                         .HasColumnType("TEXT");
 

@@ -120,6 +120,25 @@ public class TaskService
         var assignmentKey = dto.ChatId.HasValue && targetUserIds.Any(id => id != userId)
             ? Guid.NewGuid().ToString("N")
             : null;
+        
+        string materialFileName = string.Empty;
+        string? materialStoredName = null;
+        long? materialSize = null;
+
+        if (!string.IsNullOrWhiteSpace(dto.MaterialBase64))
+        {
+            var fileError = ValidateUploadedFile(
+                dto.MaterialFileName,
+                dto.MaterialBase64,
+                out var parsedName,
+                out var fileBytes);
+            if (fileError is not null)
+                return new CreateTaskResponseDto(false, fileError, null);
+
+            materialFileName = parsedName;
+            materialStoredName = await SaveUploadedFileAsync(parsedName, fileBytes);
+            materialSize = fileBytes.Length;
+        }
 
         var entities = targetUserIds.Select(targetId => new UserTask
         {
@@ -136,7 +155,10 @@ public class TaskService
             ReviewStatus = string.Empty,
             ReviewComment = null,
             SubmittedAtUtc = null,
-            CreatedAtUtc = now
+            CreatedAtUtc = now,
+            MaterialFileName = materialFileName,
+            MaterialStoredName = materialStoredName,
+            MaterialSize = materialSize,
         }).ToList();
 
         db.Tasks.AddRange(entities);
@@ -226,10 +248,12 @@ public class TaskService
         if (entity.CreatedByUserId is not null && entity.CreatedByUserId != userId)
             return new DeleteTaskResponseDto(false, "You cannot delete an assigned task.", dto.TaskId);
 
-        var oldStored = entity.AttachmentStoredName;
+       var oldStored = entity.AttachmentStoredName;
+        var oldMaterialStored = entity.MaterialStoredName;
         db.Tasks.Remove(entity);
         await db.SaveChangesAsync();
         await DeleteStoredFileIfUnusedAsync(db, oldStored, entity.Id);
+        await DeleteStoredFileIfUnusedAsync(db, oldMaterialStored, entity.Id);
 
         return new DeleteTaskResponseDto(true, null, dto.TaskId);
     }
@@ -292,7 +316,50 @@ public class TaskService
         t.Attachment,
         t.CreatedByUserId is not null && t.CreatedByUserId != t.UserId,
         t.ReviewStatus,
-        t.ReviewComment);
+        t.ReviewComment,
+        t.MaterialFileName);
+
+    private static string? ValidateUploadedFile(
+    string? rawName,
+    string? base64Data,
+    out string fileName,
+    out byte[] fileBytes)
+    {
+        fileName = Path.GetFileName(rawName?.Trim() ?? string.Empty);
+        fileBytes = Array.Empty<byte>();
+
+        if (string.IsNullOrWhiteSpace(fileName))
+            return "File name is required.";
+        if (string.IsNullOrWhiteSpace(base64Data))
+            return "File data is empty.";
+
+        try
+        {
+            fileBytes = Convert.FromBase64String(base64Data);
+        }
+        catch
+        {
+            return "Corrupted file data.";
+        }
+
+        if (fileBytes.Length == 0)
+            return "File is empty.";
+        if (fileBytes.Length > MaxFileSizeBytes)
+            return "File size cannot exceed 10 MB.";
+
+        return null;
+    }
+
+    private static async Task<string> SaveUploadedFileAsync(string fileName, byte[] fileBytes)
+    {
+        var uploadsDir = Path.Combine(AppContext.BaseDirectory, "uploads");
+        Directory.CreateDirectory(uploadsDir);
+
+        var storedName = $"{Guid.NewGuid():N}_{fileName}";
+        var fullPath = Path.Combine(uploadsDir, storedName);
+        await File.WriteAllBytesAsync(fullPath, fileBytes);
+        return storedName;
+    }
 
     public async Task<UploadTaskFileResponseDto> UploadTaskFileAsync(int userId, UploadTaskFileRequestDto dto)
     {
@@ -368,6 +435,23 @@ public class TaskService
         if (!hasAccess)
             return new DownloadTaskFileResponseDto(false, "Task not found or access denied.");
 
+        if (dto.IsMaterial)
+        {
+            if (string.IsNullOrWhiteSpace(entity.MaterialStoredName))
+                return new DownloadTaskFileResponseDto(false, "Material file not found.");
+
+            var materialPath = Path.Combine(AppContext.BaseDirectory, "uploads", entity.MaterialStoredName);
+            if (!File.Exists(materialPath))
+                return new DownloadTaskFileResponseDto(false, "Material file no longer exists on the server.");
+
+            var materialBytes = await File.ReadAllBytesAsync(materialPath);
+            return new DownloadTaskFileResponseDto(
+                true,
+                null,
+                string.IsNullOrWhiteSpace(entity.MaterialFileName) ? entity.MaterialStoredName : entity.MaterialFileName,
+                Convert.ToBase64String(materialBytes));
+        }
+
         if (entity.UserId != userId && !entity.Submitted)
             return new DownloadTaskFileResponseDto(false, "Student has not submitted this task yet.");   
 
@@ -392,7 +476,8 @@ public class TaskService
             return;
 
         bool stillUsed = await db.Tasks.AnyAsync(t =>
-            t.Id != excludeTaskId && t.AttachmentStoredName == storedName);
+            t.Id != excludeTaskId &&
+            (t.AttachmentStoredName == storedName || t.MaterialStoredName == storedName));
 
         if (stillUsed)
             return;
@@ -478,7 +563,9 @@ public class TaskService
                     submissions.Count(s => s.Submitted),
                     submissions.Count(s => string.Equals(s.ReviewStatus, "Accepted", StringComparison.OrdinalIgnoreCase)),
                     submissions.Count(s => string.Equals(s.ReviewStatus, "Returned", StringComparison.OrdinalIgnoreCase)),
-                    submissions);
+                    submissions,
+                    first.MaterialFileName
+                    );
             })
             .OrderByDescending(g => g.CreatedAtUtc)
             .ToList();
@@ -648,6 +735,8 @@ public class TaskService
                 chatIds.Add(cid);
             if (!string.IsNullOrWhiteSpace(t.AttachmentStoredName))
                 storedFiles.Add(t.AttachmentStoredName);
+            if (!string.IsNullOrWhiteSpace(t.MaterialStoredName))
+                storedFiles.Add(t.MaterialStoredName);
         }
 
         if (chatIds.Count > 0)
@@ -742,6 +831,29 @@ public class TaskService
         }
 
         var dueDate = NormalizeDate(dto.DueDate);
+
+        string? newMaterialFileName = null;
+        string? newMaterialStoredName = null;
+        long? newMaterialSize = null;
+        bool replaceMaterial = !string.IsNullOrWhiteSpace(dto.MaterialBase64);
+
+        if (replaceMaterial)
+        {
+            var fileError = ValidateUploadedFile(
+                dto.MaterialFileName,
+                dto.MaterialBase64,
+                out var parsedName,
+                out var fileBytes);
+            if (fileError is not null)
+                return (new UpdateAssignedTaskResponseDto(false, fileError), new List<int>());
+
+            newMaterialFileName = parsedName;
+            newMaterialStoredName = await SaveUploadedFileAsync(parsedName, fileBytes);
+            newMaterialSize = fileBytes.Length;
+        }
+
+        var oldMaterialFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         var legacyNewKey = matchingTasks.Any(t => string.IsNullOrWhiteSpace(t.AssignmentKey))
             ? Guid.NewGuid().ToString("N")
             : null;
@@ -755,6 +867,25 @@ public class TaskService
             t.Subject = subject;
             t.Description = description;
             t.DueDate = dueDate;
+
+            if (replaceMaterial)
+            {
+                if (!string.IsNullOrWhiteSpace(t.MaterialStoredName))
+                    oldMaterialFiles.Add(t.MaterialStoredName);
+
+                t.MaterialFileName = newMaterialFileName!;
+                t.MaterialStoredName = newMaterialStoredName;
+                t.MaterialSize = newMaterialSize;
+            }
+            else if (dto.RemoveMaterial)
+            {
+                if (!string.IsNullOrWhiteSpace(t.MaterialStoredName))
+                    oldMaterialFiles.Add(t.MaterialStoredName);
+
+                t.MaterialFileName = string.Empty;
+                t.MaterialStoredName = null;
+                t.MaterialSize = null;
+            }
 
             if (legacyNewKey is not null && string.IsNullOrWhiteSpace(t.AssignmentKey))
                 t.AssignmentKey = legacyNewKey;
@@ -781,6 +912,10 @@ public class TaskService
         }
 
         await db.SaveChangesAsync();
+        foreach (var oldFile in oldMaterialFiles)
+        {
+            await DeleteStoredFileIfUnusedAsync(db, oldFile, 0);
+        }
 
         return (new UpdateAssignedTaskResponseDto(true, null, matchingTasks.Count), notifyUserIds.ToList());
     }

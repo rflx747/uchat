@@ -22,4 +22,8 @@ public class UserTask
     public string ReviewStatus { get; set; } = string.Empty;
     public string? ReviewComment { get; set; }
     public DateTime? SubmittedAtUtc { get; set; }
+
+    public string MaterialFileName { get; set; } = string.Empty;
+    public string? MaterialStoredName { get; set; }
+    public long? MaterialSize { get; set; }
 }

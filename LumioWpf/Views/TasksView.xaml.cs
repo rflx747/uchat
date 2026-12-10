@@ -41,6 +41,7 @@ public partial class TasksView : UserControl
         public bool IsAssigned { get; set; }
         public string ReviewStatus { get; set; } = "";
         public string? ReviewComment { get; set; }
+        public string MaterialFileName { get; set; } = "";
 
         public string Status => Submitted
             ? "Submitted"
@@ -59,7 +60,8 @@ public partial class TasksView : UserControl
             Attachment = dto.Attachment,
             IsAssigned = dto.IsAssigned,
             ReviewStatus = dto.ReviewStatus,
-            ReviewComment = dto.ReviewComment
+            ReviewComment = dto.ReviewComment,
+            MaterialFileName = dto.MaterialFileName
         };
     }
 
@@ -441,16 +443,50 @@ public partial class TasksView : UserControl
         if (!string.IsNullOrWhiteSpace(task.ReviewComment))
             panel.Children.Add(Text($"Comment: {task.ReviewComment}", 13, true));
 
+        var error = Text("");
+        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
+        error.FontWeight = FontWeights.SemiBold;
+
+        if (!string.IsNullOrWhiteSpace(task.MaterialFileName))
+        {
+            var matHeader = Text("Task material", 12, true);
+            matHeader.Margin = new Thickness(0, 8, 0, 2);
+            panel.Children.Add(matHeader);
+
+            var matRow = new DockPanel
+            {
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            var openMatBtn = ActionButton("Open material");
+            openMatBtn.Click += async (_, _) => await OpenTaskMaterialAsync(task.Id, task.MaterialFileName, error);
+            DockPanel.SetDock(openMatBtn, Dock.Right);
+
+            var matName = Text(Path.GetFileName(task.MaterialFileName), 13);
+            matName.TextDecorations = TextDecorations.Underline;
+            matName.Cursor = System.Windows.Input.Cursors.Hand;
+            matName.VerticalAlignment = VerticalAlignment.Center;
+            matName.Margin = new Thickness(0, 0, 10, 0);
+            matName.MouseLeftButtonUp += async (_, _) => await OpenTaskMaterialAsync(task.Id, task.MaterialFileName, error);
+
+            matRow.Children.Add(openMatBtn);
+            matRow.Children.Add(matName);
+            panel.Children.Add(matRow);
+        }
+
+        if (task.IsAssigned)
+        {
+            var subHeader = Text("Your submission", 12, true);
+            subHeader.Margin = new Thickness(0, 4, 0, 2);
+            panel.Children.Add(subHeader);
+        }
+
        var attachment = Text(
             string.IsNullOrEmpty(task.Attachment)
                 ? "No file attached"
                 : Path.GetFileName(task.Attachment),
             13,
             true);
-
-        var error = Text("");
-        error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
-        error.FontWeight = FontWeights.SemiBold;
 
         async void OpenAttachment()
         {

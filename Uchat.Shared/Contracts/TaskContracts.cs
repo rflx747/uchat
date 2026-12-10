@@ -10,7 +10,8 @@ public sealed record TaskItemDto(
     string Attachment,
     bool IsAssigned = false,
     string ReviewStatus = "",
-    string? ReviewComment = null);
+    string? ReviewComment = null,
+    string MaterialFileName = "");
 
 public sealed record GetTasksRequestDto();
 
@@ -25,7 +26,9 @@ public sealed record CreateTaskRequestDto(
     string Description,
     DateTime DueDate,
     int? ChatId = null,
-    bool AssignToGroup = false);
+    bool AssignToGroup = false,
+    string? MaterialFileName = null,
+    string? MaterialBase64 = null);
 
 public sealed record CreateTaskResponseDto(
     bool Success,
@@ -72,7 +75,7 @@ public sealed record UploadTaskFileResponseDto(
     string? Error = null,
     TaskItemDto? Task = null);
 
-public sealed record DownloadTaskFileRequestDto(int TaskId);
+public sealed record DownloadTaskFileRequestDto(int TaskId, bool IsMaterial = false);
 
 public sealed record DownloadTaskFileResponseDto(
     bool Success,
@@ -103,7 +106,8 @@ public sealed record AssignedTaskGroupDto(
     int SubmittedCount,
     int AcceptedCount,
     int ReturnedCount,
-    List<AssignedSubmissionDto> Submissions);
+    List<AssignedSubmissionDto> Submissions,
+    string MaterialFileName = "");
 
 public sealed record GetAssignedTasksResponseDto(
     bool Success,
@@ -134,9 +138,13 @@ public sealed record UpdateAssignedTaskRequestDto(
     string Title,
     string Subject,
     string Description,
-    DateTime DueDate);
+    DateTime DueDate,
+    string? MaterialFileName = null,
+    string? MaterialBase64 = null,
+    bool RemoveMaterial = false);
 
 public sealed record UpdateAssignedTaskResponseDto(
     bool Success,
     string? Error = null,
     int UpdatedCount = 0);
+

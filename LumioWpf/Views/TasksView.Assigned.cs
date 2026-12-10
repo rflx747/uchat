@@ -109,6 +109,21 @@ public partial class TasksView
         if (!string.IsNullOrWhiteSpace(group.Description))
             panel.Children.Add(Text(group.Description));
 
+        if (!string.IsNullOrWhiteSpace(group.MaterialFileName))
+        {
+            var matLink = Text($"Material: {Path.GetFileName(group.MaterialFileName)}", 12, true);
+            matLink.Margin = new Thickness(0, 4, 0, 0);
+            matLink.TextDecorations = TextDecorations.Underline;
+            matLink.Cursor = System.Windows.Input.Cursors.Hand;
+            matLink.MouseLeftButtonUp += async (_, _) =>
+            {
+                var firstTaskId = group.Submissions.FirstOrDefault()?.TaskId;
+                if (firstTaskId is int taskId)
+                    await OpenTaskMaterialAsync(taskId, group.MaterialFileName);
+            };
+            panel.Children.Add(matLink);
+        }
+
         var statsText = $"Submitted: {group.SubmittedCount} / {group.TotalCount}   •   Accepted: {group.AcceptedCount}";
         if (group.ReturnedCount > 0)
             statsText += $"   •   Returned: {group.ReturnedCount}";
@@ -275,6 +290,69 @@ public partial class TasksView
         };
         panel.Children.Add(datePicker);
 
+        string? newMaterialPath = null;
+        bool removeMaterial = false;
+        string existingMaterialName = group.MaterialFileName ?? string.Empty;
+
+        panel.Children.Add(Text("Task material (optional)", 12, true));
+
+        var materialRow = new DockPanel
+        {
+            Margin = new Thickness(0, 4, 0, 10)
+        };
+
+        var matButtons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal
+        };
+
+        var pickMatBtn = ActionButton(string.IsNullOrWhiteSpace(existingMaterialName) ? "Attach file" : "Replace");
+        var openMatBtn = ActionButton("Open");
+        openMatBtn.Margin = new Thickness(6, 0, 0, 0);
+        var removeMatBtn = ActionButton("Remove");
+        removeMatBtn.Margin = new Thickness(6, 0, 0, 0);
+
+        matButtons.Children.Add(pickMatBtn);
+        matButtons.Children.Add(openMatBtn);
+        matButtons.Children.Add(removeMatBtn);
+        DockPanel.SetDock(matButtons, Dock.Right);
+
+        var matNameText = Text("", 12, true);
+        matNameText.VerticalAlignment = VerticalAlignment.Center;
+        matNameText.TextTrimming = TextTrimming.CharacterEllipsis;
+        matNameText.Margin = new Thickness(0, 0, 8, 0);
+
+        materialRow.Children.Add(matButtons);
+        materialRow.Children.Add(matNameText);
+        panel.Children.Add(materialRow);
+
+        void RefreshMaterialUi()
+        {
+            if (!string.IsNullOrWhiteSpace(newMaterialPath))
+            {
+                matNameText.Text = Path.GetFileName(newMaterialPath);
+                pickMatBtn.Content = "Replace";
+                openMatBtn.Visibility = Visibility.Collapsed;
+                removeMatBtn.Visibility = Visibility.Visible;
+            }
+            else if (!removeMaterial && !string.IsNullOrWhiteSpace(existingMaterialName))
+            {
+                matNameText.Text = Path.GetFileName(existingMaterialName);
+                pickMatBtn.Content = "Replace";
+                openMatBtn.Visibility = group.Submissions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                removeMatBtn.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                matNameText.Text = "No file attached";
+                pickMatBtn.Content = "Attach file";
+                openMatBtn.Visibility = Visibility.Collapsed;
+                removeMatBtn.Visibility = Visibility.Collapsed;
+            }
+        }
+
+     RefreshMaterialUi();
+
         var note = Text($"Changes will apply to all {group.TotalCount} assigned member(s). Existing submissions stay intact.", 11, true);
         note.Margin = new Thickness(0, 2, 0, 0);
         panel.Children.Add(note);
@@ -283,6 +361,48 @@ public partial class TasksView
         error.Foreground = new SolidColorBrush(Color.FromRgb(255, 107, 107));
         error.Margin = new Thickness(0, 8, 0, 0);
         panel.Children.Add(error);
+
+        pickMatBtn.Click += (_, _) =>
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "All files (*.*)|*.*"
+            };
+
+            if (picker.ShowDialog() != true)
+                return;
+
+            var fi = new FileInfo(picker.FileName);
+            if (fi.Length == 0)
+            {
+                error.Text = "Selected file is empty.";
+                return;
+            }
+            if (fi.Length > 10 * 1024 * 1024)
+            {
+                error.Text = "File size cannot exceed 10 MB.";
+                return;
+            }
+
+            error.Text = "";
+            newMaterialPath = picker.FileName;
+            removeMaterial = false;
+            RefreshMaterialUi();
+        };
+
+        openMatBtn.Click += async (_, _) =>
+        {
+            var firstTaskId = group.Submissions.FirstOrDefault()?.TaskId;
+            if (firstTaskId is int taskId)
+                await OpenTaskMaterialAsync(taskId, existingMaterialName, error);
+        };
+
+        removeMatBtn.Click += (_, _) =>
+        {
+            newMaterialPath = null;
+            removeMaterial = !string.IsNullOrWhiteSpace(existingMaterialName);
+            RefreshMaterialUi();
+        };
 
         var buttons = new StackPanel
         {
@@ -311,12 +431,25 @@ public partial class TasksView
 
             var dueDate = DateTime.SpecifyKind(datePicker.SelectedDate.Value.Date, DateTimeKind.Unspecified);
 
+            string? matFileName = null;
+            string? matBase64 = null;
+
+            if (!string.IsNullOrWhiteSpace(newMaterialPath))
+            {
+                var bytes = await File.ReadAllBytesAsync(newMaterialPath);
+                matFileName = Path.GetFileName(newMaterialPath);
+                matBase64 = Convert.ToBase64String(bytes);
+            }
+
             var res = await UchatClientService.Instance.UpdateAssignedTaskAsync(
                 group.AssignmentKey,
                 titleBox.Text.Trim(),
                 subjectBox.Text.Trim(),
                 descriptionBox.Text.Trim(),
-                dueDate);
+                dueDate,
+                matFileName,
+                matBase64,
+                removeMaterial);
 
             if (!res.Success)
             {
@@ -336,6 +469,41 @@ public partial class TasksView
         panel.Children.Add(buttons);
 
         dialog.ShowDialog();
+    }
+
+    private async Task OpenTaskMaterialAsync(int taskId, string fallbackFileName, TextBlock? errorTarget = null)
+    {
+        if (errorTarget != null)
+            errorTarget.Text = "";
+
+        try
+        {
+            var res = await UchatClientService.Instance.DownloadTaskFileAsync(taskId, isMaterial: true);
+            if (!res.Success || string.IsNullOrWhiteSpace(res.Base64Data))
+            {
+                if (errorTarget != null)
+                    errorTarget.Text = res.Error ?? "Failed to download material.";
+                return;
+            }
+
+            var safeName = Path.GetFileName(res.FileName ?? fallbackFileName);
+            var tempDir = Path.Combine(Path.GetTempPath(), "Lumio", "tasks");
+            Directory.CreateDirectory(tempDir);
+
+            var localPath = Path.Combine(tempDir, $"material_{taskId}_{safeName}");
+            await File.WriteAllBytesAsync(localPath, Convert.FromBase64String(res.Base64Data));
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = localPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            if (errorTarget != null)
+                errorTarget.Text = $"Cannot open material: {ex.Message}";
+        }
     }
 
     private TextBlock CreateReviewBadge(bool submitted, string reviewStatus)

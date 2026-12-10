@@ -1360,6 +1360,60 @@ public partial class ChatWindow
         panel.Children.Add(dateLabel);
         panel.Children.Add(dueDatePicker);
 
+        string? selectedMaterialPath = null;
+
+        var fileLabel = new TextBlock
+        {
+            Text = "Attachment (optional)",
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        fileLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
+        panel.Children.Add(fileLabel);
+
+        var fileRow = new DockPanel
+        {
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+
+        var fileButtons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal
+        };
+
+        var attachFileBtn = CreateDialogButton("Attach file", false);
+        var removeFileBtn = CreateDialogButton("Remove", false);
+        removeFileBtn.Margin = new Thickness(8, 0, 0, 0);
+        removeFileBtn.Visibility = Visibility.Collapsed;
+
+        fileButtons.Children.Add(attachFileBtn);
+        fileButtons.Children.Add(removeFileBtn);
+        DockPanel.SetDock(fileButtons, Dock.Right);
+
+        var fileNameText = new TextBlock
+        {
+            Text = "No file attached",
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        fileNameText.Foreground = DialogBrush("BrushD4A3AE", "#D4A3AE");
+
+        fileRow.Children.Add(fileButtons);
+        fileRow.Children.Add(fileNameText);
+        panel.Children.Add(fileRow);
+
+
+        removeFileBtn.Click += (_, _) =>
+        {
+            selectedMaterialPath = null;
+            fileNameText.Text = "No file attached";
+            fileNameText.Foreground = DialogBrush("BrushD4A3AE", "#D4A3AE");
+            attachFileBtn.Content = "Attach file";
+            removeFileBtn.Visibility = Visibility.Collapsed;
+        };
+
         CheckBox? assignAllCheck = null;
 
         if (isStudyGroup && isAdmin)
@@ -1409,6 +1463,38 @@ public partial class ChatWindow
         errorText.Foreground = DialogBrush("BrushF04B70", "#F04B70");
         panel.Children.Add(errorText);
 
+        attachFileBtn.Click += (_, _) =>
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "All files (*.*)|*.*"
+            };
+
+            if (picker.ShowDialog() != true)
+                return;
+
+            var info = new System.IO.FileInfo(picker.FileName);
+            if (info.Length == 0)
+            {
+                errorText.Text = "Selected file is empty.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+            if (info.Length > 10 * 1024 * 1024)
+            {
+                errorText.Text = "File size cannot exceed 10 MB.";
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            errorText.Visibility = Visibility.Collapsed;
+            selectedMaterialPath = picker.FileName;
+            fileNameText.Text = System.IO.Path.GetFileName(selectedMaterialPath);
+            fileNameText.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
+            attachFileBtn.Content = "Replace";
+            removeFileBtn.Visibility = Visibility.Visible;
+        };
+
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -1441,6 +1527,15 @@ public partial class ChatWindow
 
             try
             {
+                string? materialName = null;
+                string? materialBase64 = null;
+
+                if (!string.IsNullOrWhiteSpace(selectedMaterialPath))
+                {
+                    var bytes = await System.IO.File.ReadAllBytesAsync(selectedMaterialPath);
+                    materialName = System.IO.Path.GetFileName(selectedMaterialPath);
+                    materialBase64 = Convert.ToBase64String(bytes);
+                }
                 var assignToGroup = assignAllCheck?.IsChecked == true;
                 var res = await UchatClientService.Instance.CreateTaskAsync(
                     title,
@@ -1448,7 +1543,9 @@ public partial class ChatWindow
                     descInput.Text.Trim(),
                     selectedDate,
                     chatId,
-                    assignToGroup);
+                    assignToGroup,
+                    materialName,
+                    materialBase64);
 
                 if (!res.Success)
                 {

@@ -131,13 +131,23 @@ public sealed partial class UchatClientService
         }
     }
 
-    public async Task<CreateTaskResponseDto> CreateTaskAsync(string title, string subject, string description, DateTime dueDate, int? chatId = null, bool assignToGroup = false)
-    {
+    public async Task<CreateTaskResponseDto> CreateTaskAsync(
+     string title,
+     string subject,
+     string description,
+     DateTime dueDate,
+     int? chatId = null,
+     bool assignToGroup = false,
+     string? materialFileName = null,
+     string? materialBase64 = null)
+     {
         var tcs = new TaskCompletionSource<CreateTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _createTaskTcs, tcs)?.TrySetCanceled();
 
         var cleanDate = DateTime.SpecifyKind(dueDate.Date, DateTimeKind.Unspecified);
-        var packet = Packet.Create(PacketType.CreateTaskRequest, new CreateTaskRequestDto(title, subject, description, cleanDate, chatId, assignToGroup));
+        var packet = Packet.Create(
+            PacketType.CreateTaskRequest,
+            new CreateTaskRequestDto(title, subject, description, cleanDate, chatId, assignToGroup, materialFileName, materialBase64));
         if (!await SendAsync(packet))
         {
             Interlocked.Exchange(ref _createTaskTcs, null);
@@ -146,13 +156,16 @@ public sealed partial class UchatClientService
 
         try
         {
-            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var timeout = string.IsNullOrWhiteSpace(materialBase64)
+                ? TimeSpan.FromSeconds(5)
+                : TimeSpan.FromSeconds(30);
+            return await tcs.Task.WaitAsync(timeout);
         }
         catch
         {
             return new CreateTaskResponseDto(false, "Server response timeout.", null);
         }
-    }
+     }
 
     public async Task<UpdateTaskResponseDto> UpdateTaskAsync(int taskId, string title, string subject, string description, DateTime dueDate, string attachment)
     {
@@ -243,12 +256,12 @@ public sealed partial class UchatClientService
         }
     }
 
-    public async Task<DownloadTaskFileResponseDto> DownloadTaskFileAsync(int taskId)
+    public async Task<DownloadTaskFileResponseDto> DownloadTaskFileAsync(int taskId, bool isMaterial = false)
     {
         var tcs = new TaskCompletionSource<DownloadTaskFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _downloadTaskFileTcs, tcs)?.TrySetCanceled();
 
-        var packet = Packet.Create(PacketType.DownloadTaskFileRequest, new DownloadTaskFileRequestDto(taskId));
+       var packet = Packet.Create(PacketType.DownloadTaskFileRequest, new DownloadTaskFileRequestDto(taskId, isMaterial));
         if (!await SendAsync(packet))
         {
             Interlocked.Exchange(ref _downloadTaskFileTcs, null);
@@ -327,14 +340,25 @@ public sealed partial class UchatClientService
      string title,
      string subject,
      string description,
-     DateTime dueDate)
+     DateTime dueDate,
+     string? materialFileName = null,
+     string? materialBase64 = null,
+     bool removeMaterial = false)
     {
         var tcs = new TaskCompletionSource<UpdateAssignedTaskResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         _updateAssignedTaskTcs = tcs;
 
         var packet = Packet.Create(
             PacketType.UpdateAssignedTaskRequest,
-            new UpdateAssignedTaskRequestDto(assignmentKey, title, subject, description, dueDate));
+            new UpdateAssignedTaskRequestDto(
+                assignmentKey,
+                title,
+                subject,
+                description,
+                dueDate,
+                materialFileName,
+                materialBase64,
+                removeMaterial));
 
         _ = SendAsync(packet);
         return tcs.Task;
