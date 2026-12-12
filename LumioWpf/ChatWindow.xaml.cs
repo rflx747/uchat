@@ -918,6 +918,83 @@ public partial class ChatWindow : FluentWindow
         MessageInput.Focus();
     }
 
+    private void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+            return;
+
+        if (selectedChat?.ChatId is null)
+            return;
+
+        if (System.Windows.Clipboard.ContainsImage())
+        {
+            try
+            {
+                var image = System.Windows.Clipboard.GetImage();
+                if (image == null)
+                    return;
+
+                string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Lumio", "Clipboard");
+                System.IO.Directory.CreateDirectory(dir);
+
+                string filePath = System.IO.Path.Combine(dir, $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+
+                using (var fs = System.IO.File.Create(filePath))
+                    encoder.Save(fs);
+
+                var info = new System.IO.FileInfo(filePath);
+                if (info.Length > 10 * 1024 * 1024)
+                {
+                    ShowError("Screenshot exceeds 10 MB limit.");
+                    return;
+                }
+
+                CancelEdit();
+                selectedAttachmentPath = filePath;
+                AttachmentFileName.Text = info.Name;
+                AttachmentFileSize.Text = ChatMessageItem.FormatFileSize(info.Length);
+                AttachmentBanner.Visibility = Visibility.Visible;
+                e.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Failed to paste image: {ex.Message}");
+            }
+
+            return;
+        }
+
+        if (System.Windows.Clipboard.ContainsFileDropList())
+        {
+            var files = System.Windows.Clipboard.GetFileDropList();
+            if (files.Count == 1 && files[0] is string filePath && System.IO.File.Exists(filePath))
+            {
+                var info = new System.IO.FileInfo(filePath);
+                if (info.Length == 0)
+                {
+                    ShowError("File is empty.");
+                    e.Handled = true;
+                    return;
+                }
+                if (info.Length > 10 * 1024 * 1024)
+                {
+                    ShowError("File size cannot exceed 10 MB.");
+                    e.Handled = true;
+                    return;
+                }
+
+                CancelEdit();
+                selectedAttachmentPath = filePath;
+                AttachmentFileName.Text = info.Name;
+                AttachmentFileSize.Text = ChatMessageItem.FormatFileSize(info.Length);
+                AttachmentBanner.Visibility = Visibility.Visible;
+                e.Handled = true;
+            }
+        }
+    }
+    
     private void MessageInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && editingMessage != null)
@@ -1454,6 +1531,18 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
+    private void InlineImageCard_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element && element.DataContext is ChatMessageItem message)
+            _ = EnsureInlineImageLoadedAsync(message);
+    }
+
+    private void InlineImageCard_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is ChatMessageItem message)
+            _ = EnsureInlineImageLoadedAsync(message);
+    }
+
     private async Task OpenAttachmentAsync(int chatId, int messageId, string fileName)
     {
         if (IsImageFile(fileName))
@@ -1744,8 +1833,16 @@ public class ChatMessageItem(
     long? attachmentSize = null,
     bool isMedia = false) : INotifyPropertyChanged
 {
+private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"
+    };
+
     private string _text = text;
     private DateTime? _editedAt = editedAt;
+    private System.Windows.Media.ImageSource? _inlineImage;
+    private bool _isImageLoading;
+    private bool _inlineImageFailed;
 
     public int MessageId { get; } = messageId;
     public string Sender { get; } = sender;
@@ -1755,8 +1852,54 @@ public class ChatMessageItem(
     public long? AttachmentSize { get; } = attachmentSize;
     public bool IsMedia { get; } = isMedia;
     public bool HasAttachment => !string.IsNullOrEmpty(AttachmentName);
+    public bool IsImageAttachment =>
+        HasAttachment &&
+        InlineImageExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
+    public bool IsFileAttachment => HasAttachment && !IsImageAttachment;
     public string AttachmentSizeDisplay =>
         AttachmentSize.HasValue ? FormatFileSize(AttachmentSize.Value) : string.Empty;
+
+    public System.Windows.Media.ImageSource? InlineImage
+    {
+        get => _inlineImage;
+        set
+        {
+            if (ReferenceEquals(_inlineImage, value))
+                return;
+
+            _inlineImage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InlineImage)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasInlineImage)));
+        }
+    }
+
+    public bool HasInlineImage => _inlineImage != null;
+
+    public bool IsImageLoading
+    {
+        get => _isImageLoading;
+        set
+        {
+            if (_isImageLoading == value)
+                return;
+
+            _isImageLoading = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsImageLoading)));
+        }
+    }
+
+    public bool InlineImageFailed
+    {
+        get => _inlineImageFailed;
+        set
+        {
+            if (_inlineImageFailed == value)
+                return;
+
+            _inlineImageFailed = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InlineImageFailed)));
+        }
+    }
 
     public string Text
     {

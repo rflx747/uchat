@@ -708,6 +708,7 @@ public sealed partial class UchatClientService : IDisposable
     private TaskCompletionSource<GetMessagesResponseDto>? _getMessagesTcs;
     private TaskCompletionSource<SendFileResponseDto>? _sendFileTcs;
     private TaskCompletionSource<DownloadFileResponseDto>? _downloadFileTcs;
+    private readonly SemaphoreSlim _downloadFileGate = new(1, 1);
     private TaskCompletionSource<EditMessageResponseDto>? _editMessageTcs;
     private TaskCompletionSource<DeleteMessageResponseDto>? _deleteMessageTcs;
     private TaskCompletionSource<SetChatPinResponseDto>? _setChatPinTcs;
@@ -923,26 +924,35 @@ public sealed partial class UchatClientService : IDisposable
 
     public async Task<DownloadFileResponseDto> DownloadFileAsync(int chatId, int messageId)
     {
-        var tcs = new TaskCompletionSource<DownloadFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Interlocked.Exchange(ref _downloadFileTcs, tcs)?.TrySetCanceled();
-
-        var packet = Packet.Create(
-            PacketType.DownloadFileRequest,
-            new DownloadFileRequestDto(chatId, messageId));
-
-        if (!await SendAsync(packet))
-        {
-            Interlocked.Exchange(ref _downloadFileTcs, null);
-            return new DownloadFileResponseDto(false, "Cannot connect to server.");
-        }
-
+        await _downloadFileGate.WaitAsync();
         try
         {
-            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var tcs = new TaskCompletionSource<DownloadFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _downloadFileTcs, tcs)?.TrySetCanceled();
+
+            var packet = Packet.Create(
+                PacketType.DownloadFileRequest,
+                new DownloadFileRequestDto(chatId, messageId));
+
+            if (!await SendAsync(packet))
+            {
+                Interlocked.CompareExchange(ref _downloadFileTcs, null, tcs);
+                return new DownloadFileResponseDto(false, "Cannot connect to server.");
+            }
+
+            try
+            {
+                return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            }
+            catch
+            {
+                Interlocked.CompareExchange(ref _downloadFileTcs, null, tcs);
+                return new DownloadFileResponseDto(false, "Server response timeout.");
+            }
         }
-        catch
+        finally
         {
-            return new DownloadFileResponseDto(false, "Server response timeout.");
+            _downloadFileGate.Release();
         }
     }
 

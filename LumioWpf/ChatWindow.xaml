@@ -1479,7 +1479,7 @@
                                                                 <Style TargetType="Border">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding HasAttachment}" Value="True">
+                                                                        <DataTrigger Binding="{Binding IsFileAttachment}" Value="True">
                                                                             <Setter Property="Visibility" Value="Visible"/>
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
@@ -1522,6 +1522,75 @@
                                                                                FontSize="11"
                                                                                Margin="0,2,0,0"/>
                                                                 </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <Border Background="{DynamicResource Brush26060D}" BorderBrush="{DynamicResource Brush65303D}" BorderThickness="1" CornerRadius="8" Cursor="Hand" DataContextChanged="InlineImageCard_DataContextChanged" HorizontalAlignment="Left" Loaded="InlineImageCard_Loaded" Margin="0,0,0,6" MouseLeftButtonUp="MessageAttachment_Click" ToolTip="Click to view image" x:Name="ImageAttachmentCard">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsImageAttachment}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
+                                                            <Grid>
+                                                                <!-- Placeholder while loading -->
+                                                                <StackPanel Height="130" HorizontalAlignment="Center" VerticalAlignment="Center" Width="220">
+                                                                    <StackPanel.Style>
+                                                                        <Style TargetType="StackPanel">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding HasInlineImage}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </StackPanel.Style>
+
+                                                                    <ui:SymbolIcon Symbol="Image24"
+                                                                                   FontSize="28"
+                                                                                   Foreground="{DynamicResource BrushF04B70}"
+                                                                                   HorizontalAlignment="Center"
+                                                                                   Margin="0,38,0,6"/>
+                                                                    <TextBlock FontSize="12" Foreground="{DynamicResource BrushC6A4AD}" HorizontalAlignment="Center">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Text" Value="Loading image..."/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding InlineImageFailed}" Value="True">
+                                                                                        <Setter Property="Text" Value="Click to view image"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </StackPanel>
+
+                                                                <!-- Loaded rounded image -->
+                                                                <Grid>
+                                                                    <Grid.Style>
+                                                                        <Style TargetType="Grid">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding HasInlineImage}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Grid.Style>
+
+                                                                    <Border Background="{DynamicResource Brush26060D}" CornerRadius="7" x:Name="ImageClipMask"/>
+
+                                                                    <Image MaxHeight="280" MaxWidth="280" RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding InlineImage}" Stretch="Uniform" StretchDirection="DownOnly">
+                                                                        <Image.OpacityMask>
+                                                                            <VisualBrush Visual="{Binding ElementName=ImageClipMask}"/>
+                                                                        </Image.OpacityMask>
+                                                                    </Image>
+                                                                </Grid>
                                                             </Grid>
                                                         </Border>
 
@@ -1830,6 +1899,7 @@
                                                         Height="42"
                                                         PlaceholderText="Write a message..."
                                                         KeyDown="MessageInput_KeyDown"
+                                                        PreviewKeyDown="MessageInput_PreviewKeyDown"
                                                         TextChanged="MessageInput_TextChanged"/>
 
                                             <ui:Button Grid.Column="2"

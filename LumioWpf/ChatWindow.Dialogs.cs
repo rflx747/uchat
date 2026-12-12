@@ -1740,20 +1740,135 @@ public partial class ChatWindow
         return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
     }
 
+    private readonly HashSet<int> _loadingInlineImages = new();
+
+    private static string GetImageDiskCachePath(int messageId)
+    {
+        string dir = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Lumio",
+            "ImageCache");
+        System.IO.Directory.CreateDirectory(dir);
+        return System.IO.Path.Combine(dir, $"{messageId}.cache");
+    }
+
+    private static System.Windows.Media.Imaging.BitmapImage DecodeFrozenBitmap(byte[] bytes)
+    {
+        using var ms = new System.IO.MemoryStream(bytes);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = ms;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private async Task EnsureInlineImageLoadedAsync(ChatMessageItem message)
+    {
+        if (!message.IsImageAttachment || message.MessageId <= 0 || message.HasInlineImage)
+            return;
+
+        if (_imageCache.TryGetValue(message.MessageId, out var cached))
+        {
+            message.InlineImage = cached;
+            message.InlineImageFailed = false;
+            return;
+        }
+
+        if (selectedChat?.ChatId is not int chatId)
+            return;
+
+        if (!_loadingInlineImages.Add(message.MessageId))
+            return;
+
+        message.IsImageLoading = true;
+        message.InlineImageFailed = false;
+
+        try
+        {
+            string cachePath = GetImageDiskCachePath(message.MessageId);
+            System.Windows.Media.Imaging.BitmapImage? bitmap = null;
+
+            if (System.IO.File.Exists(cachePath))
+            {
+                bitmap = await Task.Run(() =>
+                {
+                    try
+                    {
+                        byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
+                        return DecodeFrozenBitmap(diskBytes);
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                });
+            }
+
+            if (bitmap == null)
+            {
+                var res = await UchatClientService.Instance.DownloadFileAsync(chatId, message.MessageId);
+                if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+                {
+                    message.InlineImageFailed = true;
+                    return;
+                }
+
+                bitmap = await Task.Run(() =>
+                {
+                    byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(cachePath, bytes);
+                    }
+                    catch
+                    {
+                    }
+
+                    return DecodeFrozenBitmap(bytes);
+                });
+            }
+
+            CacheImage(message.MessageId, bitmap);
+            message.InlineImage = bitmap;
+            message.InlineImageFailed = false;
+
+            if (_isUserNearBottom && selectedChat?.ChatId == chatId)
+                ScrollMessagesToEnd();
+        }
+        catch
+        {
+            message.InlineImageFailed = true;
+        }
+        finally
+        {
+            message.IsImageLoading = false;
+            _loadingInlineImages.Remove(message.MessageId);
+        }
+    }
+
     private async Task ShowImagePreviewAsync(int chatId, int messageId, string fileName)
     {
+        var host = Content as FrameworkElement ?? this;
+        var topLeftPx = host.PointToScreen(new System.Windows.Point(0, 0));
+        var source = PresentationSource.FromVisual(this);
+        var transform = source?.CompositionTarget?.TransformFromDevice ?? System.Windows.Media.Matrix.Identity;
+        var topLeft = transform.Transform(topLeftPx);
+
         var overlay = new Window
         {
             Owner = this,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.Manual,
             AllowsTransparency = true,
             Background = DialogBrush("Brush26060D", "#26060D"),
             ShowInTaskbar = false,
-            Left = Left,
-            Top = Top,
-            Width = ActualWidth,
-            Height = ActualHeight
+            Left = topLeft.X,
+            Top = topLeft.Y,
+            Width = host.ActualWidth,
+            Height = host.ActualHeight
         };
 
         var root = new Grid
