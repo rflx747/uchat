@@ -12,11 +12,17 @@ public sealed record ChatDto(
     int? OtherUserId = null,
     bool IsOnline = false,
     int UnreadCount = 0,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    int OtherLastReadMessageId = 0,
+    int? PinnedMessageId = null,
+    string? PinnedMessageSender = null,
+    string? PinnedMessagePreview = null);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
 public sealed record MarkChatReadResponseDto(bool Success, string? Error = null, int ChatId = 0, int LastReadMessageId = 0);
+
+public sealed record ChatReadUpdatedDto(int ChatId, int ReaderUserId, int LastReadMessageId);
 
 public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
 
@@ -38,7 +44,7 @@ public sealed record ChatCreatedDto(
     bool IsOnline = false,
     int AvatarVersion = 0);
 
-public sealed record SendMessageRequestDto(int ChatId, string Text);
+public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null);
 
 public sealed record NewMessageDto(
     int ChatId,
@@ -50,7 +56,11 @@ public sealed record NewMessageDto(
     bool IsDeleted = false,
     string? AttachmentName = null,
     long? AttachmentSize = null,
-    bool IsMedia = false);
+    bool IsMedia = false,
+    int? ReplyToMessageId = null,
+    string? ReplyToSender = null,
+    string? ReplyToText = null,
+    string? ForwardedFromSender = null);
 
 public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
@@ -63,7 +73,12 @@ public sealed record DeleteMessageRequestDto(int ChatId, int MessageId);
 public sealed record DeleteMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0);
 public sealed record MessageDeletedDto(int ChatId, int MessageId);
 
-public sealed record SendFileRequestDto(int ChatId, string FileName, string Base64Data, string? Caption = null);
+public sealed record SendFileRequestDto(
+    int ChatId,
+    string FileName,
+    string Base64Data,
+    string? Caption = null,
+    int? ReplyToMessageId = null);
 public sealed record SendFileResponseDto(bool Success, string? Error = null);
 
 public sealed record DownloadFileRequestDto(int ChatId, int MessageId);
@@ -136,3 +151,20 @@ public sealed record UserStatusChangedDto(int UserId, string Username, bool IsOn
 public sealed record UpdateUsernameRequestDto(string NewUsername);
 public sealed record UpdateUsernameResponseDto(bool Success, string? Error = null, string? Username = null);
 public sealed record UserUsernameChangedDto(int UserId, string OldUsername, string NewUsername);
+
+public sealed record PinMessageRequestDto(int ChatId, int? MessageId);
+public sealed record PinMessageResponseDto(
+    bool Success,
+    string? Error = null,
+    int ChatId = 0,
+    int? PinnedMessageId = null,
+    string? PinnedSender = null,
+    string? PinnedPreview = null);
+public sealed record MessagePinnedDto(
+    int ChatId,
+    int? PinnedMessageId,
+    string? PinnedSender,
+    string? PinnedPreview);
+
+public sealed record ForwardMessageRequestDto(int SourceChatId, int MessageId, int TargetChatId);
+public sealed record ForwardMessageResponseDto(bool Success, string? Error = null);

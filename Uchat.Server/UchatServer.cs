@@ -337,6 +337,17 @@ static async Task HandleClientAsync(
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
+                    if (res.Success && session.UserId is int readerId && res.Messages is { Count: > 0 })
+                    {
+                        int maxId = res.Messages.Max(m => m.MessageId);
+                        var otherIds = await chatService.GetOtherMemberIdsAsync(res.ChatId, readerId);
+                        if (otherIds.Length > 0)
+                        {
+                            await SendToUsersAsync(sessions, otherIds,
+                                Packet.Create(PacketType.ChatReadUpdated,
+                                    new ChatReadUpdatedDto(res.ChatId, readerId, maxId)));
+                        }
+                    }
                     continue;
                 }
 
@@ -356,6 +367,16 @@ static async Task HandleClientAsync(
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.MarkChatReadResponse, res));
+                    if (res.Success && session.UserId is int readerId && res.LastReadMessageId > 0)
+                    {
+                        var otherIds = await chatService.GetOtherMemberIdsAsync(res.ChatId, readerId);
+                        if (otherIds.Length > 0)
+                        {
+                            await SendToUsersAsync(sessions, otherIds,
+                                Packet.Create(PacketType.ChatReadUpdated,
+                                    new ChatReadUpdatedDto(res.ChatId, readerId, res.LastReadMessageId)));
+                        }
+                    }
                     continue;
                 }
 
@@ -936,6 +957,79 @@ static async Task HandleClientAsync(
 
                     await SendToUsersAsync(sessions, res.Value.MemberIds,
                         Packet.Create(PacketType.MessageDeleted, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.PinMessageRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.PinMessageResponse,
+                            new PinMessageResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<PinMessageRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.PinMessageResponse,
+                            new PinMessageResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.PinMessageAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.PinMessageResponse,
+                            new PinMessageResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    var dto = res.Value!.Dto;
+                    await session.SendSafeAsync(Packet.Create(PacketType.PinMessageResponse,
+                        new PinMessageResponseDto(
+                            true,
+                            null,
+                            dto.ChatId,
+                            dto.PinnedMessageId,
+                            dto.PinnedSender,
+                            dto.PinnedPreview)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.MessagePinned, dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.ForwardMessageRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ForwardMessageResponse,
+                            new ForwardMessageResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<ForwardMessageRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ForwardMessageResponse,
+                            new ForwardMessageResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.ForwardMessageAsync(userId, session.Username, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ForwardMessageResponse,
+                            new ForwardMessageResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.ForwardMessageResponse,
+                        new ForwardMessageResponseDto(true)));
+
+                    await SendToUsersAsync(sessions, res.Value!.MemberIds,
+                        Packet.Create(PacketType.NewMessage, res.Value.Dto));
                     continue;
                 }
 

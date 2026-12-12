@@ -18,4 +18,7 @@ public class Message
     public string? AttachmentStoredName { get; set; }
     public long? AttachmentSize { get; set; }
     public bool IsMedia { get; set; }
+    public int? ReplyToMessageId { get; set; }
+    public Message? ReplyToMessage { get; set; }
+    public string? ForwardedFromSender { get; set; }
 }

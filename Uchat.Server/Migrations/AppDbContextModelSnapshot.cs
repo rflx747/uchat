@@ -69,6 +69,9 @@ namespace Uchat.Server.Migrations
                     b.Property<bool>("IsStudyGroup")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PinnedMessageId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .HasColumnType("TEXT");
 
@@ -136,10 +139,16 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime?>("EditedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ForwardedFromSender")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsMedia")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReplyToMessageId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SenderId")
@@ -149,6 +158,8 @@ namespace Uchat.Server.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReplyToMessageId");
 
                     b.HasIndex("SenderId");
 
@@ -327,6 +338,11 @@ namespace Uchat.Server.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Uchat.Server.Data.Entities.Message", "ReplyToMessage")
+                        .WithMany()
+                        .HasForeignKey("ReplyToMessageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Uchat.Server.Data.Entities.User", "Sender")
                         .WithMany("Messages")
                         .HasForeignKey("SenderId")
@@ -334,6 +350,8 @@ namespace Uchat.Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Chat");
+
+                    b.Navigation("ReplyToMessage");
 
                     b.Navigation("Sender");
                 });

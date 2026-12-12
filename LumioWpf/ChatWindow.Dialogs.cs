@@ -190,7 +190,12 @@ public partial class ChatWindow
                     m.EditedAtUtc?.ToLocalTime(),
                     m.AttachmentName,
                     m.AttachmentSize,
-                    m.IsMedia));
+                    m.IsMedia,
+                    m.ReplyToMessageId,
+                    m.ReplyToSender,
+                    m.ReplyToText,
+                    m.ForwardedFromSender,
+                    isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId));
             }
             chat.IsHistoryLoaded = true;
         }
@@ -1740,7 +1745,7 @@ public partial class ChatWindow
         return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
     }
 
-    private readonly HashSet<int> _loadingInlineImages = new();
+   private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
 
     private static string GetImageDiskCachePath(int messageId)
     {
@@ -1764,6 +1769,54 @@ public partial class ChatWindow
         return bitmap;
     }
 
+    private async Task<System.Windows.Media.Imaging.BitmapImage?> LoadOrDownloadImageAsync(int chatId, int messageId)
+    {
+        string cachePath = GetImageDiskCachePath(messageId);
+        System.Windows.Media.Imaging.BitmapImage? bitmap = null;
+
+        if (System.IO.File.Exists(cachePath))
+        {
+            bitmap = await Task.Run(() =>
+            {
+                try
+                {
+                    byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
+                    return DecodeFrozenBitmap(diskBytes);
+                }
+                catch
+                {
+                    return null;
+                }
+            });
+        }
+
+        if (bitmap == null)
+        {
+            var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+            if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+                return null;
+
+            bitmap = await Task.Run(() =>
+            {
+                byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                try
+                {
+                    System.IO.File.WriteAllBytes(cachePath, bytes);
+                }
+                catch
+                {
+                }
+
+                return DecodeFrozenBitmap(bytes);
+            });
+        }
+
+        if (bitmap != null)
+            CacheImage(messageId, bitmap);
+
+        return bitmap;
+    }
+
     private async Task EnsureInlineImageLoadedAsync(ChatMessageItem message)
     {
         if (!message.IsImageAttachment || message.MessageId <= 0 || message.HasInlineImage)
@@ -1779,58 +1832,24 @@ public partial class ChatWindow
         if (selectedChat?.ChatId is not int chatId)
             return;
 
-        if (!_loadingInlineImages.Add(message.MessageId))
-            return;
-
         message.IsImageLoading = true;
         message.InlineImageFailed = false;
 
+        if (!_loadingInlineImageTasks.TryGetValue(message.MessageId, out var loadTask))
+        {
+            loadTask = LoadOrDownloadImageAsync(chatId, message.MessageId);
+            _loadingInlineImageTasks[message.MessageId] = loadTask;
+        }
+
         try
         {
-            string cachePath = GetImageDiskCachePath(message.MessageId);
-            System.Windows.Media.Imaging.BitmapImage? bitmap = null;
-
-            if (System.IO.File.Exists(cachePath))
-            {
-                bitmap = await Task.Run(() =>
-                {
-                    try
-                    {
-                        byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
-                        return DecodeFrozenBitmap(diskBytes);
-                    }
-                    catch
-                    {
-                        return null;
-                    }
-                });
-            }
-
+            var bitmap = await loadTask;
             if (bitmap == null)
             {
-                var res = await UchatClientService.Instance.DownloadFileAsync(chatId, message.MessageId);
-                if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
-                {
-                    message.InlineImageFailed = true;
-                    return;
-                }
-
-                bitmap = await Task.Run(() =>
-                {
-                    byte[] bytes = Convert.FromBase64String(res.Base64Data);
-                    try
-                    {
-                        System.IO.File.WriteAllBytes(cachePath, bytes);
-                    }
-                    catch
-                    {
-                    }
-
-                    return DecodeFrozenBitmap(bytes);
-                });
+                message.InlineImageFailed = true;
+                return;
             }
 
-            CacheImage(message.MessageId, bitmap);
             message.InlineImage = bitmap;
             message.InlineImageFailed = false;
 
@@ -1844,7 +1863,8 @@ public partial class ChatWindow
         finally
         {
             message.IsImageLoading = false;
-            _loadingInlineImages.Remove(message.MessageId);
+            if (_loadingInlineImageTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
+                _loadingInlineImageTasks.Remove(message.MessageId);
         }
     }
 
@@ -2009,6 +2029,12 @@ public partial class ChatWindow
                 bitmap.Freeze();
 
                 CacheImage(messageId, bitmap);
+                var inlineMsg = selectedChat?.Messages.FirstOrDefault(m => m.MessageId == messageId);
+                if (inlineMsg != null && !inlineMsg.HasInlineImage)
+                {
+                    inlineMsg.InlineImage = bitmap;
+                    inlineMsg.InlineImageFailed = false;
+                }
 
                 if (isClosed)
                     return;
@@ -2081,5 +2107,103 @@ public partial class ChatWindow
         };
 
         toast.Show();
-    }    
+    }
+
+    private async Task ShowForwardMessageDialogAsync(ChatMessageItem message)
+    {
+        if (selectedChat?.ChatId is not int sourceChatId)
+            return;
+
+        var targets = chats.Where(c => c.ChatId.HasValue).ToList();
+        if (targets.Count == 0)
+        {
+            ShowCompactToast("No chats available to forward to.");
+            return;
+        }
+
+        string preview = BuildClientMessagePreview(message.Text, message.AttachmentName, message.IsMedia);
+        var dialog = CreateChatDialog("Forward message", preview, out var panel);
+        dialog.Width = 420;
+        dialog.Height = 440;
+
+        var list = new ListBox
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            MaxHeight = 260
+        };
+
+        ChatEntry? chosenChat = null;
+
+        foreach (var target in targets)
+        {
+            var row = new Border
+            {
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 0, 6),
+                CornerRadius = new CornerRadius(8),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            row.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+
+            var rowStack = new StackPanel();
+            var nameText = new TextBlock
+            {
+                Text = target.Name,
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            nameText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+            var typeText = new TextBlock
+            {
+                Text = target.Type,
+                FontSize = 11,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            typeText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+            rowStack.Children.Add(nameText);
+            rowStack.Children.Add(typeText);
+            row.Child = rowStack;
+
+            var item = new ListBoxItem
+            {
+                Content = row,
+                Tag = target,
+                Padding = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            item.MouseLeftButtonUp += (_, _) =>
+            {
+                chosenChat = target;
+                dialog.DialogResult = true;
+                dialog.Close();
+            };
+
+            list.Items.Add(item);
+        }
+
+        panel.Children.Add(list);
+
+        var cancelBtn = CreateDialogButton("Cancel", false);
+        cancelBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        cancelBtn.Margin = new Thickness(0, 12, 0, 0);
+        cancelBtn.Click += (_, _) => dialog.Close();
+        panel.Children.Add(cancelBtn);
+
+        if (dialog.ShowDialog() != true || chosenChat?.ChatId is not int targetChatId)
+            return;
+
+        var res = await UchatClientService.Instance.ForwardMessageAsync(sourceChatId, message.MessageId, targetChatId);
+        if (!res.Success)
+        {
+            ShowError(res.Error ?? "Failed to forward message.");
+            return;
+        }
+
+        ShowCompactToast($"Forwarded to {chosenChat.Name}");
+    }
+
 }

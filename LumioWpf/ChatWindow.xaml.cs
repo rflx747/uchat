@@ -77,6 +77,8 @@ public partial class ChatWindow : FluentWindow
         client.NewMessage += OnNewMessage;
         client.MessageEdited += OnMessageEdited;
         client.MessageDeleted += OnMessageDeleted;
+        client.ChatReadUpdated += OnChatReadUpdated;
+        client.MessagePinned += OnMessagePinned;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
         client.Reconnected += OnReconnected;
@@ -97,6 +99,8 @@ public partial class ChatWindow : FluentWindow
             client.NewMessage -= OnNewMessage;
             client.MessageEdited -= OnMessageEdited;
             client.MessageDeleted -= OnMessageDeleted;
+            client.ChatReadUpdated -= OnChatReadUpdated;
+            client.MessagePinned -= OnMessagePinned;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
             client.Reconnected -= OnReconnected;
@@ -234,6 +238,7 @@ public partial class ChatWindow : FluentWindow
     private string? pendingChatUsername;
     private ChatEntry? selectedChat;
     private ChatMessageItem? editingMessage;
+    private ChatMessageItem? replyingToMessage;
     private bool isRefreshingChats;
 
     private async Task LoadChatAvatarAsync(ChatEntry chat, int versionHint = 0)
@@ -407,6 +412,16 @@ public partial class ChatWindow : FluentWindow
             if (dto.MessageId > 0 && chat.Messages.Any(m => m.MessageId == dto.MessageId))
                 return;
 
+            if (!isMine && dto.MessageId > chat.OtherLastReadMessageId)
+            {
+                chat.OtherLastReadMessageId = dto.MessageId;
+                foreach (var existing in chat.Messages)
+                {
+                    if (existing.IsMine && !existing.IsRead)
+                        existing.IsRead = true;
+                }
+            }
+
             chat.Messages.Add(new ChatMessageItem(
                 dto.MessageId,
                 dto.Sender,
@@ -416,7 +431,12 @@ public partial class ChatWindow : FluentWindow
                 dto.EditedAtUtc?.ToLocalTime(),
                 dto.AttachmentName,
                 dto.AttachmentSize,
-                dto.IsMedia));
+                dto.IsMedia,
+                dto.ReplyToMessageId,
+                dto.ReplyToSender,
+                dto.ReplyToText,
+                dto.ForwardedFromSender,
+                isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId));
 
             MoveChatToTop(chat);
 
@@ -477,6 +497,12 @@ public partial class ChatWindow : FluentWindow
 
             message.Text = dto.Text;
             message.EditedAt = dto.EditedAtUtc.ToLocalTime();
+            if (chat != null && chat.PinnedMessageId == dto.MessageId)
+            {
+                chat.PinnedMessagePreview = BuildClientMessagePreview(dto.Text, message.AttachmentName, message.IsMedia);
+                if (ReferenceEquals(chat, selectedChat))
+                    UpdatePinnedBanner();
+            }
         });
 
     private void OnMessageDeleted(MessageDeletedDto dto) =>
@@ -490,7 +516,51 @@ public partial class ChatWindow : FluentWindow
             if (ReferenceEquals(editingMessage, message))
                 CancelEdit();
 
+            if (ReferenceEquals(replyingToMessage, message))
+                CancelReply();
+
+            if (chat != null && chat.PinnedMessageId == dto.MessageId)
+            {
+                chat.PinnedMessageId = null;
+                chat.PinnedMessageSender = null;
+                chat.PinnedMessagePreview = null;
+                if (ReferenceEquals(chat, selectedChat))
+                    UpdatePinnedBanner();
+            }
+
             chat!.Messages.Remove(message);
+        });
+
+    private void OnChatReadUpdated(ChatReadUpdatedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            if (chat == null)
+                return;
+
+            if (dto.LastReadMessageId > chat.OtherLastReadMessageId)
+                chat.OtherLastReadMessageId = dto.LastReadMessageId;
+
+            foreach (var msg in chat.Messages)
+            {
+                if (msg.IsMine && msg.MessageId > 0 && msg.MessageId <= chat.OtherLastReadMessageId)
+                    msg.IsRead = true;
+            }
+        });
+
+    private void OnMessagePinned(MessagePinnedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            if (chat == null)
+                return;
+
+            chat.PinnedMessageId = dto.PinnedMessageId;
+            chat.PinnedMessageSender = dto.PinnedSender;
+            chat.PinnedMessagePreview = dto.PinnedPreview;
+
+            if (ReferenceEquals(chat, selectedChat))
+                UpdatePinnedBanner();
         });
 
     private void MoveChatToTop(ChatEntry chat)
@@ -646,6 +716,7 @@ public partial class ChatWindow : FluentWindow
         if (wasSelected)
         {
             CancelEdit();
+            CancelReply();
             ClearAttachment();
             selectedChat = null;
             RestoreSelectedChatDraft();
@@ -743,6 +814,7 @@ public partial class ChatWindow : FluentWindow
                 editingMessage = null;
                 EditMessageBanner.Visibility = Visibility.Collapsed;
             }
+            CancelReply();
         }
 
         selectedChat = chatEntry;
@@ -793,7 +865,12 @@ public partial class ChatWindow : FluentWindow
                 m.EditedAtUtc?.ToLocalTime(),
                 m.AttachmentName,
                 m.AttachmentSize,
-                m.IsMedia));
+                m.IsMedia,
+                m.ReplyToMessageId,
+                m.ReplyToSender,
+                m.ReplyToText,
+                m.ForwardedFromSender,
+                isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId));
             addedAny = true;
         }
 
@@ -869,6 +946,7 @@ public partial class ChatWindow : FluentWindow
 
         NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
         ConversationPanel.Visibility = hasConversation ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePinnedBanner();
 
         UpdateConversationHeaderStatus();
 
@@ -895,6 +973,7 @@ public partial class ChatWindow : FluentWindow
         ClearAttachment();
         SaveCurrentChatDraft();
         editingMessage = message;
+        CancelReply();
         EditMessagePreview.Text = message.Text;
         EditMessageBanner.Visibility = Visibility.Visible;
         MessageInput.Text = message.Text;
@@ -1004,6 +1083,13 @@ public partial class ChatWindow : FluentWindow
             return;
         }
 
+        if (e.Key == Key.Escape && replyingToMessage != null)
+        {
+            e.Handled = true;
+            CancelReply();
+            return;
+        }
+
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
@@ -1042,7 +1128,8 @@ public partial class ChatWindow : FluentWindow
                 string fileName = System.IO.Path.GetFileName(filePath);
                 string base64 = Convert.ToBase64String(bytes);
 
-                var fileRes = await UchatClientService.Instance.SendFileAsync(chatId, fileName, base64, text);
+                int? replyId = replyingToMessage?.MessageId;
+                var fileRes = await UchatClientService.Instance.SendFileAsync(chatId, fileName, base64, text, replyId);
                 if (!fileRes.Success)
                 {
                     ShowError(fileRes.Error ?? "Failed to send file.");
@@ -1050,6 +1137,7 @@ public partial class ChatWindow : FluentWindow
                 }
 
                 ClearAttachment();
+                CancelReply();
                 MessageInput.Text = "";
             }
             catch (Exception ex)
@@ -1089,17 +1177,22 @@ public partial class ChatWindow : FluentWindow
         if (text.Length == 0)
             return;
 
-        if (await UchatClientService.Instance.SendMessageAsync(chatId, text))
+        int? replyToId = replyingToMessage?.MessageId;
+        if (await UchatClientService.Instance.SendMessageAsync(chatId, text, replyToId))
+        {
+            CancelReply();
             MessageInput.Text = "";
+        }
         else
+        {
             ShowError("Not connected to the server.");
+        }
     }
 
     private void MessageContextMenu_Opening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement element ||
             element.DataContext is not ChatMessageItem message ||
-            !message.IsMine ||
             message.MessageId <= 0 ||
             element.ContextMenu is not System.Windows.Controls.ContextMenu menu)
         {
@@ -1108,6 +1201,147 @@ public partial class ChatWindow : FluentWindow
         }
 
         menu.DataContext = message;
+
+        foreach (var item in menu.Items.OfType<System.Windows.Controls.MenuItem>())
+        {
+            var tag = item.Tag as string;
+            if (tag is "Edit" or "Delete")
+                item.Visibility = message.IsMine ? Visibility.Visible : Visibility.Collapsed;
+            else if (tag == "Pin")
+                item.Header = selectedChat?.PinnedMessageId == message.MessageId
+                    ? "Unpin message"
+                    : "Pin message";
+        }
+    }
+
+    private static string BuildClientMessagePreview(string? text, string? attachmentName, bool isMedia)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var singleLine = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            return singleLine.Length > 80 ? singleLine[..80] + "..." : singleLine;
+        }
+
+        if (!string.IsNullOrWhiteSpace(attachmentName))
+            return isMedia ? $"Photo: {attachmentName}" : $"File: {attachmentName}";
+
+        return "Message";
+    }
+
+    private void ReplyMessage_Click(object sender, RoutedEventArgs e)
+    {
+        var message = GetMenuMessage(sender);
+        if (message == null || message.MessageId <= 0)
+            return;
+
+        CancelEdit();
+        replyingToMessage = message;
+        ReplyBannerTitle.Text = $"Replying to {(message.IsMine ? "yourself" : message.Sender)}";
+        ReplyBannerPreview.Text = BuildClientMessagePreview(message.Text, message.AttachmentName, message.IsMedia);
+        ReplyMessageBanner.Visibility = Visibility.Visible;
+        MessageInput.Focus();
+    }
+
+    private void CancelReply()
+    {
+        replyingToMessage = null;
+        if (ReplyMessageBanner != null)
+            ReplyMessageBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void CancelReply_Click(object sender, RoutedEventArgs e)
+    {
+        CancelReply();
+        MessageInput.Focus();
+    }
+
+    private async void ReplyQuote_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement el &&
+            el.DataContext is ChatMessageItem message &&
+            message.ReplyToMessageId is int targetId)
+        {
+            e.Handled = true;
+            await ScrollToMessageAsync(targetId);
+        }
+    }
+
+    private async void PinMessage_Click(object sender, RoutedEventArgs e)
+    {
+        var message = GetMenuMessage(sender);
+        if (message == null || message.MessageId <= 0 || selectedChat?.ChatId is not int chatId)
+            return;
+
+        int? nextPinId = selectedChat.PinnedMessageId == message.MessageId ? null : message.MessageId;
+        var res = await UchatClientService.Instance.PinMessageAsync(chatId, nextPinId);
+        if (!res.Success)
+            ShowError(res.Error ?? "Failed to update pinned message.");
+    }
+
+    private async void PinnedBanner_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (selectedChat?.PinnedMessageId is int pinnedId)
+        {
+            e.Handled = true;
+            await ScrollToMessageAsync(pinnedId);
+        }
+    }
+
+    private async void UnpinBanner_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (selectedChat?.ChatId is not int chatId)
+            return;
+
+        var res = await UchatClientService.Instance.PinMessageAsync(chatId, null);
+        if (!res.Success)
+            ShowError(res.Error ?? "Failed to unpin message.");
+    }
+
+    private void UpdatePinnedBanner()
+    {
+        if (PinnedMessageBanner == null)
+            return;
+
+        if (selectedChat?.PinnedMessageId is int && !string.IsNullOrWhiteSpace(selectedChat.PinnedMessagePreview))
+        {
+            PinnedBannerTitle.Text = string.IsNullOrWhiteSpace(selectedChat.PinnedMessageSender)
+                ? "Pinned message"
+                : $"Pinned · {selectedChat.PinnedMessageSender}";
+            PinnedBannerPreview.Text = selectedChat.PinnedMessagePreview;
+            PinnedMessageBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PinnedMessageBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void ForwardMessage_Click(object sender, RoutedEventArgs e)
+    {
+        var message = GetMenuMessage(sender);
+        if (message == null || message.MessageId <= 0 || selectedChat?.ChatId is null)
+            return;
+
+        await ShowForwardMessageDialogAsync(message);
+    }
+
+    private async Task ScrollToMessageAsync(int messageId)
+    {
+        if (selectedChat == null)
+            return;
+
+        var target = selectedChat.Messages.FirstOrDefault(m => m.MessageId == messageId);
+        if (target == null)
+        {
+            ShowCompactToast("Original message is not in this chat.");
+            return;
+        }
+
+        MessagesList.ScrollIntoView(target);
+        target.IsHighlighted = true;
+        await Task.Delay(1500);
+        target.IsHighlighted = false;
     }
 
     private static ChatMessageItem? GetMenuMessage(object sender)
@@ -1207,7 +1441,11 @@ public partial class ChatWindow : FluentWindow
                 Role = c.Role,
                 OtherUserId = c.OtherUserId,
                 IsOnline = c.IsOnline,
-                UnreadCount = c.UnreadCount
+                UnreadCount = c.UnreadCount,
+                OtherLastReadMessageId = c.OtherLastReadMessageId,
+                PinnedMessageId = c.PinnedMessageId,
+                PinnedMessageSender = c.PinnedMessageSender,
+                PinnedMessagePreview = c.PinnedMessagePreview
             };
 
             if (existingById.TryGetValue(c.Id, out var prev))
@@ -1219,7 +1457,11 @@ public partial class ChatWindow : FluentWindow
                 {
                     entry.IsHistoryLoaded = true;
                     foreach (var msg in prev.Messages)
+                    {
+                        if (msg.IsMine && msg.MessageId > 0 && msg.MessageId <= entry.OtherLastReadMessageId)
+                            msg.IsRead = true;
                         entry.Messages.Add(msg);
+                    }
                 }
             }
             chats.Add(entry);
@@ -1236,6 +1478,7 @@ public partial class ChatWindow : FluentWindow
         RefreshChats();
         RefreshPinnedChats();
         UpdateUnreadBadges();
+        UpdatePinnedBanner();
     }
 
     private void ChatSearch_Changed(
@@ -1671,6 +1914,10 @@ public class ChatEntry : INotifyPropertyChanged
     public DateTime? PinnedAtUtc { get; set; }
     public bool IsMuted { get; set; }
     public string Role { get; set; } = "Member";
+    public int OtherLastReadMessageId { get; set; }
+    public int? PinnedMessageId { get; set; }
+    public string? PinnedMessageSender { get; set; }
+    public string? PinnedMessagePreview { get; set; }
 
     public ImageSource? AvatarImage
     {
@@ -1831,7 +2078,12 @@ public class ChatMessageItem(
     DateTime? editedAt = null,
     string? attachmentName = null,
     long? attachmentSize = null,
-    bool isMedia = false) : INotifyPropertyChanged
+    bool isMedia = false,
+    int? replyToMessageId = null,
+    string? replyToSender = null,
+    string? replyToText = null,
+    string? forwardedFromSender = null,
+    bool isRead = false) : INotifyPropertyChanged
 {
 private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -1856,6 +2108,46 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
         HasAttachment &&
         InlineImageExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
     public bool IsFileAttachment => HasAttachment && !IsImageAttachment;
+    private bool _isRead = isRead;
+    private bool _isHighlighted;
+
+    public int? ReplyToMessageId { get; } = replyToMessageId;
+    public string? ReplyToSender { get; } = replyToSender;
+    public string? ReplyToText { get; } = replyToText;
+    public bool HasReply => ReplyToMessageId.HasValue;
+
+    public string? ForwardedFromSender { get; } = forwardedFromSender;
+    public bool IsForwarded => !string.IsNullOrWhiteSpace(ForwardedFromSender);
+    public string ForwardedDisplay => IsForwarded ? $"Forwarded from {ForwardedFromSender}" : string.Empty;
+
+    public bool IsRead
+    {
+        get => _isRead;
+        set
+        {
+            if (_isRead == value)
+                return;
+
+            _isRead = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRead)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReadStatusText)));
+        }
+    }
+
+    public string ReadStatusText => _isRead ? "✓✓" : "✓";
+
+    public bool IsHighlighted
+    {
+        get => _isHighlighted;
+        set
+        {
+            if (_isHighlighted == value)
+                return;
+
+            _isHighlighted = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsHighlighted)));
+        }
+    }
     public string AttachmentSizeDisplay =>
         AttachmentSize.HasValue ? FormatFileSize(AttachmentSize.Value) : string.Empty;
 

@@ -22,6 +22,8 @@ public sealed partial class UchatClientService : IDisposable
     public event Action<NewMessageDto>? NewMessage;
     public event Action<MessageEditedDto>? MessageEdited;
     public event Action<MessageDeletedDto>? MessageDeleted;
+    public event Action<ChatReadUpdatedDto>? ChatReadUpdated;
+    public event Action<MessagePinnedDto>? MessagePinned;
     public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
@@ -206,8 +208,8 @@ public sealed partial class UchatClientService : IDisposable
     public Task<bool> CreateChatAsync(string username) =>
         SendAsync(Packet.Create(PacketType.CreateChatRequest, new CreateChatRequestDto(username)));
 
-    public Task<bool> SendMessageAsync(int chatId, string text) =>
-        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text)));
+    public Task<bool> SendMessageAsync(int chatId, string text, int? replyToMessageId = null) =>
+        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text, replyToMessageId)));
 
     private async Task<bool> SendAsync(Packet packet)
     {
@@ -437,6 +439,26 @@ public sealed partial class UchatClientService : IDisposable
                             case PacketType.DownloadFileResponse:
                                 if (packet.GetPayload<DownloadFileResponseDto>() is { } downloadFileRes)
                                     Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
+                                break;
+
+                            case PacketType.ChatReadUpdated:
+                                if (packet.GetPayload<ChatReadUpdatedDto>() is { } readUpdatedDto)
+                                    ChatReadUpdated?.Invoke(readUpdatedDto);
+                                break;
+
+                            case PacketType.PinMessageResponse:
+                                if (packet.GetPayload<PinMessageResponseDto>() is { } pinMsgRes)
+                                    Interlocked.Exchange(ref _pinMessageTcs, null)?.TrySetResult(pinMsgRes);
+                                break;
+
+                            case PacketType.MessagePinned:
+                                if (packet.GetPayload<MessagePinnedDto>() is { } msgPinnedDto)
+                                    MessagePinned?.Invoke(msgPinnedDto);
+                                break;
+
+                            case PacketType.ForwardMessageResponse:
+                                if (packet.GetPayload<ForwardMessageResponseDto>() is { } forwardRes)
+                                    Interlocked.Exchange(ref _forwardMessageTcs, null)?.TrySetResult(forwardRes);
                                 break;
 
                             case PacketType.GetContactsResponse:
@@ -711,6 +733,8 @@ public sealed partial class UchatClientService : IDisposable
     private readonly SemaphoreSlim _downloadFileGate = new(1, 1);
     private TaskCompletionSource<EditMessageResponseDto>? _editMessageTcs;
     private TaskCompletionSource<DeleteMessageResponseDto>? _deleteMessageTcs;
+    private TaskCompletionSource<PinMessageResponseDto>? _pinMessageTcs;
+    private TaskCompletionSource<ForwardMessageResponseDto>? _forwardMessageTcs;
     private TaskCompletionSource<SetChatPinResponseDto>? _setChatPinTcs;
     private TaskCompletionSource<SetChatMuteResponseDto>? _setChatMuteTcs;
     private TaskCompletionSource<RenameGroupResponseDto>? _renameGroupTcs;
@@ -897,14 +921,19 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<SendFileResponseDto> SendFileAsync(int chatId, string fileName, string base64Data, string? caption)
+    public async Task<SendFileResponseDto> SendFileAsync(
+        int chatId,
+        string fileName,
+        string base64Data,
+        string? caption,
+        int? replyToMessageId = null)
     {
         var tcs = new TaskCompletionSource<SendFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _sendFileTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.SendFileRequest,
-            new SendFileRequestDto(chatId, fileName, base64Data, caption));
+            new SendFileRequestDto(chatId, fileName, base64Data, caption, replyToMessageId));
 
         if (!await SendAsync(packet))
         {
@@ -919,6 +948,56 @@ public sealed partial class UchatClientService : IDisposable
         catch
         {
             return new SendFileResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<PinMessageResponseDto> PinMessageAsync(int chatId, int? messageId)
+    {
+        var tcs = new TaskCompletionSource<PinMessageResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _pinMessageTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.PinMessageRequest,
+            new PinMessageRequestDto(chatId, messageId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _pinMessageTcs, null);
+            return new PinMessageResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new PinMessageResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<ForwardMessageResponseDto> ForwardMessageAsync(int sourceChatId, int messageId, int targetChatId)
+    {
+        var tcs = new TaskCompletionSource<ForwardMessageResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _forwardMessageTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.ForwardMessageRequest,
+            new ForwardMessageRequestDto(sourceChatId, messageId, targetChatId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _forwardMessageTcs, null);
+            return new ForwardMessageResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch
+        {
+            return new ForwardMessageResponseDto(false, "Server response timeout.");
         }
     }
 

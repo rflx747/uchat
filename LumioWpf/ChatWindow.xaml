@@ -1244,7 +1244,8 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <Border Grid.Row="0"
+                                <StackPanel Grid.Row="0">
+                                    <Border
                                         BorderBrush="{DynamicResource Brush65303D}"
                                         BorderThickness="0,0,0,1"
                                         Padding="0,0,0,10"
@@ -1280,6 +1281,8 @@
                                                 </Grid>
 
                                             </Border>
+
+                                            
 
                                             <Ellipse x:Name="ConversationOnlineDot"
                                                      Width="11"
@@ -1342,13 +1345,73 @@
 
                                 </Border>
 
-                                <ListBox x:Name="MessagesList"
+                                <Border x:Name="PinnedMessageBanner"
+                                            Visibility="Collapsed"
+                                            Background="{DynamicResource Brush381019}"
+                                            BorderBrush="{DynamicResource Brush65303D}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,7"
+                                            Margin="0,0,0,8"
+                                            Cursor="Hand"
+                                            ToolTip="Click to jump to pinned message"
+                                            MouseLeftButtonUp="PinnedBanner_Click">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border Grid.Column="0"
+                                                    Width="3"
+                                                    CornerRadius="2"
+                                                    Background="{DynamicResource BrushF04B70}"
+                                                    Margin="0,1,10,1"/>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="PinnedBannerTitle"
+                                                           Text="Pinned message"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BrushF04B70}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock x:Name="PinnedBannerPreview"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,1,0,0"/>
+                                            </StackPanel>
+
+                                            <ui:Button Grid.Column="2"
+                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="28"
+                                                       Height="28"
+                                                       Background="Transparent"
+                                                       ToolTip="Unpin message"
+                                                       Click="UnpinBanner_Click">
+                                                <ui:SymbolIcon Symbol="Dismiss24"
+                                                               FontSize="14"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                            </ui:Button>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+
+                                    <ListBox x:Name="MessagesList"
                                          Grid.Row="1"
                                          Background="Transparent"
                                          BorderThickness="0"
+                                         ScrollViewer.CanContentScroll="False"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          ScrollViewer.ScrollChanged="MessagesList_ScrollChanged">
+
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel VerticalAlignment="Bottom"/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
 
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
@@ -1426,16 +1489,33 @@
                                                         ContextMenuOpening="MessageContextMenu_Opening">
 
                                                     <Border.ContextMenu>
-                                                        <ContextMenu Background="{DynamicResource Brush26060D}"
-                                                                     Foreground="{DynamicResource BrushFFF5F6}"
-                                                                     BorderBrush="{DynamicResource Brush65303D}"
-                                                                     BorderThickness="1"
-                                                                     Padding="5"
-                                                                     MinWidth="170"
-                                                                     FontSize="14">
+                                                        <ContextMenu Background="{DynamicResource Brush26060D}" BorderBrush="{DynamicResource Brush65303D}" BorderThickness="1" FontSize="14" Foreground="{DynamicResource BrushFFF5F6}" MinWidth="175" Padding="5">
 
-                                                            <MenuItem Header="Edit message"
-                                                                      Click="EditMessage_Click">
+                                                            <MenuItem Click="ReplyMessage_Click" Header="Reply" Tag="Reply">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="ArrowReply24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="ForwardMessage_Click" Header="Forward" Tag="Forward">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="ArrowForward24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="PinMessage_Click" Header="Pin message" Tag="Pin">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="Pin24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="EditMessage_Click" Header="Edit message" Tag="Edit">
                                                                 <MenuItem.Icon>
                                                                     <ui:SymbolIcon Symbol="Edit24"
                                                                                    FontSize="17"
@@ -1443,9 +1523,7 @@
                                                                 </MenuItem.Icon>
                                                             </MenuItem>
 
-                                                            <MenuItem Header="Delete message"
-                                                                      Foreground="{DynamicResource BrushF04B70}"
-                                                                      Click="DeleteMessage_Click">
+                                                            <MenuItem Click="DeleteMessage_Click" Foreground="{DynamicResource BrushF04B70}" Header="Delete message" Tag="Delete">
                                                                 <MenuItem.Icon>
                                                                     <ui:SymbolIcon Symbol="Delete24"
                                                                                    FontSize="17"
@@ -1464,6 +1542,36 @@
                                                                    FontSize="12"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,0,5"/>
+                                                        <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsForwarded}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+
+                                                        <Border Background="#28000000" BorderBrush="{DynamicResource BrushF04B70}" BorderThickness="3,0,0,0" CornerRadius="4" Cursor="Hand" Margin="0,0,0,6" MouseLeftButtonUp="ReplyQuote_Click" Padding="8,5" ToolTip="Jump to original message" x:Name="ReplyQuoteBorder">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasReply}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
+                                                            <StackPanel>
+                                                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushF04B70}" Text="{Binding ReplyToSender}" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock FontSize="12" Foreground="{DynamicResource BrushFFF5F6}" MaxWidth="260" Opacity="0.88" Text="{Binding ReplyToText}" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </Border>
 
                                                         <Border x:Name="AttachmentCard"
                                                                 Background="{DynamicResource Brush26060D}"
@@ -1638,6 +1746,24 @@
                                                                        Foreground="{DynamicResource BrushC6A4AD}"
                                                                        FontSize="11"/>
 
+                                                            <TextBlock x:Name="ReadStatusMark"
+                                                                       Text="{Binding ReadStatusText}"
+                                                                       FontSize="11"
+                                                                       FontWeight="SemiBold"
+                                                                       Margin="5,0,0,0"
+                                                                       Visibility="Collapsed">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#D8C8CE"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsRead}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource Brush55BF76}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+
                                                         </StackPanel>
 
                                                     </StackPanel>
@@ -1683,7 +1809,23 @@
                                                     <Setter TargetName="MessageTime"
                                                             Property="Foreground"
                                                             Value="#E6E6EE"/>
+                                                    <Setter TargetName="ForwardedLabel"
+                                                            Property="Foreground"
+                                                            Value="#F0D8DF"/>
 
+                                                    <Setter TargetName="ReadStatusMark"
+                                                            Property="Visibility"
+                                                            Value="Visible"/>
+
+                                                </DataTrigger>
+
+                                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="BorderBrush"
+                                                            Value="{DynamicResource BrushF04B70}"/>
+                                                    <Setter TargetName="MessageBubble"
+                                                            Property="BorderThickness"
+                                                            Value="2"/>
                                                 </DataTrigger>
 
                                             </DataTemplate.Triggers>
@@ -1817,6 +1959,56 @@
                                                 </ui:Button>
                                             </Grid>
 
+                                        </Border>
+
+                                        <Border x:Name="ReplyMessageBanner"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,6"
+                                                Margin="0,0,0,8">
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <ui:SymbolIcon Grid.Column="0"
+                                                               Symbol="ArrowReply24"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,10,0"/>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="ReplyBannerTitle"
+                                                               Text="Replying"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock x:Name="ReplyBannerPreview"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               FontSize="12"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+
+                                                <ui:Button Grid.Column="2"
+                                                           Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="28"
+                                                           Height="28"
+                                                           Background="Transparent"
+                                                           ToolTip="Cancel reply"
+                                                           Click="CancelReply_Click">
+                                                    <ui:SymbolIcon Symbol="Dismiss24"
+                                                                   FontSize="14"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                </ui:Button>
+                                            </Grid>
                                         </Border>
 
                                         <Border x:Name="AttachmentBanner"

@@ -33,6 +33,12 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Message>()
             .HasIndex(m => new { m.ChatId, m.SentAtUtc });
+        
+        modelBuilder.Entity<Message>()
+            .HasOne(m => m.ReplyToMessage)
+            .WithMany()
+            .HasForeignKey(m => m.ReplyToMessageId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<CalendarEvent>()
             .HasIndex(e => new { e.UserId, e.StartUtc });
