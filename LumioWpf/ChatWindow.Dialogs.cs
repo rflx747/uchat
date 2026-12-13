@@ -195,7 +195,9 @@ public partial class ChatWindow
                     m.ReplyToSender,
                     m.ReplyToText,
                     m.ForwardedFromSender,
-                    isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId));
+                    isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
+                    m.Reactions,
+                    me));
             }
             chat.IsHistoryLoaded = true;
         }
@@ -2204,6 +2206,108 @@ public partial class ChatWindow
         }
 
         ShowCompactToast($"Forwarded to {chosenChat.Name}");
+    }
+
+
+    private async Task ShowPinnedMessagesDialogAsync()
+    {
+        if (selectedChat?.ChatId is not int chatId || selectedChat.PinnedMessages.Count == 0)
+            return;
+
+        var dialog = CreateChatDialog(
+            $"Pinned messages ({selectedChat.PinnedMessages.Count})",
+            "Click a message to jump to it",
+            out var panel);
+        dialog.Width = 440;
+        dialog.Height = 450;
+
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MaxHeight = 280
+        };
+        var itemsStack = new StackPanel();
+        scroll.Content = itemsStack;
+
+        int? jumpToMessageId = null;
+
+        foreach (var pin in selectedChat.PinnedMessages.ToList())
+        {
+            var card = new Border
+            {
+                Padding = new Thickness(12, 9, 10, 9),
+                Margin = new Thickness(0, 0, 0, 8),
+                CornerRadius = new CornerRadius(8)
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var textStack = new StackPanel { Cursor = System.Windows.Input.Cursors.Hand };
+            var senderTb = new TextBlock
+            {
+                Text = pin.Sender,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold
+            };
+            senderTb.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
+
+            var previewTb = new TextBlock
+            {
+                Text = pin.Preview,
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            previewTb.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+            textStack.Children.Add(senderTb);
+            textStack.Children.Add(previewTb);
+            textStack.MouseLeftButtonUp += (_, _) =>
+            {
+                jumpToMessageId = pin.MessageId;
+                dialog.DialogResult = true;
+                dialog.Close();
+            };
+
+            var unpinBtn = CreateDialogButton("Unpin", false);
+            unpinBtn.Padding = new Thickness(10, 4, 10, 4);
+            unpinBtn.Margin = new Thickness(10, 0, 0, 0);
+            unpinBtn.VerticalAlignment = VerticalAlignment.Center;
+            unpinBtn.Click += async (_, _) =>
+            {
+                var res = await UchatClientService.Instance.PinMessageAsync(chatId, pin.MessageId, false);
+                if (!res.Success)
+                {
+                    ShowError(res.Error ?? "Failed to unpin message.");
+                    return;
+                }
+
+                itemsStack.Children.Remove(card);
+                if (itemsStack.Children.Count == 0)
+                    dialog.Close();
+            };
+
+            Grid.SetColumn(textStack, 0);
+            Grid.SetColumn(unpinBtn, 1);
+            grid.Children.Add(textStack);
+            grid.Children.Add(unpinBtn);
+            card.Child = grid;
+            itemsStack.Children.Add(card);
+        }
+
+        panel.Children.Add(scroll);
+
+        var closeBtn = CreateDialogButton("Close", false);
+        closeBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        closeBtn.Margin = new Thickness(0, 12, 0, 0);
+        closeBtn.Click += (_, _) => dialog.Close();
+        panel.Children.Add(closeBtn);
+
+        if (dialog.ShowDialog() == true && jumpToMessageId is int targetId)
+            await ScrollToMessageAsync(targetId);
     }
 
 }

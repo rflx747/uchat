@@ -993,7 +993,8 @@ static async Task HandleClientAsync(
                             dto.ChatId,
                             dto.PinnedMessageId,
                             dto.PinnedSender,
-                            dto.PinnedPreview)));
+                            dto.PinnedPreview,
+                            dto.PinnedMessages)));
 
                     await SendToUsersAsync(sessions, res.Value.MemberIds,
                         Packet.Create(PacketType.MessagePinned, dto));
@@ -1030,6 +1031,40 @@ static async Task HandleClientAsync(
 
                     await SendToUsersAsync(sessions, res.Value!.MemberIds,
                         Packet.Create(PacketType.NewMessage, res.Value.Dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.ToggleReactionRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ToggleReactionResponse,
+                            new ToggleReactionResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<ToggleReactionRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ToggleReactionResponse,
+                            new ToggleReactionResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.ToggleReactionAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.ToggleReactionResponse,
+                            new ToggleReactionResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    var dto = res.Value!.Dto;
+                    await session.SendSafeAsync(Packet.Create(PacketType.ToggleReactionResponse,
+                        new ToggleReactionResponseDto(true, null, dto.ChatId, dto.MessageId, dto.Reactions)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.MessageReactionsUpdated, dto));
                     continue;
                 }
 

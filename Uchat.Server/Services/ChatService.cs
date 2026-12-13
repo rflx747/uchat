@@ -189,6 +189,32 @@ public class ChatService
                     m => m.Id,
                     m => (Sender: m.Sender, Preview: BuildMessagePreview(m.Content, m.AttachmentName, m.IsMedia)));
 
+        var rawPinned = await db.ChatPinnedMessages
+            .Where(p => chatIds.Contains(p.ChatId) && !p.Message.IsDeleted)
+            .OrderByDescending(p => p.PinnedAtUtc)
+            .ThenByDescending(p => p.MessageId)
+            .Select(p => new
+            {
+                p.ChatId,
+                p.MessageId,
+                Sender = p.Message.Sender.Username,
+                p.Message.Content,
+                p.Message.AttachmentName,
+                p.Message.IsMedia,
+                p.PinnedAtUtc
+            })
+            .ToListAsync();
+
+        var pinnedByChat = rawPinned
+            .GroupBy(p => p.ChatId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(p => new PinnedMessageDto(
+                    p.MessageId,
+                    p.Sender,
+                    BuildMessagePreview(p.Content, p.AttachmentName, p.IsMedia),
+                    p.PinnedAtUtc)).ToList());
+
         var otherUserIds = rawChats
             .Where(c => !c.IsGroup && c.OtherUserId != 0)
             .Select(c => c.OtherUserId)
@@ -217,15 +243,24 @@ public class ChatService
                 int avatarVersion = partner?.AvatarVersion ?? 0;
                 int otherLastRead = otherReadMax.TryGetValue(c.Id, out var maxRead) ? maxRead : 0;
 
-                int? pinnedId = null;
-                string? pinnedSender = null;
-                string? pinnedPreview = null;
-                if (c.PinnedMessageId.HasValue && pinnedMessages.TryGetValue(c.PinnedMessageId.Value, out var pinInfo))
+                List<PinnedMessageDto> chatPins;
+                if (pinnedByChat.TryGetValue(c.Id, out var pinsList) && pinsList.Count > 0)
                 {
-                    pinnedId = c.PinnedMessageId.Value;
-                    pinnedSender = pinInfo.Sender;
-                    pinnedPreview = pinInfo.Preview;
+                    chatPins = pinsList;
                 }
+                else if (c.PinnedMessageId.HasValue && pinnedMessages.TryGetValue(c.PinnedMessageId.Value, out var pinInfo))
+                {
+                    chatPins =
+                    [
+                        new PinnedMessageDto(c.PinnedMessageId.Value, pinInfo.Sender, pinInfo.Preview, c.CreatedAtUtc)
+                    ];
+                }
+                else
+                {
+                    chatPins = [];
+                }
+
+                var latestPin = chatPins.FirstOrDefault();
 
                 return new ChatDto(
                     c.Id,
@@ -241,9 +276,10 @@ public class ChatService
                     unread,
                     avatarVersion,
                     otherLastRead,
-                    pinnedId,
-                    pinnedSender,
-                    pinnedPreview);
+                    latestPin?.MessageId,
+                    latestPin?.Sender,
+                    latestPin?.Preview,
+                    chatPins);
             })
             .ToList();
 
@@ -290,6 +326,34 @@ public class ChatService
             })
             .ToListAsync();
 
+
+        var msgIds = rawMessages.Select(m => m.Id).ToList();
+        var reactionsByMessage = new Dictionary<int, List<ReactionSummaryDto>>();
+        if (msgIds.Count > 0)
+        {
+            var rawReactions = await db.MessageReactions
+                .Where(r => msgIds.Contains(r.MessageId))
+                .OrderBy(r => r.CreatedAtUtc)
+                .Select(r => new
+                {
+                    r.MessageId,
+                    r.Emoji,
+                    Username = r.User.Username
+                })
+                .ToListAsync();
+
+            reactionsByMessage = rawReactions
+                .GroupBy(r => r.MessageId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.GroupBy(x => x.Emoji)
+                        .Select(eg => new ReactionSummaryDto(
+                            eg.Key,
+                            eg.Count(),
+                            eg.Select(x => x.Username).ToList()))
+                        .ToList());
+        }
+
         var messages = rawMessages
             .Select(m => new NewMessageDto(
                 m.ChatId,
@@ -307,7 +371,8 @@ public class ChatService
                 m.ReplyToMessageId.HasValue
                     ? (m.ReplyIsDeleted ? "Message was deleted" : BuildMessagePreview(m.ReplyContent, m.ReplyAttachment, m.ReplyIsMedia))
                     : null,
-                m.ForwardedFromSender))
+                m.ForwardedFromSender,
+                reactionsByMessage.TryGetValue(m.Id, out var msgReactions) ? msgReactions : null))
             .ToList();
 
         if (messages.Count > 0)
@@ -507,9 +572,21 @@ public class ChatService
             return new(null, "You can only delete your own messages.");
 
         message.IsDeleted = true;
+        var pinnedEntry = await db.ChatPinnedMessages
+            .FirstOrDefaultAsync(p => p.ChatId == req.ChatId && p.MessageId == message.Id);
+        if (pinnedEntry is not null)
+            db.ChatPinnedMessages.Remove(pinnedEntry);
+
         var chat = await db.Chats.FirstOrDefaultAsync(c => c.Id == req.ChatId);
         if (chat is not null && chat.PinnedMessageId == message.Id)
-            chat.PinnedMessageId = null;
+        {
+            chat.PinnedMessageId = await db.ChatPinnedMessages
+                .Where(p => p.ChatId == req.ChatId && p.MessageId != message.Id && !p.Message.IsDeleted)
+                .OrderByDescending(p => p.PinnedAtUtc)
+                .ThenByDescending(p => p.MessageId)
+                .Select(p => (int?)p.MessageId)
+                .FirstOrDefaultAsync();
+        }
         await db.SaveChangesAsync();
 
         var dto = new MessageDeletedDto(message.ChatId, message.Id);
@@ -1156,6 +1233,17 @@ public class ChatService
             Convert.ToBase64String(user.AvatarData));
     }
 
+    private static readonly HashSet<string> AllowedReactionEmojis = new(StringComparer.Ordinal)
+    {
+        "❤️", "👍", "👎", "🔥", "😂", "😮", "😢"
+    };
+
+    private static string NormalizeReactionEmoji(string? emoji)
+    {
+        var trimmed = emoji?.Trim() ?? string.Empty;
+        return trimmed == "❤" ? "❤️" : trimmed;
+    }
+
     public async Task<ChatResult<MessagePinnedResult>> PinMessageAsync(int userId, PinMessageRequestDto req)
     {
         await using var db = new AppDbContext();
@@ -1172,30 +1260,169 @@ public class ChatService
         if (chat is null)
             return new(null, "Chat not found.");
 
-        int? pinnedId = null;
-        string? pinnedSender = null;
-        string? pinnedPreview = null;
+        if (chat.PinnedMessageId.HasValue)
+        {
+            bool legacyExists = await db.ChatPinnedMessages
+                .AnyAsync(p => p.ChatId == req.ChatId && p.MessageId == chat.PinnedMessageId.Value);
+            if (!legacyExists)
+            {
+                bool legacyMsgValid = await db.Messages
+                    .AnyAsync(m => m.Id == chat.PinnedMessageId.Value && m.ChatId == req.ChatId && !m.IsDeleted);
+                if (legacyMsgValid)
+                {
+                    db.ChatPinnedMessages.Add(new ChatPinnedMessage
+                    {
+                        ChatId = req.ChatId,
+                        MessageId = chat.PinnedMessageId.Value,
+                        PinnedByUserId = userId,
+                        PinnedAtUtc = DateTime.UtcNow.AddSeconds(-1)
+                    });
+                    await db.SaveChangesAsync();
+                }
+            }
+        }
 
         if (req.MessageId.HasValue && req.MessageId.Value > 0)
         {
-            var msg = await db.Messages
-                .Where(m => m.Id == req.MessageId.Value && m.ChatId == req.ChatId && !m.IsDeleted)
-                .Select(m => new { m.Id, Sender = m.Sender.Username, m.Content, m.AttachmentName, m.IsMedia })
-                .FirstOrDefaultAsync();
+            int targetId = req.MessageId.Value;
+            if (req.IsPinned)
+            {
+                bool msgExists = await db.Messages
+                    .AnyAsync(m => m.Id == targetId && m.ChatId == req.ChatId && !m.IsDeleted);
+                if (!msgExists)
+                    return new(null, "Message not found.");
 
-            if (msg is null)
-                return new(null, "Message not found.");
-
-            pinnedId = msg.Id;
-            pinnedSender = msg.Sender;
-            pinnedPreview = BuildMessagePreview(msg.Content, msg.AttachmentName, msg.IsMedia);
+                var existingPin = await db.ChatPinnedMessages
+                    .FirstOrDefaultAsync(p => p.ChatId == req.ChatId && p.MessageId == targetId);
+                if (existingPin is null)
+                {
+                    db.ChatPinnedMessages.Add(new ChatPinnedMessage
+                    {
+                        ChatId = req.ChatId,
+                        MessageId = targetId,
+                        PinnedByUserId = userId,
+                        PinnedAtUtc = DateTime.UtcNow
+                    });
+                }
+                else
+                {
+                    existingPin.PinnedAtUtc = DateTime.UtcNow;
+                }
+            }
+            else
+            {
+                var existingPin = await db.ChatPinnedMessages
+                    .FirstOrDefaultAsync(p => p.ChatId == req.ChatId && p.MessageId == targetId);
+                if (existingPin is not null)
+                    db.ChatPinnedMessages.Remove(existingPin);
+            }
+        }
+        else
+        {
+            var allPins = await db.ChatPinnedMessages
+                .Where(p => p.ChatId == req.ChatId)
+                .ToListAsync();
+            if (allPins.Count > 0)
+                db.ChatPinnedMessages.RemoveRange(allPins);
         }
 
-        chat.PinnedMessageId = pinnedId;
         await db.SaveChangesAsync();
 
-        var dto = new MessagePinnedDto(req.ChatId, pinnedId, pinnedSender, pinnedPreview);
+        var rawPins = await db.ChatPinnedMessages
+            .Where(p => p.ChatId == req.ChatId && !p.Message.IsDeleted)
+            .OrderByDescending(p => p.PinnedAtUtc)
+            .ThenByDescending(p => p.MessageId)
+            .Select(p => new
+            {
+                p.MessageId,
+                Sender = p.Message.Sender.Username,
+                p.Message.Content,
+                p.Message.AttachmentName,
+                p.Message.IsMedia,
+                p.PinnedAtUtc
+            })
+            .ToListAsync();
+
+        var pinnedList = rawPins
+            .Select(p => new PinnedMessageDto(
+                p.MessageId,
+                p.Sender,
+                BuildMessagePreview(p.Content, p.AttachmentName, p.IsMedia),
+                p.PinnedAtUtc))
+            .ToList();
+
+        var latest = pinnedList.FirstOrDefault();
+        chat.PinnedMessageId = latest?.MessageId;
+        await db.SaveChangesAsync();
+
+        var dto = new MessagePinnedDto(
+            req.ChatId,
+            latest?.MessageId,
+            latest?.Sender,
+            latest?.Preview,
+            pinnedList);
+
         return new(new MessagePinnedResult(dto, memberIds), null);
+    }
+
+    public async Task<ChatResult<MessageReactionsResult>> ToggleReactionAsync(int userId, ToggleReactionRequestDto req)
+    {
+        var emoji = NormalizeReactionEmoji(req.Emoji);
+        if (!AllowedReactionEmojis.Contains(emoji))
+            return new(null, "Unsupported reaction emoji.");
+
+        await using var db = new AppDbContext();
+
+        var memberIds = await db.ChatMembers
+            .Where(cm => cm.ChatId == req.ChatId)
+            .Select(cm => cm.UserId)
+            .ToArrayAsync();
+
+        if (!memberIds.Contains(userId))
+            return new(null, "Access denied.");
+
+        bool msgExists = await db.Messages
+            .AnyAsync(m => m.Id == req.MessageId && m.ChatId == req.ChatId && !m.IsDeleted);
+        if (!msgExists)
+            return new(null, "Message not found.");
+
+        var userReactions = await db.MessageReactions
+            .Where(r => r.MessageId == req.MessageId && r.UserId == userId)
+            .ToListAsync();
+
+        bool alreadyHasSame = userReactions.Any(r => r.Emoji == emoji);
+        if (userReactions.Count > 0)
+            db.MessageReactions.RemoveRange(userReactions);
+
+        if (!alreadyHasSame)
+        {
+            db.MessageReactions.Add(new MessageReaction
+            {
+                MessageId = req.MessageId,
+                UserId = userId,
+                Emoji = emoji,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
+
+        await db.SaveChangesAsync();
+
+        var rawReactions = await db.MessageReactions
+            .Where(r => r.MessageId == req.MessageId)
+            .OrderBy(r => r.CreatedAtUtc)
+            .Select(r => new { r.Emoji, Username = r.User.Username })
+            .ToListAsync();
+
+        var reactions = rawReactions
+            .GroupBy(r => r.Emoji)
+            .Select(g => new ReactionSummaryDto(
+                g.Key,
+                g.Count(),
+                g.Select(x => x.Username).ToList()))
+            .ToList();
+
+        var dto = new MessageReactionsUpdatedDto(req.ChatId, req.MessageId, reactions);
+        return new(new MessageReactionsResult(dto, memberIds), null);
     }
 
     public async Task<ChatResult<NewMessageResult>> ForwardMessageAsync(int userId, string username, ForwardMessageRequestDto req)
@@ -1270,3 +1497,4 @@ public class ChatService
 }
 
 public sealed record MessagePinnedResult(MessagePinnedDto Dto, int[] MemberIds);
+public sealed record MessageReactionsResult(MessageReactionsUpdatedDto Dto, int[] MemberIds);

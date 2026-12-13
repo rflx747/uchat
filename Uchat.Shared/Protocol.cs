@@ -111,6 +111,9 @@ public enum PacketType
     MessagePinned,
     ForwardMessageRequest,
     ForwardMessageResponse,
+    ToggleReactionRequest,
+    ToggleReactionResponse,
+    MessageReactionsUpdated,
 }
 
 public class Packet

@@ -114,6 +114,27 @@ namespace Uchat.Server.Migrations
                     b.ToTable("ChatMembers");
                 });
 
+            modelBuilder.Entity("Uchat.Server.Data.Entities.ChatPinnedMessage", b =>
+                {
+                    b.Property<int>("ChatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("PinnedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PinnedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ChatId", "MessageId");
+
+                    b.HasIndex("MessageId");
+
+                    b.ToTable("ChatPinnedMessages");
+                });
+
             modelBuilder.Entity("Uchat.Server.Data.Entities.Message", b =>
                 {
                     b.Property<int>("Id")
@@ -166,6 +187,27 @@ namespace Uchat.Server.Migrations
                     b.HasIndex("ChatId", "SentAtUtc");
 
                     b.ToTable("Messages");
+                });
+
+            modelBuilder.Entity("Uchat.Server.Data.Entities.MessageReaction", b =>
+                {
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Emoji")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("MessageId", "UserId", "Emoji");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MessageReactions");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.User", b =>
@@ -330,6 +372,25 @@ namespace Uchat.Server.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Uchat.Server.Data.Entities.ChatPinnedMessage", b =>
+                {
+                    b.HasOne("Uchat.Server.Data.Entities.Chat", "Chat")
+                        .WithMany()
+                        .HasForeignKey("ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Uchat.Server.Data.Entities.Message", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Chat");
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("Uchat.Server.Data.Entities.Message", b =>
                 {
                     b.HasOne("Uchat.Server.Data.Entities.Chat", "Chat")
@@ -354,6 +415,25 @@ namespace Uchat.Server.Migrations
                     b.Navigation("ReplyToMessage");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Uchat.Server.Data.Entities.MessageReaction", b =>
+                {
+                    b.HasOne("Uchat.Server.Data.Entities.Message", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Uchat.Server.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.UserContact", b =>

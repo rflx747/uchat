@@ -16,7 +16,8 @@ public sealed record ChatDto(
     int OtherLastReadMessageId = 0,
     int? PinnedMessageId = null,
     string? PinnedMessageSender = null,
-    string? PinnedMessagePreview = null);
+    string? PinnedMessagePreview = null,
+    List<PinnedMessageDto>? PinnedMessages = null);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
@@ -60,7 +61,8 @@ public sealed record NewMessageDto(
     int? ReplyToMessageId = null,
     string? ReplyToSender = null,
     string? ReplyToText = null,
-    string? ForwardedFromSender = null);
+    string? ForwardedFromSender = null,
+    List<ReactionSummaryDto>? Reactions = null);
 
 public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null);
 public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
@@ -152,19 +154,44 @@ public sealed record UpdateUsernameRequestDto(string NewUsername);
 public sealed record UpdateUsernameResponseDto(bool Success, string? Error = null, string? Username = null);
 public sealed record UserUsernameChangedDto(int UserId, string OldUsername, string NewUsername);
 
-public sealed record PinMessageRequestDto(int ChatId, int? MessageId);
+public sealed record PinnedMessageDto(
+    int MessageId,
+    string Sender,
+    string Preview,
+    DateTime PinnedAtUtc);
+
+public sealed record PinMessageRequestDto(int ChatId, int? MessageId, bool IsPinned = true);
 public sealed record PinMessageResponseDto(
     bool Success,
     string? Error = null,
     int ChatId = 0,
     int? PinnedMessageId = null,
     string? PinnedSender = null,
-    string? PinnedPreview = null);
+    string? PinnedPreview = null,
+    List<PinnedMessageDto>? PinnedMessages = null);
 public sealed record MessagePinnedDto(
     int ChatId,
     int? PinnedMessageId,
     string? PinnedSender,
-    string? PinnedPreview);
+    string? PinnedPreview,
+    List<PinnedMessageDto>? PinnedMessages = null);
 
+public sealed record ReactionSummaryDto(
+    string Emoji,
+    int Count,
+    List<string> Usernames);
+
+public sealed record ToggleReactionRequestDto(int ChatId, int MessageId, string Emoji);
+public sealed record ToggleReactionResponseDto(
+    bool Success,
+    string? Error = null,
+    int ChatId = 0,
+    int MessageId = 0,
+    List<ReactionSummaryDto>? Reactions = null);
+public sealed record MessageReactionsUpdatedDto(
+    int ChatId,
+    int MessageId,
+    List<ReactionSummaryDto> Reactions);
+    
 public sealed record ForwardMessageRequestDto(int SourceChatId, int MessageId, int TargetChatId);
 public sealed record ForwardMessageResponseDto(bool Success, string? Error = null);

@@ -79,6 +79,7 @@ public partial class ChatWindow : FluentWindow
         client.MessageDeleted += OnMessageDeleted;
         client.ChatReadUpdated += OnChatReadUpdated;
         client.MessagePinned += OnMessagePinned;
+        client.MessageReactionsUpdated += OnMessageReactionsUpdated;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
         client.Reconnected += OnReconnected;
@@ -101,6 +102,7 @@ public partial class ChatWindow : FluentWindow
             client.MessageDeleted -= OnMessageDeleted;
             client.ChatReadUpdated -= OnChatReadUpdated;
             client.MessagePinned -= OnMessagePinned;
+            client.MessageReactionsUpdated -= OnMessageReactionsUpdated;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
             client.Reconnected -= OnReconnected;
@@ -239,6 +241,7 @@ public partial class ChatWindow : FluentWindow
     private ChatEntry? selectedChat;
     private ChatMessageItem? editingMessage;
     private ChatMessageItem? replyingToMessage;
+    private System.Windows.Controls.ContextMenu? _activeMessageContextMenu;
     private bool isRefreshingChats;
 
     private async Task LoadChatAvatarAsync(ChatEntry chat, int versionHint = 0)
@@ -436,7 +439,9 @@ public partial class ChatWindow : FluentWindow
                 dto.ReplyToSender,
                 dto.ReplyToText,
                 dto.ForwardedFromSender,
-                isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId));
+                isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId,
+                dto.Reactions,
+                me));
 
             MoveChatToTop(chat);
 
@@ -497,11 +502,19 @@ public partial class ChatWindow : FluentWindow
 
             message.Text = dto.Text;
             message.EditedAt = dto.EditedAtUtc.ToLocalTime();
-            if (chat != null && chat.PinnedMessageId == dto.MessageId)
+            if (chat != null)
             {
-                chat.PinnedMessagePreview = BuildClientMessagePreview(dto.Text, message.AttachmentName, message.IsMedia);
-                if (ReferenceEquals(chat, selectedChat))
-                    UpdatePinnedBanner();
+                int pinIdx = chat.PinnedMessages.FindIndex(p => p.MessageId == dto.MessageId);
+                if (pinIdx >= 0)
+                {
+                    var oldPin = chat.PinnedMessages[pinIdx];
+                    var newPreview = BuildClientMessagePreview(dto.Text, message.AttachmentName, message.IsMedia);
+                    chat.PinnedMessages[pinIdx] = oldPin with { Preview = newPreview };
+                    if (chat.PinnedMessageId == dto.MessageId)
+                        chat.PinnedMessagePreview = newPreview;
+                    if (ReferenceEquals(chat, selectedChat))
+                        UpdatePinnedBanner();
+                }
             }
         });
 
@@ -519,15 +532,18 @@ public partial class ChatWindow : FluentWindow
             if (ReferenceEquals(replyingToMessage, message))
                 CancelReply();
 
-            if (chat != null && chat.PinnedMessageId == dto.MessageId)
+            if (chat != null && chat.PinnedMessages.RemoveAll(p => p.MessageId == dto.MessageId) > 0)
             {
-                chat.PinnedMessageId = null;
-                chat.PinnedMessageSender = null;
-                chat.PinnedMessagePreview = null;
+                var latest = chat.PinnedMessages.FirstOrDefault();
+                chat.PinnedMessageId = latest?.MessageId;
+                chat.PinnedMessageSender = latest?.Sender;
+                chat.PinnedMessagePreview = latest?.Preview;
+                if (chat.ActivePinnedIndex >= chat.PinnedMessages.Count)
+                    chat.ActivePinnedIndex = 0;
+
                 if (ReferenceEquals(chat, selectedChat))
                     UpdatePinnedBanner();
             }
-
             chat!.Messages.Remove(message);
         });
 
@@ -555,12 +571,39 @@ public partial class ChatWindow : FluentWindow
             if (chat == null)
                 return;
 
-            chat.PinnedMessageId = dto.PinnedMessageId;
-            chat.PinnedMessageSender = dto.PinnedSender;
-            chat.PinnedMessagePreview = dto.PinnedPreview;
+            chat.PinnedMessages.Clear();
+            if (dto.PinnedMessages is { Count: > 0 })
+            {
+                chat.PinnedMessages.AddRange(dto.PinnedMessages);
+            }
+            else if (dto.PinnedMessageId.HasValue && !string.IsNullOrWhiteSpace(dto.PinnedPreview))
+            {
+                chat.PinnedMessages.Add(new PinnedMessageDto(
+                    dto.PinnedMessageId.Value,
+                    dto.PinnedSender ?? string.Empty,
+                    dto.PinnedPreview,
+                    DateTime.UtcNow));
+            }
+
+            chat.ActivePinnedIndex = 0;
+            var latest = chat.PinnedMessages.FirstOrDefault();
+            chat.PinnedMessageId = latest?.MessageId;
+            chat.PinnedMessageSender = latest?.Sender;
+            chat.PinnedMessagePreview = latest?.Preview;
 
             if (ReferenceEquals(chat, selectedChat))
                 UpdatePinnedBanner();
+        });
+
+    private void OnMessageReactionsUpdated(MessageReactionsUpdatedDto dto) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
+            var message = chat?.Messages.FirstOrDefault(m => m.MessageId == dto.MessageId);
+            if (message == null)
+                return;
+
+            message.SetReactions(dto.Reactions, UchatClientService.Instance.CurrentUsername);
         });
 
     private void MoveChatToTop(ChatEntry chat)
@@ -870,7 +913,9 @@ public partial class ChatWindow : FluentWindow
                 m.ReplyToSender,
                 m.ReplyToText,
                 m.ForwardedFromSender,
-                isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId));
+                isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
+                m.Reactions,
+                me));
             addedAny = true;
         }
 
@@ -1201,6 +1246,7 @@ public partial class ChatWindow : FluentWindow
         }
 
         menu.DataContext = message;
+        _activeMessageContextMenu = menu;
 
         foreach (var item in menu.Items.OfType<System.Windows.Controls.MenuItem>())
         {
@@ -1208,9 +1254,9 @@ public partial class ChatWindow : FluentWindow
             if (tag is "Edit" or "Delete")
                 item.Visibility = message.IsMine ? Visibility.Visible : Visibility.Collapsed;
             else if (tag == "Pin")
-                item.Header = selectedChat?.PinnedMessageId == message.MessageId
-                    ? "Unpin message"
-                    : "Pin message";
+            item.Header = selectedChat?.PinnedMessages.Any(p => p.MessageId == message.MessageId) == true
+                ? "Unpin message"
+                : "Pin message";
         }
     }
 
@@ -1272,30 +1318,49 @@ public partial class ChatWindow : FluentWindow
         if (message == null || message.MessageId <= 0 || selectedChat?.ChatId is not int chatId)
             return;
 
-        int? nextPinId = selectedChat.PinnedMessageId == message.MessageId ? null : message.MessageId;
-        var res = await UchatClientService.Instance.PinMessageAsync(chatId, nextPinId);
+        bool isAlreadyPinned = selectedChat.PinnedMessages.Any(p => p.MessageId == message.MessageId);
+        var res = await UchatClientService.Instance.PinMessageAsync(chatId, message.MessageId, !isAlreadyPinned);
         if (!res.Success)
             ShowError(res.Error ?? "Failed to update pinned message.");
     }
 
-    private async void PinnedBanner_Click(object sender, MouseButtonEventArgs e)
+    private void PinnedBanner_Click(object sender, MouseButtonEventArgs e)
     {
-        if (selectedChat?.PinnedMessageId is int pinnedId)
-        {
-            e.Handled = true;
-            await ScrollToMessageAsync(pinnedId);
-        }
-    }
+        if (selectedChat == null || selectedChat.PinnedMessages.Count == 0)
+            return;
 
+        e.Handled = true;
+        if (selectedChat.ActivePinnedIndex < 0 || selectedChat.ActivePinnedIndex >= selectedChat.PinnedMessages.Count)
+            selectedChat.ActivePinnedIndex = 0;
+
+        var currentPin = selectedChat.PinnedMessages[selectedChat.ActivePinnedIndex];
+
+        if (selectedChat.PinnedMessages.Count > 1)
+        {
+            selectedChat.ActivePinnedIndex = (selectedChat.ActivePinnedIndex + 1) % selectedChat.PinnedMessages.Count;
+            UpdatePinnedBanner();
+        }
+
+        _ = ScrollToMessageAsync(currentPin.MessageId);
+    }
+    
     private async void UnpinBanner_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (selectedChat?.ChatId is not int chatId)
+        if (selectedChat?.ChatId is not int chatId || selectedChat.PinnedMessages.Count == 0)
             return;
 
-        var res = await UchatClientService.Instance.PinMessageAsync(chatId, null);
+        int idx = Math.Clamp(selectedChat.ActivePinnedIndex, 0, selectedChat.PinnedMessages.Count - 1);
+        var pin = selectedChat.PinnedMessages[idx];
+        var res = await UchatClientService.Instance.PinMessageAsync(chatId, pin.MessageId, false);
         if (!res.Success)
             ShowError(res.Error ?? "Failed to unpin message.");
+    }
+
+    private async void PinnedListButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        await ShowPinnedMessagesDialogAsync();
     }
 
     private void UpdatePinnedBanner()
@@ -1303,18 +1368,66 @@ public partial class ChatWindow : FluentWindow
         if (PinnedMessageBanner == null)
             return;
 
-        if (selectedChat?.PinnedMessageId is int && !string.IsNullOrWhiteSpace(selectedChat.PinnedMessagePreview))
+        if (selectedChat != null && selectedChat.PinnedMessages.Count > 0)
         {
-            PinnedBannerTitle.Text = string.IsNullOrWhiteSpace(selectedChat.PinnedMessageSender)
-                ? "Pinned message"
-                : $"Pinned · {selectedChat.PinnedMessageSender}";
-            PinnedBannerPreview.Text = selectedChat.PinnedMessagePreview;
+            int count = selectedChat.PinnedMessages.Count;
+            int idx = Math.Clamp(selectedChat.ActivePinnedIndex, 0, count - 1);
+            selectedChat.ActivePinnedIndex = idx;
+            var active = selectedChat.PinnedMessages[idx];
+
+            string prefix = count > 1 ? $"Pinned {idx + 1}/{count}" : "Pinned";
+            PinnedBannerTitle.Text = string.IsNullOrWhiteSpace(active.Sender)
+                ? prefix
+                : $"{prefix} · {active.Sender}";
+            PinnedBannerPreview.Text = active.Preview;
+
+            if (PinnedIndicators != null)
+                PinnedIndicators.ItemsSource = Enumerable.Range(0, count).Select(i => i == idx).ToList();
+
+            if (PinnedListButton != null)
+                PinnedListButton.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+
             PinnedMessageBanner.Visibility = Visibility.Visible;
         }
         else
         {
             PinnedMessageBanner.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private async void QuickReaction_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_activeMessageContextMenu != null)
+            _activeMessageContextMenu.IsOpen = false;
+
+        if (sender is not FrameworkElement el || el.Tag is not string emoji)
+            return;
+
+        var message = el.DataContext as ChatMessageItem
+            ?? _activeMessageContextMenu?.DataContext as ChatMessageItem;
+
+        if (message == null || message.MessageId <= 0 || selectedChat?.ChatId is not int chatId)
+            return;
+
+        var res = await UchatClientService.Instance.ToggleReactionAsync(chatId, message.MessageId, emoji);
+        if (!res.Success)
+            ShowError(res.Error ?? "Failed to update reaction.");
+    }
+
+    private async void ReactionPill_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement el ||
+            el.DataContext is not ReactionChipItem chip ||
+            selectedChat?.ChatId is not int chatId)
+        {
+            return;
+        }
+
+        var res = await UchatClientService.Instance.ToggleReactionAsync(chatId, chip.MessageId, chip.Emoji);
+        if (!res.Success)
+            ShowError(res.Error ?? "Failed to update reaction.");
     }
 
     private async void ForwardMessage_Click(object sender, RoutedEventArgs e)
@@ -1325,6 +1438,8 @@ public partial class ChatWindow : FluentWindow
 
         await ShowForwardMessageDialogAsync(message);
     }
+
+    private int _highlightVersion;
 
     private async Task ScrollToMessageAsync(int messageId)
     {
@@ -1338,10 +1453,30 @@ public partial class ChatWindow : FluentWindow
             return;
         }
 
+        foreach (var m in selectedChat.Messages)
+        {
+            if (m.IsHighlighted)
+                m.IsHighlighted = false;
+        }
+
         MessagesList.ScrollIntoView(target);
+        MessagesList.UpdateLayout();
+
+        if (MessagesList.ItemContainerGenerator.ContainerFromItem(target) is FrameworkElement container)
+        {
+            container.BringIntoView(new Rect(
+                0,
+                -100,
+                Math.Max(1, container.ActualWidth),
+                container.ActualHeight + 200));
+        }
+
+        int version = ++_highlightVersion;
         target.IsHighlighted = true;
-        await Task.Delay(1500);
-        target.IsHighlighted = false;
+        await Task.Delay(2600);
+
+        if (_highlightVersion == version)
+            target.IsHighlighted = false;
     }
 
     private static ChatMessageItem? GetMenuMessage(object sender)
@@ -1447,6 +1582,19 @@ public partial class ChatWindow : FluentWindow
                 PinnedMessageSender = c.PinnedMessageSender,
                 PinnedMessagePreview = c.PinnedMessagePreview
             };
+
+            if (c.PinnedMessages is { Count: > 0 })
+            {
+                entry.PinnedMessages.AddRange(c.PinnedMessages);
+            }
+            else if (c.PinnedMessageId.HasValue && !string.IsNullOrWhiteSpace(c.PinnedMessagePreview))
+            {
+                entry.PinnedMessages.Add(new PinnedMessageDto(
+                    c.PinnedMessageId.Value,
+                    c.PinnedMessageSender ?? string.Empty,
+                    c.PinnedMessagePreview,
+                    DateTime.UtcNow));
+            }
 
             if (existingById.TryGetValue(c.Id, out var prev))
             {
@@ -1918,6 +2066,8 @@ public class ChatEntry : INotifyPropertyChanged
     public int? PinnedMessageId { get; set; }
     public string? PinnedMessageSender { get; set; }
     public string? PinnedMessagePreview { get; set; }
+    public List<PinnedMessageDto> PinnedMessages { get; } = [];
+    public int ActivePinnedIndex { get; set; }
 
     public ImageSource? AvatarImage
     {
@@ -2083,7 +2233,9 @@ public class ChatMessageItem(
     string? replyToSender = null,
     string? replyToText = null,
     string? forwardedFromSender = null,
-    bool isRead = false) : INotifyPropertyChanged
+    bool isRead = false,
+    IEnumerable<ReactionSummaryDto>? initialReactions = null,
+    string? currentUsername = null) : INotifyPropertyChanged
 {
 private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -2252,5 +2404,60 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
         }
     }
 
+    public ObservableCollection<ReactionChipItem> Reactions { get; } =
+        CreateReactionCollection(messageId, initialReactions, currentUsername);
+
+    public bool HasReactions => Reactions.Count > 0;
+
+    public void SetReactions(IEnumerable<ReactionSummaryDto>? reactions, string? currentUser)
+    {
+        Reactions.Clear();
+        if (reactions != null)
+        {
+            foreach (var r in reactions)
+            {
+                bool mine = !string.IsNullOrEmpty(currentUser) &&
+                            r.Usernames.Any(u => string.Equals(u, currentUser, StringComparison.OrdinalIgnoreCase));
+                string tooltip = r.Usernames.Count > 0 ? string.Join(", ", r.Usernames) : r.Emoji;
+                Reactions.Add(new ReactionChipItem(MessageId, r.Emoji, r.Count, mine, tooltip));
+            }
+        }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasReactions)));
+    }
+
+    private static ObservableCollection<ReactionChipItem> CreateReactionCollection(
+        int msgId,
+        IEnumerable<ReactionSummaryDto>? reactions,
+        string? currentUser)
+    {
+        var list = new ObservableCollection<ReactionChipItem>();
+        if (reactions != null)
+        {
+            foreach (var r in reactions)
+            {
+                bool mine = !string.IsNullOrEmpty(currentUser) &&
+                            r.Usernames.Any(u => string.Equals(u, currentUser, StringComparison.OrdinalIgnoreCase));
+                string tooltip = r.Usernames.Count > 0 ? string.Join(", ", r.Usernames) : r.Emoji;
+                list.Add(new ReactionChipItem(msgId, r.Emoji, r.Count, mine, tooltip));
+            }
+        }
+        return list;
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+public sealed class ReactionChipItem(
+    int messageId,
+    string emoji,
+    int count,
+    bool isMineReacted,
+    string tooltipText)
+{
+    public int MessageId { get; } = messageId;
+    public string Emoji { get; } = emoji;
+    public int Count { get; } = count;
+    public bool IsMineReacted { get; } = isMineReacted;
+    public string TooltipText { get; } = tooltipText;
 }

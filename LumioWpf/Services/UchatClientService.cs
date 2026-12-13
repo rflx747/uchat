@@ -24,6 +24,7 @@ public sealed partial class UchatClientService : IDisposable
     public event Action<MessageDeletedDto>? MessageDeleted;
     public event Action<ChatReadUpdatedDto>? ChatReadUpdated;
     public event Action<MessagePinnedDto>? MessagePinned;
+    public event Action<MessageReactionsUpdatedDto>? MessageReactionsUpdated;
     public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
@@ -461,6 +462,16 @@ public sealed partial class UchatClientService : IDisposable
                                     Interlocked.Exchange(ref _forwardMessageTcs, null)?.TrySetResult(forwardRes);
                                 break;
 
+                            case PacketType.ToggleReactionResponse:
+                                if (packet.GetPayload<ToggleReactionResponseDto>() is { } toggleReactionRes)
+                                    Interlocked.Exchange(ref _toggleReactionTcs, null)?.TrySetResult(toggleReactionRes);
+                                break;
+
+                            case PacketType.MessageReactionsUpdated:
+                                if (packet.GetPayload<MessageReactionsUpdatedDto>() is { } reactionsUpdatedDto)
+                                    MessageReactionsUpdated?.Invoke(reactionsUpdatedDto);
+                                break;
+
                             case PacketType.GetContactsResponse:
                                 if (packet.GetPayload<GetContactsResponseDto>() is { } contactsRes)
                                     Interlocked.Exchange(ref _getContactsTcs, null)?.TrySetResult(contactsRes);
@@ -735,6 +746,7 @@ public sealed partial class UchatClientService : IDisposable
     private TaskCompletionSource<DeleteMessageResponseDto>? _deleteMessageTcs;
     private TaskCompletionSource<PinMessageResponseDto>? _pinMessageTcs;
     private TaskCompletionSource<ForwardMessageResponseDto>? _forwardMessageTcs;
+    private TaskCompletionSource<ToggleReactionResponseDto>? _toggleReactionTcs;
     private TaskCompletionSource<SetChatPinResponseDto>? _setChatPinTcs;
     private TaskCompletionSource<SetChatMuteResponseDto>? _setChatMuteTcs;
     private TaskCompletionSource<RenameGroupResponseDto>? _renameGroupTcs;
@@ -951,14 +963,14 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<PinMessageResponseDto> PinMessageAsync(int chatId, int? messageId)
+    public async Task<PinMessageResponseDto> PinMessageAsync(int chatId, int? messageId, bool isPinned = true)
     {
         var tcs = new TaskCompletionSource<PinMessageResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _pinMessageTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.PinMessageRequest,
-            new PinMessageRequestDto(chatId, messageId));
+            new PinMessageRequestDto(chatId, messageId, isPinned));
 
         if (!await SendAsync(packet))
         {
@@ -998,6 +1010,31 @@ public sealed partial class UchatClientService : IDisposable
         catch
         {
             return new ForwardMessageResponseDto(false, "Server response timeout.");
+        }
+    }
+
+    public async Task<ToggleReactionResponseDto> ToggleReactionAsync(int chatId, int messageId, string emoji)
+    {
+        var tcs = new TaskCompletionSource<ToggleReactionResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _toggleReactionTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.ToggleReactionRequest,
+            new ToggleReactionRequestDto(chatId, messageId, emoji));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _toggleReactionTcs, null);
+            return new ToggleReactionResponseDto(false, "Cannot connect to server.");
+        }
+
+        try
+        {
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            return new ToggleReactionResponseDto(false, "Server response timeout.");
         }
     }
 

@@ -9,6 +9,8 @@ public class AppDbContext : DbContext
     public DbSet<Chat> Chats => Set<Chat>();
     public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<ChatPinnedMessage> ChatPinnedMessages => Set<ChatPinnedMessage>();
+    public DbSet<MessageReaction> MessageReactions => Set<MessageReaction>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<UserTask> Tasks => Set<UserTask>();
     public DbSet<UserContact> Contacts => Set<UserContact>();
@@ -75,5 +77,35 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(uc => uc.ContactUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChatPinnedMessage>()
+            .HasKey(p => new { p.ChatId, p.MessageId });
+
+        modelBuilder.Entity<ChatPinnedMessage>()
+            .HasOne(p => p.Chat)
+            .WithMany()
+            .HasForeignKey(p => p.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChatPinnedMessage>()
+            .HasOne(p => p.Message)
+            .WithMany()
+            .HasForeignKey(p => p.MessageId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageReaction>()
+            .HasKey(r => new { r.MessageId, r.UserId, r.Emoji });
+
+        modelBuilder.Entity<MessageReaction>()
+            .HasOne(r => r.Message)
+            .WithMany()
+            .HasForeignKey(r => r.MessageId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageReaction>()
+            .HasOne(r => r.User)
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
