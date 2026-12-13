@@ -451,7 +451,7 @@
                                     HorizontalAlignment="Left"
                                     Margin="0,18,0,0"/>
 
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are stored for this session. Notification delivery is not connected yet."
+                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are saved locally on this device and apply to message notifications."
                                        Style="{StaticResource SettingsHint}"
                                        Margin="0,18,0,0"/>
                         </StackPanel>

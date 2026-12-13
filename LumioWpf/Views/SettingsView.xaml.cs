@@ -112,9 +112,14 @@ private void RefreshIndicator()
             window.RefreshThemeIndicator();
     }
 
-    private async void PreviewNotification_Click(object sender, RoutedEventArgs e)
+    private void PreviewNotification_Click(object sender, RoutedEventArgs e)
     {
-        await Services.ReminderService.ShowAllAsync(Window.GetWindow(this));
+        var owner = Window.GetWindow(this);
+        string previewText = preferences.Preview
+            ? "Alex: Hey! Are you coming to the study session?"
+            : "New message";
+
+        ReminderService.ShowNotice(owner, "Notification preview", previewText, NotificationKind.Message);
     }
 
     private async void PreviewReminder_Click(object sender, RoutedEventArgs e)

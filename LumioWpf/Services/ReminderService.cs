@@ -263,6 +263,9 @@ public sealed class ReminderService : IDisposable
 
     private static void ShowToast(Window? owner, string title, string text)
     {
+        if (LocalSettings.Current.Sounds)
+            NotificationSoundService.Play();
+
         if (owner is { IsLoaded: true, WindowState: not WindowState.Minimized })
         {
             LumioToast.Show(owner, title, text);
