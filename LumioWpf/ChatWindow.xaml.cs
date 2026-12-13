@@ -2013,6 +2013,23 @@ public partial class ChatWindow : FluentWindow
             return;
         }
 
+        string cachedPath = GetCachedDownloadPath(messageId, fileName);
+        if (System.IO.File.Exists(cachedPath))
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = cachedPath,
+                    UseShellExecute = true
+                });
+                return;
+            }
+            catch
+            {
+            }
+        }
+
         var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
         if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
         {
@@ -2313,6 +2330,11 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"
     };
 
+    private static readonly HashSet<string> InlineVideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".m4v"
+    };
+
     private string _text = text;
     private DateTime? _editedAt = editedAt;
     private System.Windows.Media.ImageSource? _inlineImage;
@@ -2327,10 +2349,22 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
     public long? AttachmentSize { get; } = attachmentSize;
     public bool IsMedia { get; } = isMedia;
     public bool HasAttachment => !string.IsNullOrEmpty(AttachmentName);
-    public bool IsImageAttachment =>
+public bool IsImageAttachment =>
         HasAttachment &&
         InlineImageExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
-    public bool IsFileAttachment => HasAttachment && !IsImageAttachment;
+    public bool IsVideoAttachment =>
+        HasAttachment &&
+        InlineVideoExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
+    public bool IsVisualMediaAttachment => IsImageAttachment || IsVideoAttachment;
+    public bool IsFileAttachment => HasAttachment && !IsVisualMediaAttachment;
+    public string VideoExtensionBadge
+    {
+        get
+        {
+            string ext = System.IO.Path.GetExtension(AttachmentName ?? string.Empty).TrimStart('.').ToUpperInvariant();
+            return string.IsNullOrEmpty(ext) ? "VIDEO" : ext;
+        }
+    }
     private bool _isRead = isRead;
     private bool _isHighlighted;
 
