@@ -1625,71 +1625,72 @@
                                 </ListBox>
 
                                 <Grid x:Name="ScrollToBottomContainer"
-                                Grid.Row="1"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                Margin="0,0,18,14"
-                                Visibility="Collapsed"
-                                Panel.ZIndex="10">
-                                <Button x:Name="ScrollToBottomButton"
-                                        Width="40"
-                                        Height="40"
-                                        Padding="0"
-                                        Cursor="Hand"
-                                        ToolTip="Scroll to bottom"
-                                        Click="ScrollToBottomButton_Click">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="BtnBorder"
-                                                    Width="40"
-                                                    Height="40"
-                                                    CornerRadius="20"
-                                                    Background="#3E0C16"
-                                                    BorderBrush="#7D2438"
-                                                    BorderThickness="1.2">
-                                                <Path Data="M 0,0 L 6,6 L 12,0"
-                                                    Stroke="{DynamicResource BrushFFF5F6}"
-                                                    StrokeThickness="2"
-                                                    StrokeStartLineCap="Round"
-                                                    StrokeEndLineCap="Round"
-                                                    StrokeLineJoin="Round"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    Margin="0,2,0,0"
-                                                    IsHitTestVisible="False"/>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#5C1423"/>
-                                                    <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushF04B70}"/>
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#751A2E"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                </Button>
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,18,14"
+                                    Visibility="Collapsed"
+                                    Panel.ZIndex="10">
+                                    <Button x:Name="ScrollToBottomButton"
+                                            Width="40"
+                                            Height="40"
+                                            Padding="0"
+                                            Cursor="Hand"
+                                            ToolTip="Scroll to bottom"
+                                            Click="ScrollToBottomButton_Click">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="BtnBorder"
+                                                        Width="40"
+                                                        Height="40"
+                                                        CornerRadius="20"
+                                                        Background="{DynamicResource Brush381019}"
+                                                        BorderBrush="{DynamicResource Brush65303D}"
+                                                        BorderThickness="1.2">
+                                                    <Path Data="M 0,0 L 6,6 L 12,0"
+                                                        Stroke="{DynamicResource BrushFFF5F6}"
+                                                        StrokeThickness="2"
+                                                        StrokeStartLineCap="Round"
+                                                        StrokeEndLineCap="Round"
+                                                        StrokeLineJoin="Round"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Margin="0,2,0,0"
+                                                        IsHitTestVisible="False"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource Brush591426}"/>
+                                                        <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushF04B70}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsPressed" Value="True">
+                                                        <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource Brush900D30}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
 
-                                <Border x:Name="ScrollToBottomBadge"
-                                        Background="{DynamicResource BrushF04B70}"
-                                        CornerRadius="9"
-                                        MinWidth="18"
-                                        Height="18"
-                                        Padding="5,0"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Top"
-                                        Margin="0,-6,-4,0"
-                                        Visibility="Collapsed"
-                                        IsHitTestVisible="False">
-                                    <TextBlock x:Name="ScrollToBottomBadgeText"
-                                            Foreground="{DynamicResource BrushFFF5F6}"
-                                            FontSize="10"
-                                            FontWeight="SemiBold"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"/>
-                                </Border>
-                            </Grid>
+                                    <Border x:Name="ScrollToBottomBadge"
+                                            Background="{DynamicResource BrushF04B70}"
+                                            CornerRadius="9"
+                                            MinWidth="18"
+                                            Height="18"
+                                            Padding="5,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,-6,-4,0"
+                                            Visibility="Collapsed"
+                                            IsHitTestVisible="False">
+                                        <TextBlock x:Name="ScrollToBottomBadgeText"
+                                                Foreground="White"
+                                                FontSize="10"
+                                                FontWeight="SemiBold"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+
 
                                 <Border Grid.Row="2"
                                         BorderBrush="{DynamicResource Brush65303D}"

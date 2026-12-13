@@ -53,6 +53,9 @@ public sealed class LocalSettings
     }
 
     public bool IsLight { get; set; }
+    public bool UseCustomTheme { get; set; }
+    public string? CustomDarkColor { get; set; }
+    public string? CustomLightColor { get; set; }
 
     public bool Messages { get; set; } = true;
     public bool Groups { get; set; } = true;
