@@ -406,6 +406,7 @@ public partial class ChatWindow : FluentWindow
                     IsOnline = !isMine
                 };
                 chats.Insert(0, chat);
+                RefreshDateSeparators(chat);
                 RefreshChats();
             }
 
@@ -545,6 +546,8 @@ public partial class ChatWindow : FluentWindow
                     UpdatePinnedBanner();
             }
             chat!.Messages.Remove(message);
+            RefreshDateSeparators(chat);
+
         });
 
     private void OnChatReadUpdated(ChatReadUpdatedDto dto) =>
@@ -918,6 +921,8 @@ public partial class ChatWindow : FluentWindow
                 me));
             addedAny = true;
         }
+
+        RefreshDateSeparators(chat);
 
         if (ReferenceEquals(chat, selectedChat))
         {
@@ -1392,6 +1397,40 @@ public partial class ChatWindow : FluentWindow
         else
         {
             PinnedMessageBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static string FormatDateSeparator(DateTime sentAt)
+    {
+        var date = sentAt.Date;
+        var today = DateTime.Today;
+
+        if (date == today)
+            return "Today";
+        if (date == today.AddDays(-1))
+            return "Yesterday";
+
+        return date.Year == today.Year
+            ? date.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)
+            : date.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static void RefreshDateSeparators(ChatEntry chat)
+    {
+        DateTime? lastDate = null;
+        foreach (var msg in chat.Messages)
+        {
+            var currentDate = msg.SentAt.Date;
+            if (lastDate == null || currentDate != lastDate.Value)
+            {
+                msg.ShowDateSeparator = true;
+                msg.DateSeparatorText = FormatDateSeparator(msg.SentAt);
+                lastDate = currentDate;
+            }
+            else
+            {
+                msg.ShowDateSeparator = false;
+            }
         }
     }
 
@@ -2401,6 +2440,32 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
 
             _isFirstUnread = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFirstUnread)));
+        }
+    }
+
+    private bool _showDateSeparator;
+    public bool ShowDateSeparator
+    {
+        get => _showDateSeparator;
+        set
+        {
+            if (_showDateSeparator == value)
+                return;
+            _showDateSeparator = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowDateSeparator)));
+        }
+    }
+
+    private string _dateSeparatorText = string.Empty;
+    public string DateSeparatorText
+    {
+        get => _dateSeparatorText;
+        set
+        {
+            if (_dateSeparatorText == value)
+                return;
+            _dateSeparatorText = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DateSeparatorText)));
         }
     }
 

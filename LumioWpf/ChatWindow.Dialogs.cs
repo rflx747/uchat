@@ -199,6 +199,7 @@ public partial class ChatWindow
                     m.Reactions,
                     me));
             }
+            RefreshDateSeparators(chat);
             chat.IsHistoryLoaded = true;
         }
     }
