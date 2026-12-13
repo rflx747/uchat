@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Input;
+using System.Collections.Generic;
 
 namespace LumioWpf;
 
@@ -179,99 +181,132 @@ public partial class ChatWindow
         }
     }
 
-private void SearchMessages_Click(
+private readonly List<ChatMessageItem> _searchMatches = new();
+    private int _searchMatchIndex = -1;
+
+    private void SearchMessages_Click(
         object sender, RoutedEventArgs e)
     {
-        if (selectedChat == null ||
-            sender is not FrameworkElement button)
+        if (selectedChat == null)
             return;
 
-        var chat = selectedChat;
-
-        var input = new TextBox
+        if (MessageSearchBar.Visibility == Visibility.Visible)
         {
-            Width = 220,
-            Height = 36,
-            Margin = new Thickness(0, 0, 0, 8),
-            FontSize = 15
-        };
+            CloseMessageSearch();
+            MessageInput.Focus();
+            return;
+        }
 
-        input.SetResourceReference(
-            Control.BackgroundProperty, "Brush381019");
-
-        input.SetResourceReference(
-            Control.ForegroundProperty, "BrushFFF5F6");
-
-        var status = new TextBlock
-        {
-            Text = "Search messages",
-            FontSize = 13
-        };
-
-        status.SetResourceReference(
-            TextBlock.ForegroundProperty, "BrushFFF5F6");
-
-        var panel = new StackPanel();
-        panel.Children.Add(input);
-        panel.Children.Add(status);
-
-        var border = new Border
-        {
-            Padding = new Thickness(14),
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            Child = panel
-        };
-
-        border.SetResourceReference(
-            Border.BackgroundProperty, "Brush26060D");
-
-        border.SetResourceReference(
-            Border.BorderBrushProperty, "Brush65303D");
-
-        var popup = new Popup
-        {
-            PlacementTarget = button,
-            Placement = PlacementMode.Bottom,
-            AllowsTransparency = true,
-            StaysOpen = false,
-            Child = border
-        };
-
-        var view = CollectionViewSource.GetDefaultView(chat.Messages);
-
-        input.TextChanged += (_, _) =>
-        {
-            string query = input.Text.Trim();
-
-            view.Filter = item =>
-                item is ChatMessageItem message &&
-                (query.Length == 0 ||
-                 message.Text.Contains(
-                     query, StringComparison.OrdinalIgnoreCase));
-
-            int count = 0;
-
-            foreach (var item in view)
-                count++;
-
-            status.Text = count == 1
-    ? "1 message found"
-    : $"{count} messages found";
-
-if (MessagesList.Items.Count > 0)
-    MessagesList.ScrollIntoView(MessagesList.Items[0]);
-        };
-
-        popup.Closed += (_, _) =>
-        {
-            view.Filter = null;
-        };
-
-        popup.IsOpen = true;
-        input.Focus();
+        MessageSearchBar.Visibility = Visibility.Visible;
+        MessageSearchInput.Focus();
+        MessageSearchInput.SelectAll();
     }
 
+    private void CloseMessageSearch()
+    {
+        if (MessageSearchBar == null)
+            return;
+
+        _searchMatches.Clear();
+        _searchMatchIndex = -1;
+        MessageSearchInput.Text = string.Empty;
+        MessageSearchStatus.Text = string.Empty;
+        UpdateSearchNavButtons(false);
+        MessageSearchBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void CloseMessageSearch_Click(object sender, RoutedEventArgs e)
+    {
+        CloseMessageSearch();
+        MessageInput.Focus();
+    }
+
+    private void UpdateSearchNavButtons(bool enabled)
+    {
+        MessageSearchPrevButton.IsEnabled = enabled;
+        MessageSearchNextButton.IsEnabled = enabled;
+        double opacity = enabled ? 1.0 : 0.4;
+        MessageSearchPrevButton.Opacity = opacity;
+        MessageSearchNextButton.Opacity = opacity;
+    }
+
+    private void JumpToSearchMatch(int index)
+    {
+        if (_searchMatches.Count == 0)
+            return;
+
+        _searchMatchIndex = (index + _searchMatches.Count) % _searchMatches.Count;
+        MessageSearchStatus.Text = $"{_searchMatchIndex + 1} / {_searchMatches.Count}";
+        _ = ScrollToMessageAsync(_searchMatches[_searchMatchIndex].MessageId);
+    }
+
+    private void MessageSearchInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        MessageSearchPlaceholder.Visibility = string.IsNullOrEmpty(MessageSearchInput.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (MessageSearchBar.Visibility != Visibility.Visible || selectedChat == null)
+            return;
+
+        string query = MessageSearchInput.Text.Trim();
+        _searchMatches.Clear();
+        _searchMatchIndex = -1;
+
+        if (query.Length == 0)
+        {
+            MessageSearchStatus.Text = string.Empty;
+            UpdateSearchNavButtons(false);
+            return;
+        }
+
+        foreach (var message in selectedChat.Messages)
+        {
+            if (!string.IsNullOrEmpty(message.Text) &&
+                message.Text.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                _searchMatches.Add(message);
+            }
+        }
+
+        if (_searchMatches.Count == 0)
+        {
+            MessageSearchStatus.Text = "No results";
+            UpdateSearchNavButtons(false);
+            return;
+        }
+
+        UpdateSearchNavButtons(_searchMatches.Count > 1);
+        JumpToSearchMatch(_searchMatches.Count - 1);
+    }
+
+    private void MessageSearchPrev_Click(object sender, RoutedEventArgs e)
+    {
+        JumpToSearchMatch(_searchMatchIndex - 1);
+    }
+
+    private void MessageSearchNext_Click(object sender, RoutedEventArgs e)
+    {
+        JumpToSearchMatch(_searchMatchIndex + 1);
+    }
+
+    private void MessageSearchInput_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseMessageSearch();
+            MessageInput.Focus();
+            return;
+        }
+
+        if (e.Key == Key.Enter && _searchMatches.Count > 0)
+        {
+            e.Handled = true;
+            bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+            JumpToSearchMatch(shift ? _searchMatchIndex + 1 : _searchMatchIndex - 1);
+        }
+    }
     private void EmojiPicker_Click(
         object sender, RoutedEventArgs e)
     {
@@ -280,14 +315,12 @@ if (MessagesList.Items.Count > 0)
 
         var emojis = new[]
         {
-            "\U0001F600", "\U0001F602", "\U0001F60A",
-            "\U0001F60D", "\U0001F60E", "\U0001F609",
-            "\U0001F914", "\U0001F62D", "\U0001F970",
-            "\U0001F44D", "\U0001F44E", "\U0001F44F",
-            "\U0001F64C", "\U0001F525", "\u2764\uFE0F",
-            "\U0001F389", "\u2728", "\U0001F4AF",
-            "\U0001F4DA", "\U0001F393", "\U0001F4BB",
-            "\u2705", "\U0001F680", "\U0001F4A1"
+            "\U0001F600", "\U0001F602", "\U0001F923", "\U0001F60A", "\U0001F60D", "\U0001F970",
+            "\U0001F60E", "\U0001F609", "\U0001F914", "\U0001F62E", "\U0001F622", "\U0001F62D",
+            "\U0001F621", "\U0001F92F", "\U0001F973", "\U0001F64F", "\U0001F44D", "\U0001F44E",
+            "\U0001F44F", "\U0001F64C", "\U0001F4AA", "\U0001F525", "\u2764\uFE0F", "\U0001F494",
+            "\U0001F389", "\u2728", "\U0001F4AF", "\u2705", "\u274C", "\U0001F680",
+            "\U0001F4A1", "\U0001F4BB", "\U0001F4DA", "\U0001F393", "\U0001F3AE", "\u2615"
         };
 
         var grid = new UniformGrid { Columns = 6 };
@@ -300,49 +333,47 @@ if (MessagesList.Items.Count > 0)
             Child = grid
         };
 
-        border.SetResourceReference(
-            Border.BackgroundProperty, "Brush26060D");
-
-        border.SetResourceReference(
-            Border.BorderBrushProperty, "Brush65303D");
+        border.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
+        border.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
 
         var popup = new Popup
         {
             PlacementTarget = button,
             Placement = PlacementMode.Top,
+            VerticalOffset = -6,
             AllowsTransparency = true,
             StaysOpen = false,
             Child = border
         };
 
-        foreach (string emoji in emojis)
+        foreach (var emoji in emojis)
         {
+            var emojiVisual = new Emoji.Wpf.TextBlock
+            {
+                Text = emoji,
+                FontSize = 20,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+
             var item = new Button
             {
-                Content = emoji,
-                Width = 46,
-                Height = 46,
-                FontSize = 24,
+                Content = emojiVisual,
+                Width = 38,
+                Height = 38,
                 Padding = new Thickness(0),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center,
-                FontFamily = new FontFamily("Segoe UI Emoji"),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Margin = new Thickness(2)
+                Margin = new Thickness(2),
+                Cursor = Cursors.Hand
             };
 
             item.Click += (_, _) =>
             {
-                int position = MessageInput.SelectionStart;
-
-                MessageInput.SelectedText = emoji;
-
-                MessageInput.SelectionStart =
-                    position + emoji.Length;
-
-                MessageInput.SelectionLength = 0;
-
+                InsertTextIntoMessageInput(emoji);
                 popup.IsOpen = false;
                 MessageInput.Focus();
             };

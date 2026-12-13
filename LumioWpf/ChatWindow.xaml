@@ -1346,6 +1346,104 @@
 
                                 </Border>
 
+                                <Border x:Name="MessageSearchBar"
+                                        Visibility="Collapsed"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,4"
+                                        Margin="0,0,0,8">
+                                    <Grid Height="30">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <ui:SymbolIcon Grid.Column="0"
+                                                       Symbol="Search24"
+                                                       FontSize="16"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,8,0"/>
+
+                                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="MessageSearchPlaceholder"
+                                                       Text="Search in this chat..."
+                                                       FontSize="14"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                       Opacity="0.7"
+                                                       VerticalAlignment="Center"
+                                                       Margin="2,0,0,0"
+                                                       IsHitTestVisible="False"/>
+                                            <TextBox x:Name="MessageSearchInput"
+                                                     Background="Transparent"
+                                                     BorderThickness="0"
+                                                     FontSize="14"
+                                                     Foreground="{DynamicResource BrushFFF5F6}"
+                                                     CaretBrush="{DynamicResource BrushFFF5F6}"
+                                                     VerticalContentAlignment="Center"
+                                                     TextChanged="MessageSearchInput_TextChanged"
+                                                     PreviewKeyDown="MessageSearchInput_PreviewKeyDown"/>
+                                        </Grid>
+
+                                        <TextBlock x:Name="MessageSearchStatus"
+                                                   Grid.Column="2"
+                                                   Text=""
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="10,0,8,0"/>
+
+                                        <ui:Button x:Name="MessageSearchPrevButton"
+                                                   Grid.Column="3"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                   Content="▲"
+                                                   FontSize="11"
+                                                   ToolTip="Previous match (Enter)"
+                                                   IsEnabled="False"
+                                                   Opacity="0.4"
+                                                   Click="MessageSearchPrev_Click"/>
+
+                                        <ui:Button x:Name="MessageSearchNextButton"
+                                                   Grid.Column="4"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Margin="2,0,4,0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                   Content="▼"
+                                                   FontSize="11"
+                                                   ToolTip="Next match (Shift+Enter)"
+                                                   IsEnabled="False"
+                                                   Opacity="0.4"
+                                                   Click="MessageSearchNext_Click"/>
+
+                                        <ui:Button Grid.Column="5"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                   Content="✕"
+                                                   FontSize="13"
+                                                   ToolTip="Close search (Esc)"
+                                                   Click="CloseMessageSearch_Click"/>
+                                    </Grid>
+                                </Border>
+
                                 <Border x:Name="PinnedMessageBanner"
                                         Visibility="Collapsed"
                                         Background="{DynamicResource Brush381019}"
@@ -1406,7 +1504,7 @@
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource BrushF04B70}"
                                                            TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock x:Name="PinnedBannerPreview"
+                                                <emoji:TextBlock x:Name="PinnedBannerPreview"
                                                            FontSize="12"
                                                            Foreground="{DynamicResource BrushFFF5F6}"
                                                            TextTrimming="CharacterEllipsis"
@@ -1695,7 +1793,7 @@
 
                                                             <StackPanel>
                                                                 <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushF04B70}" Text="{Binding ReplyToSender}" TextTrimming="CharacterEllipsis"/>
-                                                                <TextBlock FontSize="12" Foreground="{DynamicResource BrushFFF5F6}" MaxWidth="260" Opacity="0.88" Text="{Binding ReplyToText}" TextTrimming="CharacterEllipsis"/>
+                                                                <emoji:TextBlock FontSize="12" Foreground="{DynamicResource BrushFFF5F6}" MaxWidth="260" Opacity="0.88" Text="{Binding ReplyToText}" TextTrimming="CharacterEllipsis"/>
                                                             </StackPanel>
                                                         </Border>
 
@@ -1831,13 +1929,13 @@
                                                             </Grid>
                                                         </Border>
 
-                                                        <TextBlock x:Name="MessageText"
-                                                                   Text="{Binding Text}"
-                                                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                                                   FontSize="15"
-                                                                   TextWrapping="Wrap">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
+                                                        <emoji:TextBlock x:Name="MessageText"
+                                                                         Text="{Binding Text}"
+                                                                         Foreground="{DynamicResource BrushFFF5F6}"
+                                                                         FontSize="15"
+                                                                         TextWrapping="Wrap">
+                                                            <emoji:TextBlock.Style>
+                                                                <Style TargetType="emoji:TextBlock">
                                                                     <Setter Property="Visibility" Value="Visible"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding Text}" Value="">
@@ -1845,8 +1943,8 @@
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
+                                                            </emoji:TextBlock.Style>
+                                                        </emoji:TextBlock>
 
                                                         <StackPanel Orientation="Horizontal"
                                                                     HorizontalAlignment="Right"
@@ -2109,7 +2207,7 @@
                                                                FontSize="12"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource BrushF04B70}"/>
-                                                    <TextBlock x:Name="EditMessagePreview"
+                                                    <emoji:TextBlock x:Name="EditMessagePreview"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource BrushC6A4AD}"
                                                                TextTrimming="CharacterEllipsis"/>
@@ -2161,7 +2259,7 @@
                                                                FontSize="12"
                                                                FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock x:Name="ReplyBannerPreview"
+                                                   <emoji:TextBlock x:Name="ReplyBannerPreview"
                                                                Foreground="{DynamicResource BrushFFF5F6}"
                                                                FontSize="12"
                                                                TextTrimming="CharacterEllipsis"/>
@@ -2256,13 +2354,43 @@
 
                                             </ui:Button>
 
-                                            <ui:TextBox x:Name="MessageInput"
-                                                        Grid.Column="1"
-                                                        Height="42"
-                                                        PlaceholderText="Write a message..."
-                                                        KeyDown="MessageInput_KeyDown"
-                                                        PreviewKeyDown="MessageInput_PreviewKeyDown"
-                                                        TextChanged="MessageInput_TextChanged"/>
+                                            <Border Grid.Column="1"
+                                                    MinHeight="42"
+                                                    MaxHeight="96"
+                                                    Background="{DynamicResource Brush381019}"
+                                                    BorderBrush="{DynamicResource Brush65303D}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8">
+                                                <Grid>
+                                                    <TextBlock x:Name="MessageInputPlaceholder"
+                                                               Text="Write a message..."
+                                                               FontSize="15"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                               Opacity="0.7"
+                                                               VerticalAlignment="Center"
+                                                               Margin="12,0,10,0"
+                                                               IsHitTestVisible="False"/>
+
+                                                    <emoji:RichTextBox x:Name="MessageInput"
+                                                                       Background="Transparent"
+                                                                       BorderThickness="0"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       CaretBrush="{DynamicResource BrushFFF5F6}"
+                                                                       FontSize="15"
+                                                                       Padding="8,9,8,7"
+                                                                       AcceptsReturn="False"
+                                                                       VerticalScrollBarVisibility="Auto"
+                                                                       PreviewKeyDown="MessageInput_PreviewKeyDown"
+                                                                       PreviewTextInput="MessageInput_PreviewTextInput"
+                                                                       TextChanged="MessageInput_TextChanged">
+                                                        <emoji:RichTextBox.Resources>
+                                                            <Style TargetType="{x:Type Paragraph}">
+                                                                <Setter Property="Margin" Value="0"/>
+                                                            </Style>
+                                                        </emoji:RichTextBox.Resources>
+                                                    </emoji:RichTextBox>
+                                                </Grid>
+                                            </Border>
 
                                             <ui:Button Grid.Column="2"
                                                        Style="{StaticResource NavigationButtonStyle}"

@@ -997,6 +997,7 @@ public partial class ChatWindow : FluentWindow
         NoChatPlaceholder.Visibility = hasConversation ? Visibility.Collapsed : Visibility.Visible;
         ConversationPanel.Visibility = hasConversation ? Visibility.Visible : Visibility.Collapsed;
         UpdatePinnedBanner();
+        CloseMessageSearch();
 
         UpdateConversationHeaderStatus();
 
@@ -1026,8 +1027,7 @@ public partial class ChatWindow : FluentWindow
         CancelReply();
         EditMessagePreview.Text = message.Text;
         EditMessageBanner.Visibility = Visibility.Visible;
-        MessageInput.Text = message.Text;
-        MessageInput.CaretIndex = MessageInput.Text.Length;
+        SetMessageInputText(message.Text);
         MessageInput.Focus();
     }
 
@@ -1049,6 +1049,27 @@ public partial class ChatWindow : FluentWindow
 
     private void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && editingMessage != null)
+        {
+            e.Handled = true;
+            CancelEdit();
+            return;
+        }
+
+        if (e.Key == Key.Escape && replyingToMessage != null)
+        {
+            e.Handled = true;
+            CancelReply();
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            SendMessage_Click(sender, e);
+            return;
+        }
+
         if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
             return;
 
@@ -1120,7 +1141,18 @@ public partial class ChatWindow : FluentWindow
                 AttachmentFileSize.Text = ChatMessageItem.FormatFileSize(info.Length);
                 AttachmentBanner.Visibility = Visibility.Visible;
                 e.Handled = true;
+                return;
             }
+        }
+
+        if (System.Windows.Clipboard.ContainsText())
+        {
+            string pasted = System.Windows.Clipboard.GetText()
+                .Replace("\r\n", " ")
+                .Replace("\n", " ")
+                .Replace("\r", " ");
+            InsertTextIntoMessageInput(pasted);
+            e.Handled = true;
         }
     }
     
@@ -1154,7 +1186,7 @@ public partial class ChatWindow : FluentWindow
 
         StopTypingForCurrentChat();
 
-        string text = MessageInput.Text.Trim();
+        string text = GetMessageInputText().Trim();
 
         if (!string.IsNullOrEmpty(selectedAttachmentPath))
         {
@@ -1188,7 +1220,7 @@ public partial class ChatWindow : FluentWindow
 
                 ClearAttachment();
                 CancelReply();
-                MessageInput.Text = "";
+                SetMessageInputText("");
             }
             catch (Exception ex)
             {
@@ -1231,7 +1263,7 @@ public partial class ChatWindow : FluentWindow
         if (await UchatClientService.Instance.SendMessageAsync(chatId, text, replyToId))
         {
             CancelReply();
-            MessageInput.Text = "";
+           SetMessageInputText("");
         }
         else
         {
