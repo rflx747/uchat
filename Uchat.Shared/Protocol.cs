@@ -105,6 +105,15 @@ public enum PacketType
     UserAvatarUpdated,
     UpdateAssignedTaskRequest,
     UpdateAssignedTaskResponse,
+    ChatReadUpdated,
+    PinMessageRequest,
+    PinMessageResponse,
+    MessagePinned,
+    ForwardMessageRequest,
+    ForwardMessageResponse,
+    ToggleReactionRequest,
+    ToggleReactionResponse,
+    MessageReactionsUpdated,
 }
 
 public class Packet

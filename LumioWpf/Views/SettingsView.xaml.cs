@@ -30,9 +30,10 @@ public partial class SettingsView : UserControl
 
         LayoutUpdated += (_, _) =>
         {
-            string expected = ThemeManager.IsLight ? "Active" : "Select";
+            string expectedLight = (ThemeManager.IsLight && !ThemeManager.IsCustom) ? "Active" : "Select";
+            string expectedCustom = ThemeManager.IsCustom ? "Active" : "Select";
 
-            if (LightThemeState.Text != expected)
+            if (LightThemeState.Text != expectedLight || CustomThemeState.Text != expectedCustom)
                 RefreshThemeCards();
         };
 
@@ -93,13 +94,13 @@ public partial class SettingsView : UserControl
 
     private void RefreshThemeCards()
     {
-        bool light = ThemeManager.IsLight;
+        bool custom = ThemeManager.IsCustom;
+        bool light = ThemeManager.IsLight && !custom;
+        bool dark = !ThemeManager.IsLight && !custom;
 
-        LightThemeState.Text =
-            light ? "Active" : "Select";
-
-        DarkThemeState.Text =
-            !light ? "Active" : "Select";
+        LightThemeState.Text = light ? "Active" : "Select";
+        DarkThemeState.Text = dark ? "Active" : "Select";
+        CustomThemeState.Text = custom ? "Active" : "Select";
 
         LightThemeCard.SetResourceReference(
             Border.BorderBrushProperty,
@@ -107,7 +108,11 @@ public partial class SettingsView : UserControl
 
         DarkThemeCard.SetResourceReference(
             Border.BorderBrushProperty,
-            !light ? "Brush900D30" : "Brush65303D");
+            dark ? "Brush900D30" : "Brush65303D");
+
+        CustomThemeCard.SetResourceReference(
+            Border.BorderBrushProperty,
+            custom ? "Brush900D30" : "Brush65303D");
     }
 
     private void RefreshIndicator()
@@ -139,6 +144,8 @@ public partial class SettingsView : UserControl
         };
 
         window.ShowDialog();
+        RefreshIndicator();
+        RefreshThemeCards();
     }
 
     private void UpdateStudyControls()

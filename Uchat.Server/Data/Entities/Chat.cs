@@ -7,6 +7,7 @@ public class Chat
     public bool IsGroup { get; set; } 
     public bool IsStudyGroup { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; 
+    public int? PinnedMessageId { get; set; }
     public ICollection<ChatMember> Members { get; set; } = [];
     public ICollection<Message> Messages { get; set; } = [];
 }

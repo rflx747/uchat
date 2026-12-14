@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
     Title="Lumio"
     Width="1440"
     Height="850"
@@ -1244,7 +1245,8 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <Border Grid.Row="0"
+                                <StackPanel Grid.Row="0">
+                                    <Border
                                         BorderBrush="{DynamicResource Brush65303D}"
                                         BorderThickness="0,0,0,1"
                                         Padding="0,0,0,10"
@@ -1280,6 +1282,8 @@
                                                 </Grid>
 
                                             </Border>
+
+                                            
 
                                             <Ellipse x:Name="ConversationOnlineDot"
                                                      Width="11"
@@ -1342,10 +1346,212 @@
 
                                 </Border>
 
-                                <ListBox x:Name="MessagesList"
+                                <Border x:Name="MessageSearchBar"
+                                        Visibility="Collapsed"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,4"
+                                        Margin="0,0,0,8">
+                                    <Grid Height="30">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <ui:SymbolIcon Grid.Column="0"
+                                                       Symbol="Search24"
+                                                       FontSize="16"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,8,0"/>
+
+                                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="MessageSearchPlaceholder"
+                                                       Text="Search in this chat..."
+                                                       FontSize="14"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                       Opacity="0.7"
+                                                       VerticalAlignment="Center"
+                                                       Margin="2,0,0,0"
+                                                       IsHitTestVisible="False"/>
+                                            <TextBox x:Name="MessageSearchInput"
+                                                     Background="Transparent"
+                                                     BorderThickness="0"
+                                                     FontSize="14"
+                                                     Foreground="{DynamicResource BrushFFF5F6}"
+                                                     CaretBrush="{DynamicResource BrushFFF5F6}"
+                                                     VerticalContentAlignment="Center"
+                                                     TextChanged="MessageSearchInput_TextChanged"
+                                                     PreviewKeyDown="MessageSearchInput_PreviewKeyDown"/>
+                                        </Grid>
+
+                                        <TextBlock x:Name="MessageSearchStatus"
+                                                   Grid.Column="2"
+                                                   Text=""
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="10,0,8,0"/>
+
+                                        <ui:Button x:Name="MessageSearchPrevButton"
+                                                   Grid.Column="3"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                   Content="▲"
+                                                   FontSize="11"
+                                                   ToolTip="Previous match (Enter)"
+                                                   IsEnabled="False"
+                                                   Opacity="0.4"
+                                                   Click="MessageSearchPrev_Click"/>
+
+                                        <ui:Button x:Name="MessageSearchNextButton"
+                                                   Grid.Column="4"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Margin="2,0,4,0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                   Content="▼"
+                                                   FontSize="11"
+                                                   ToolTip="Next match (Shift+Enter)"
+                                                   IsEnabled="False"
+                                                   Opacity="0.4"
+                                                   Click="MessageSearchNext_Click"/>
+
+                                        <ui:Button Grid.Column="5"
+                                                   Style="{StaticResource NavigationButtonStyle}"
+                                                   Width="28"
+                                                   Height="28"
+                                                   Padding="0"
+                                                   Background="Transparent"
+                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                   Content="✕"
+                                                   FontSize="13"
+                                                   ToolTip="Close search (Esc)"
+                                                   Click="CloseMessageSearch_Click"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border x:Name="PinnedMessageBanner"
+                                        Visibility="Collapsed"
+                                        Background="{DynamicResource Brush381019}"
+                                        BorderBrush="{DynamicResource Brush65303D}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,7"
+                                        Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Grid Grid.Column="0"
+                                              Background="Transparent"
+                                              Cursor="Hand"
+                                              ToolTip="Click to jump and cycle pinned messages"
+                                              MouseLeftButtonUp="PinnedBanner_Click">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <ItemsControl x:Name="PinnedIndicators"
+                                                          Grid.Column="0"
+                                                          Width="3"
+                                                          Height="28"
+                                                          Margin="0,1,10,1"
+                                                          VerticalAlignment="Center">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Columns="1"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border CornerRadius="1.5" Margin="0,1">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="{DynamicResource Brush65303D}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding}" Value="True">
+                                                                            <Setter Property="Background" Value="{DynamicResource BrushF04B70}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="PinnedBannerTitle"
+                                                           Text="Pinned message"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BrushF04B70}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <emoji:TextBlock x:Name="PinnedBannerPreview"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,1,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <ui:Button x:Name="PinnedListButton"
+                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="28"
+                                                       Height="28"
+                                                       Background="Transparent"
+                                                       Visibility="Collapsed"
+                                                       ToolTip="View all pinned messages"
+                                                       Click="PinnedListButton_Click">
+                                                <ui:SymbolIcon Symbol="List24"
+                                                               FontSize="15"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                            </ui:Button>
+
+                                            <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                                       Width="28"
+                                                       Height="28"
+                                                       Background="Transparent"
+                                                       ToolTip="Unpin current message"
+                                                       Click="UnpinBanner_Click">
+                                                <ui:SymbolIcon Symbol="Dismiss24"
+                                                               FontSize="14"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                            </ui:Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                </StackPanel>
+
+                                    <ListBox x:Name="MessagesList"
                                          Grid.Row="1"
+                                         VerticalAlignment="Bottom"
                                          Background="Transparent"
                                          BorderThickness="0"
+                                         ScrollViewer.CanContentScroll="True"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Standard"
+                                         VirtualizingPanel.ScrollUnit="Pixel"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          ScrollViewer.ScrollChanged="MessagesList_ScrollChanged">
@@ -1370,6 +1576,29 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                         <StackPanel>
+
+                                    <Border HorizontalAlignment="Center"
+                                                    Background="{DynamicResource Brush381019}"
+                                                    BorderBrush="{DynamicResource Brush65303D}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="12"
+                                                    Padding="12,4"
+                                                    Margin="0,10,0,8">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ShowDateSeparator}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding DateSeparatorText}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BrushC6A4AD}"/>
+                                            </Border>
 
                                 <Grid Margin="12,8,12,10">
                                     <Grid.Style>
@@ -1413,7 +1642,7 @@
                                             Background="{DynamicResource BrushF04B70}"
                                             Opacity="0.45"/>
                                 </Grid>
-                                            <Grid Margin="4,2,4,2">
+                                            <Grid Background="Transparent" Margin="4,2,4,2" x:Name="MessageRow">
 
                                                 <Border x:Name="MessageBubble"
                                                         HorizontalAlignment="Left"
@@ -1426,16 +1655,91 @@
                                                         ContextMenuOpening="MessageContextMenu_Opening">
 
                                                     <Border.ContextMenu>
-                                                        <ContextMenu Background="{DynamicResource Brush26060D}"
-                                                                     Foreground="{DynamicResource BrushFFF5F6}"
-                                                                     BorderBrush="{DynamicResource Brush65303D}"
-                                                                     BorderThickness="1"
-                                                                     Padding="5"
-                                                                     MinWidth="170"
-                                                                     FontSize="14">
+                                                        <ContextMenu Background="{DynamicResource Brush26060D}" BorderBrush="{DynamicResource Brush65303D}" BorderThickness="1" FontSize="14" Foreground="{DynamicResource BrushFFF5F6}" MinWidth="175" Padding="5">
+                                                            
+                                                        <Border Margin="2,2,2,4"
+                                                                    Padding="2"
+                                                                    CornerRadius="8"
+                                                                    Background="{DynamicResource Brush381019}">
+                                                                <Border.Resources>
+                                                                    <Style x:Key="QuickReactionBtnStyle" TargetType="Button">
+                                                                        <Setter Property="Width" Value="30"/>
+                                                                        <Setter Property="Height" Value="30"/>
+                                                                        <Setter Property="Background" Value="Transparent"/>
+                                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                                        <Setter Property="Cursor" Value="Hand"/>
+                                                                        <Setter Property="Template">
+                                                                            <Setter.Value>
+                                                                                <ControlTemplate TargetType="Button">
+                                                                                    <Border x:Name="Bg"
+                                                                                            CornerRadius="6"
+                                                                                            Background="{TemplateBinding Background}">
+                                                                                        <ContentPresenter HorizontalAlignment="Center"
+                                                                                                          VerticalAlignment="Center"/>
+                                                                                    </Border>
+                                                                                    <ControlTemplate.Triggers>
+                                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                                            <Setter TargetName="Bg" Property="Background" Value="#4DF04B70"/>
+                                                                                        </Trigger>
+                                                                                    </ControlTemplate.Triggers>
+                                                                                </ControlTemplate>
+                                                                            </Setter.Value>
+                                                                        </Setter>
+                                                                    </Style>
+                                                                </Border.Resources>
 
-                                                            <MenuItem Header="Edit message"
-                                                                      Click="EditMessage_Click">
+                                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="❤️" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="❤️" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="👍" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="👍" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="👎" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="👎" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="🔥" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="🔥" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="😂" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="😂" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="😮" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="😮" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                    <Button Style="{StaticResource QuickReactionBtnStyle}" Tag="😢" Click="QuickReaction_Click">
+                                                                        <emoji:TextBlock Text="😢" FontSize="15" IsHitTestVisible="False"/>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </Border>
+
+                                                            <Separator Margin="4,2,4,4" Background="{DynamicResource Brush65303D}"/>
+                                                
+                                                            <MenuItem Click="ReplyMessage_Click" Header="Reply" Tag="Reply">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="ArrowReply24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="ForwardMessage_Click" Header="Forward" Tag="Forward">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="ArrowForward24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="PinMessage_Click" Header="Pin message" Tag="Pin">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="Pin24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
+                                                            <MenuItem Click="EditMessage_Click" Header="Edit message" Tag="Edit">
                                                                 <MenuItem.Icon>
                                                                     <ui:SymbolIcon Symbol="Edit24"
                                                                                    FontSize="17"
@@ -1443,9 +1747,7 @@
                                                                 </MenuItem.Icon>
                                                             </MenuItem>
 
-                                                            <MenuItem Header="Delete message"
-                                                                      Foreground="{DynamicResource BrushF04B70}"
-                                                                      Click="DeleteMessage_Click">
+                                                            <MenuItem Click="DeleteMessage_Click" Foreground="{DynamicResource BrushF04B70}" Header="Delete message" Tag="Delete">
                                                                 <MenuItem.Icon>
                                                                     <ui:SymbolIcon Symbol="Delete24"
                                                                                    FontSize="17"
@@ -1464,6 +1766,36 @@
                                                                    FontSize="12"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,0,5"/>
+                                                        <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsForwarded}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+
+                                                        <Border Background="#28000000" BorderBrush="{DynamicResource BrushF04B70}" BorderThickness="3,0,0,0" CornerRadius="4" Cursor="Hand" Margin="0,0,0,6" MouseLeftButtonUp="ReplyQuote_Click" Padding="8,5" ToolTip="Jump to original message" x:Name="ReplyQuoteBorder">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasReply}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
+                                                            <StackPanel>
+                                                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushF04B70}" Text="{Binding ReplyToSender}" TextTrimming="CharacterEllipsis"/>
+                                                                <emoji:TextBlock FontSize="12" Foreground="{DynamicResource BrushFFF5F6}" MaxWidth="260" Opacity="0.88" Text="{Binding ReplyToText}" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </Border>
 
                                                         <Border x:Name="AttachmentCard"
                                                                 Background="{DynamicResource Brush26060D}"
@@ -1479,7 +1811,7 @@
                                                                 <Style TargetType="Border">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding HasAttachment}" Value="True">
+                                                                        <DataTrigger Binding="{Binding IsFileAttachment}" Value="True">
                                                                             <Setter Property="Visibility" Value="Visible"/>
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
@@ -1525,13 +1857,138 @@
                                                             </Grid>
                                                         </Border>
 
-                                                        <TextBlock x:Name="MessageText"
-                                                                   Text="{Binding Text}"
-                                                                   Foreground="{DynamicResource BrushFFF5F6}"
-                                                                   FontSize="15"
-                                                                   TextWrapping="Wrap">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
+                                                        <Border Background="{DynamicResource Brush26060D}" BorderBrush="{DynamicResource Brush65303D}" BorderThickness="1" CornerRadius="8" Cursor="Hand" DataContextChanged="InlineImageCard_DataContextChanged" HorizontalAlignment="Left" Loaded="InlineImageCard_Loaded" Margin="0,0,0,6" MouseLeftButtonUp="MessageAttachment_Click" ToolTip="Click to open" x:Name="ImageAttachmentCard">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                       <DataTrigger Binding="{Binding IsVisualMediaAttachment}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            
+                                                            <Grid>
+                                                                <!-- Placeholder while loading -->
+                                                                <StackPanel Height="130" HorizontalAlignment="Center" VerticalAlignment="Center" Width="220">
+                                                                    <StackPanel.Style>
+                                                                        <Style TargetType="StackPanel">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding HasInlineImage}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </StackPanel.Style>
+
+                                                                    <ui:SymbolIcon Symbol="Image24"
+                                                                                   FontSize="28"
+                                                                                   Foreground="{DynamicResource BrushF04B70}"
+                                                                                   HorizontalAlignment="Center"
+                                                                                   Margin="0,38,0,6"/>
+                                                                    <TextBlock FontSize="12" Foreground="{DynamicResource BrushC6A4AD}" HorizontalAlignment="Center">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Text" Value="Loading image..."/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding InlineImageFailed}" Value="True">
+                                                                                        <Setter Property="Text" Value="Click to view image"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </StackPanel>
+
+                                                                <!-- Loaded rounded image -->
+                                                                <Grid>
+                                                                    <Grid.Style>
+                                                                        <Style TargetType="Grid">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding HasInlineImage}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Grid.Style>
+
+                                                                    <Border Background="{DynamicResource Brush26060D}"
+                                                                            CornerRadius="7"
+                                                                            Padding="1">
+                                                                        <Image MaxHeight="280"
+                                                                               MaxWidth="280"
+                                                                               RenderOptions.BitmapScalingMode="Linear"
+                                                                               Source="{Binding InlineImage}"
+                                                                               Stretch="Uniform"
+                                                                               StretchDirection="DownOnly"/>
+                                                                    </Border>
+                                                                </Grid>
+
+                                                                <Grid IsHitTestVisible="False">
+                                                                    <Grid.Style>
+                                                                        <Style TargetType="Grid">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsVideoAttachment}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Grid.Style>
+
+                                                                    <Border Width="48"
+                                                                            Height="48"
+                                                                            CornerRadius="24"
+                                                                            Background="#B0180307"
+                                                                            BorderBrush="#C8FFF5F6"
+                                                                            BorderThickness="1.3"
+                                                                            HorizontalAlignment="Center"
+                                                                            VerticalAlignment="Center">
+                                                                        <TextBlock Text="▶"
+                                                                                   FontSize="17"
+                                                                                   Foreground="White"
+                                                                                   HorizontalAlignment="Center"
+                                                                                   VerticalAlignment="Center"
+                                                                                   Margin="3,0,0,0"/>
+                                                                    </Border>
+
+                                                                    <Border Background="#B0180307"
+                                                                            CornerRadius="6"
+                                                                            Padding="6,2"
+                                                                            Margin="8,8,0,0"
+                                                                            HorizontalAlignment="Left"
+                                                                            VerticalAlignment="Top">
+                                                                        <TextBlock Text="{Binding VideoExtensionBadge}"
+                                                                                   FontSize="10"
+                                                                                   FontWeight="SemiBold"
+                                                                                   Foreground="White"/>
+                                                                    </Border>
+
+                                                                    <Border Background="#B0180307"
+                                                                            CornerRadius="6"
+                                                                            Padding="6,2"
+                                                                            Margin="8,0,0,8"
+                                                                            HorizontalAlignment="Left"
+                                                                            VerticalAlignment="Bottom">
+                                                                        <TextBlock Text="{Binding AttachmentSizeDisplay}"
+                                                                                   FontSize="10"
+                                                                                   Foreground="White"/>
+                                                                    </Border>
+                                                                </Grid>
+
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <emoji:TextBlock x:Name="MessageText"
+                                                                         Text="{Binding Text}"
+                                                                         Foreground="{DynamicResource BrushFFF5F6}"
+                                                                         FontSize="15"
+                                                                         TextWrapping="Wrap">
+                                                            <emoji:TextBlock.Style>
+                                                                <Style TargetType="emoji:TextBlock">
                                                                     <Setter Property="Visibility" Value="Visible"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding Text}" Value="">
@@ -1539,13 +1996,56 @@
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
+                                                            </emoji:TextBlock.Style>
+                                                        </emoji:TextBlock>
 
                                                         <StackPanel Orientation="Horizontal"
                                                                     HorizontalAlignment="Right"
                                                                     Margin="15,5,0,0">
+                                                        
+                                                        <ItemsControl ItemsSource="{Binding Reactions}" Margin="0,6,0,0">
+                                                            <ItemsControl.Style>
+                                                                <Style TargetType="ItemsControl">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasReactions}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ItemsControl.Style>
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel MaxWidth="280" Orientation="Horizontal"/>
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border BorderThickness="1" CornerRadius="11" Cursor="Hand" Margin="0,0,5,4" MouseLeftButtonUp="ReactionPill_Click" Padding="7,2" ToolTip="{Binding TooltipText}">
+                                                                       <Border.Style>
+                                                                            <Style TargetType="Border">
+                                                                                <Setter Property="Background" Value="#42000000"/>
+                                                                                <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsMineReacted}" Value="True">
+                                                                                        <Setter Property="Background" Value="#3DFFFFFF"/>
+                                                                                        <Setter Property="BorderBrush" Value="#E6FFF5F6"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
 
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <emoji:TextBlock Text="{Binding Emoji}"
+                                                                                             FontSize="13"
+                                                                                             VerticalAlignment="Center"
+                                                                                             IsHitTestVisible="False"/>
+                                                                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushFFF5F6}" Margin="4,0,0,0" Text="{Binding Count}" VerticalAlignment="Center"/>
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
                                                             <TextBlock x:Name="EditedLabel"
                                                                        Text="edited"
                                                                        Foreground="{DynamicResource BrushC6A4AD}"
@@ -1568,6 +2068,24 @@
                                                                        Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
                                                                        Foreground="{DynamicResource BrushC6A4AD}"
                                                                        FontSize="11"/>
+
+                                                            <TextBlock x:Name="ReadStatusMark"
+                                                                       Text="{Binding ReadStatusText}"
+                                                                       FontSize="11"
+                                                                       FontWeight="SemiBold"
+                                                                       Margin="5,0,0,0"
+                                                                       Visibility="Collapsed">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#D8C8CE"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsRead}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource Brush55BF76}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
 
                                                         </StackPanel>
 
@@ -1614,8 +2132,21 @@
                                                     <Setter TargetName="MessageTime"
                                                             Property="Foreground"
                                                             Value="#E6E6EE"/>
+                                                    <Setter TargetName="ForwardedLabel"
+                                                            Property="Foreground"
+                                                            Value="#F0D8DF"/>
+
+                                                    <Setter TargetName="ReadStatusMark"
+                                                            Property="Visibility"
+                                                            Value="Visible"/>
 
                                                 </DataTrigger>
+
+                                               <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                 <Setter Property="Background" TargetName="MessageRow" Value="#38F04B70"/>
+                                                 <Setter Property="BorderBrush" TargetName="MessageBubble" Value="#FFF5F6"/>
+                                                 <Setter Property="BorderThickness" TargetName="MessageBubble" Value="2"/>
+                                             </DataTrigger>
 
                                             </DataTemplate.Triggers>
 
@@ -1625,71 +2156,72 @@
                                 </ListBox>
 
                                 <Grid x:Name="ScrollToBottomContainer"
-                                Grid.Row="1"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                Margin="0,0,18,14"
-                                Visibility="Collapsed"
-                                Panel.ZIndex="10">
-                                <Button x:Name="ScrollToBottomButton"
-                                        Width="40"
-                                        Height="40"
-                                        Padding="0"
-                                        Cursor="Hand"
-                                        ToolTip="Scroll to bottom"
-                                        Click="ScrollToBottomButton_Click">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="BtnBorder"
-                                                    Width="40"
-                                                    Height="40"
-                                                    CornerRadius="20"
-                                                    Background="#3E0C16"
-                                                    BorderBrush="#7D2438"
-                                                    BorderThickness="1.2">
-                                                <Path Data="M 0,0 L 6,6 L 12,0"
-                                                    Stroke="{DynamicResource BrushFFF5F6}"
-                                                    StrokeThickness="2"
-                                                    StrokeStartLineCap="Round"
-                                                    StrokeEndLineCap="Round"
-                                                    StrokeLineJoin="Round"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    Margin="0,2,0,0"
-                                                    IsHitTestVisible="False"/>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#5C1423"/>
-                                                    <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushF04B70}"/>
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="BtnBorder" Property="Background" Value="#751A2E"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                </Button>
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,18,14"
+                                    Visibility="Collapsed"
+                                    Panel.ZIndex="10">
+                                    <Button x:Name="ScrollToBottomButton"
+                                            Width="40"
+                                            Height="40"
+                                            Padding="0"
+                                            Cursor="Hand"
+                                            ToolTip="Scroll to bottom"
+                                            Click="ScrollToBottomButton_Click">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="BtnBorder"
+                                                        Width="40"
+                                                        Height="40"
+                                                        CornerRadius="20"
+                                                        Background="{DynamicResource Brush381019}"
+                                                        BorderBrush="{DynamicResource Brush65303D}"
+                                                        BorderThickness="1.2">
+                                                    <Path Data="M 0,0 L 6,6 L 12,0"
+                                                        Stroke="{DynamicResource BrushFFF5F6}"
+                                                        StrokeThickness="2"
+                                                        StrokeStartLineCap="Round"
+                                                        StrokeEndLineCap="Round"
+                                                        StrokeLineJoin="Round"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Margin="0,2,0,0"
+                                                        IsHitTestVisible="False"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource Brush591426}"/>
+                                                        <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushF04B70}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsPressed" Value="True">
+                                                        <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource Brush900D30}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
 
-                                <Border x:Name="ScrollToBottomBadge"
-                                        Background="{DynamicResource BrushF04B70}"
-                                        CornerRadius="9"
-                                        MinWidth="18"
-                                        Height="18"
-                                        Padding="5,0"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Top"
-                                        Margin="0,-6,-4,0"
-                                        Visibility="Collapsed"
-                                        IsHitTestVisible="False">
-                                    <TextBlock x:Name="ScrollToBottomBadgeText"
-                                            Foreground="{DynamicResource BrushFFF5F6}"
-                                            FontSize="10"
-                                            FontWeight="SemiBold"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"/>
-                                </Border>
-                            </Grid>
+                                    <Border x:Name="ScrollToBottomBadge"
+                                            Background="{DynamicResource BrushF04B70}"
+                                            CornerRadius="9"
+                                            MinWidth="18"
+                                            Height="18"
+                                            Padding="5,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,-6,-4,0"
+                                            Visibility="Collapsed"
+                                            IsHitTestVisible="False">
+                                        <TextBlock x:Name="ScrollToBottomBadgeText"
+                                                Foreground="White"
+                                                FontSize="10"
+                                                FontWeight="SemiBold"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+
 
                                 <Border Grid.Row="2"
                                         BorderBrush="{DynamicResource Brush65303D}"
@@ -1728,7 +2260,7 @@
                                                                FontSize="12"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource BrushF04B70}"/>
-                                                    <TextBlock x:Name="EditMessagePreview"
+                                                    <emoji:TextBlock x:Name="EditMessagePreview"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource BrushC6A4AD}"
                                                                TextTrimming="CharacterEllipsis"/>
@@ -1748,6 +2280,56 @@
                                                 </ui:Button>
                                             </Grid>
 
+                                        </Border>
+
+                                        <Border x:Name="ReplyMessageBanner"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,6"
+                                                Margin="0,0,0,8">
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <ui:SymbolIcon Grid.Column="0"
+                                                               Symbol="ArrowReply24"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,10,0"/>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="ReplyBannerTitle"
+                                                               Text="Replying"
+                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                   <emoji:TextBlock x:Name="ReplyBannerPreview"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               FontSize="12"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+
+                                                <ui:Button Grid.Column="2"
+                                                           Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="28"
+                                                           Height="28"
+                                                           Background="Transparent"
+                                                           ToolTip="Cancel reply"
+                                                           Click="CancelReply_Click">
+                                                    <ui:SymbolIcon Symbol="Dismiss24"
+                                                                   FontSize="14"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                </ui:Button>
+                                            </Grid>
                                         </Border>
 
                                         <Border x:Name="AttachmentBanner"
@@ -1825,12 +2407,43 @@
 
                                             </ui:Button>
 
-                                            <ui:TextBox x:Name="MessageInput"
-                                                        Grid.Column="1"
-                                                        Height="42"
-                                                        PlaceholderText="Write a message..."
-                                                        KeyDown="MessageInput_KeyDown"
-                                                        TextChanged="MessageInput_TextChanged"/>
+                                            <Border Grid.Column="1"
+                                                    MinHeight="42"
+                                                    MaxHeight="96"
+                                                    Background="{DynamicResource Brush381019}"
+                                                    BorderBrush="{DynamicResource Brush65303D}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8">
+                                                <Grid>
+                                                    <TextBlock x:Name="MessageInputPlaceholder"
+                                                               Text="Write a message..."
+                                                               FontSize="15"
+                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                               Opacity="0.7"
+                                                               VerticalAlignment="Center"
+                                                               Margin="12,0,10,0"
+                                                               IsHitTestVisible="False"/>
+
+                                                    <emoji:RichTextBox x:Name="MessageInput"
+                                                                       Background="Transparent"
+                                                                       BorderThickness="0"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       CaretBrush="{DynamicResource BrushFFF5F6}"
+                                                                       FontSize="15"
+                                                                       Padding="8,9,8,7"
+                                                                       AcceptsReturn="False"
+                                                                       VerticalScrollBarVisibility="Auto"
+                                                                       PreviewKeyDown="MessageInput_PreviewKeyDown"
+                                                                       PreviewTextInput="MessageInput_PreviewTextInput"
+                                                                       TextChanged="MessageInput_TextChanged">
+                                                        <emoji:RichTextBox.Resources>
+                                                            <Style TargetType="{x:Type Paragraph}">
+                                                                <Setter Property="Margin" Value="0"/>
+                                                            </Style>
+                                                        </emoji:RichTextBox.Resources>
+                                                    </emoji:RichTextBox>
+                                                </Grid>
+                                            </Border>
 
                                             <ui:Button Grid.Column="2"
                                                        Style="{StaticResource NavigationButtonStyle}"

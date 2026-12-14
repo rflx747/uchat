@@ -155,7 +155,7 @@ public partial class ChatWindow
                 break;
 
             case "Media":
-                _ = ShowSharedAttachmentsDialogAsync(selectedChat, true);
+                _ = ShowSharedMediaDialogAsync(selectedChat);
                 break;
 
             case "Files":
@@ -190,11 +190,534 @@ public partial class ChatWindow
                     m.EditedAtUtc?.ToLocalTime(),
                     m.AttachmentName,
                     m.AttachmentSize,
-                    m.IsMedia));
+                    m.IsMedia,
+                    m.ReplyToMessageId,
+                    m.ReplyToSender,
+                    m.ReplyToText,
+                    m.ForwardedFromSender,
+                    isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
+                    m.Reactions,
+                    me));
             }
+            RefreshDateSeparators(chat);
             chat.IsHistoryLoaded = true;
         }
     }
+    
+    private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapSource> _videoThumbCache = new();
+
+    private static bool IsVideoFile(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return false;
+
+        string ext = System.IO.Path.GetExtension(fileName).ToLowerInvariant();
+        return ext is ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm" or ".wmv" or ".m4v";
+    }
+
+    private async Task ShowSharedMediaDialogAsync(ChatEntry chat)
+    {
+        if (chat.ChatId is not int chatId)
+            return;
+
+        await EnsureChatHistoryLoadedAsync(chat);
+
+        var items = chat.Messages
+            .Where(m => m.HasAttachment && m.IsMedia)
+            .OrderByDescending(m => m.SentAt)
+            .ToList();
+
+        var imageItems = items
+            .Where(m => m.IsImageAttachment && m.MessageId > 0)
+            .ToList();
+
+        int photoCount = items.Count(m => m.IsImageAttachment);
+        int videoCount = items.Count(m => IsVideoFile(m.AttachmentName));
+        int otherCount = items.Count - photoCount - videoCount;
+
+        var countParts = new List<string>();
+        if (photoCount > 0)
+            countParts.Add(photoCount == 1 ? "1 photo" : $"{photoCount} photos");
+        if (videoCount > 0)
+            countParts.Add(videoCount == 1 ? "1 video" : $"{videoCount} videos");
+        if (otherCount > 0)
+            countParts.Add(otherCount == 1 ? "1 item" : $"{otherCount} items");
+
+        string subtitle = countParts.Count == 0
+            ? chat.Name
+            : $"{chat.Name} • {string.Join(", ", countParts)}";
+
+        var dialog = CreateChatDialog("Media", subtitle, out var panel);
+        dialog.Width = 540;
+        dialog.Height = 560;
+
+        bool isClosed = false;
+        dialog.Closed += (_, _) => isClosed = true;
+
+        if (items.Count == 0)
+        {
+            var empty = new TextBlock
+            {
+                Text = "No shared media yet.",
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                FontSize = 15,
+                Margin = new Thickness(0, 80, 0, 80)
+            };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+            panel.Children.Add(empty);
+        }
+        else
+        {
+            var gridPanel = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+
+            var scroll = new ScrollViewer
+            {
+                Height = 370,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = gridPanel
+            };
+
+            var pendingLoads = new List<(ChatMessageItem Message, System.Windows.Shapes.Rectangle Rect, FrameworkElement Placeholder, bool IsVideo)>();
+
+            foreach (var item in items)
+            {
+                bool isVideo = !item.IsImageAttachment && IsVideoFile(item.AttachmentName);
+
+                var tile = new Border
+                {
+                    Width = 148,
+                    Height = 148,
+                    Margin = new Thickness(4),
+                    CornerRadius = new CornerRadius(10),
+                    BorderThickness = new Thickness(1),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = $"{item.AttachmentName}\n{item.Sender} • {item.SentAt:dd.MM.yyyy HH:mm}"
+                };
+                tile.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+                tile.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+
+                tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BorderBrushProperty, "BrushF04B70");
+                tile.MouseLeave += (_, _) => tile.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+
+                var tileGrid = new Grid();
+
+                var dateBadge = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromArgb(165, 24, 3, 7)),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(6, 2, 6, 2),
+                    Margin = new Thickness(0, 0, 6, 6),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    IsHitTestVisible = false,
+                    Child = new TextBlock
+                    {
+                        Text = item.SentAt.ToString("dd.MM"),
+                        FontSize = 11,
+                        Foreground = Brushes.White
+                    }
+                };
+
+                if (item.IsImageAttachment)
+                {
+                    var previewRect = new System.Windows.Shapes.Rectangle
+                    {
+                        RadiusX = 9,
+                        RadiusY = 9,
+                        Visibility = Visibility.Collapsed
+                    };
+                    RenderOptions.SetBitmapScalingMode(previewRect, BitmapScalingMode.HighQuality);
+
+                    var placeholder = new StackPanel
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    var icon = new Wpf.Ui.Controls.SymbolIcon
+                    {
+                        Symbol = Wpf.Ui.Controls.SymbolRegular.Image24,
+                        FontSize = 26,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    };
+                    icon.SetResourceReference(Control.ForegroundProperty, "BrushC6A4AD");
+                    placeholder.Children.Add(icon);
+
+                    var existingBitmap = item.InlineImage
+                        ?? (_imageCache.TryGetValue(item.MessageId, out var cached) ? cached : null);
+
+                    if (existingBitmap != null)
+                    {
+                        previewRect.Fill = new ImageBrush(existingBitmap) { Stretch = Stretch.UniformToFill };
+                        previewRect.Visibility = Visibility.Visible;
+                        placeholder.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        pendingLoads.Add((item, previewRect, placeholder, false));
+                    }
+
+                    tileGrid.Children.Add(placeholder);
+                    tileGrid.Children.Add(previewRect);
+                    tileGrid.Children.Add(dateBadge);
+
+                    var targetItem = item;
+                    tile.MouseLeftButtonUp += async (_, e) =>
+                    {
+                        e.Handled = true;
+                        await ShowImagePreviewAsync(
+                            chatId,
+                            targetItem.MessageId,
+                            targetItem.AttachmentName ?? "image",
+                            imageItems,
+                            dialog);
+                    };
+                }
+                else if (isVideo)
+                {
+                    var previewRect = new System.Windows.Shapes.Rectangle
+                    {
+                        RadiusX = 9,
+                        RadiusY = 9,
+                        Visibility = Visibility.Collapsed
+                    };
+                    RenderOptions.SetBitmapScalingMode(previewRect, BitmapScalingMode.HighQuality);
+
+                    var placeholder = new TextBlock
+                    {
+                        Text = item.AttachmentName ?? "Video",
+                        FontSize = 11,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        Margin = new Thickness(8, 0, 8, 28)
+                    };
+                    placeholder.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+                    if (_videoThumbCache.TryGetValue(item.MessageId, out var cachedThumb))
+                    {
+                        previewRect.Fill = new ImageBrush(cachedThumb) { Stretch = Stretch.UniformToFill };
+                        previewRect.Visibility = Visibility.Visible;
+                        placeholder.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        pendingLoads.Add((item, previewRect, placeholder, true));
+                    }
+
+                    var playBadge = new Border
+                    {
+                        Width = 42,
+                        Height = 42,
+                        CornerRadius = new CornerRadius(21),
+                        Background = new SolidColorBrush(Color.FromArgb(175, 24, 3, 7)),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(190, 255, 245, 246)),
+                        BorderThickness = new Thickness(1.2),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        IsHitTestVisible = false,
+                        Child = new TextBlock
+                        {
+                            Text = "▶",
+                            FontSize = 15,
+                            Foreground = Brushes.White,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(3, 0, 0, 0)
+                        }
+                    };
+
+                    string extLabel = System.IO.Path.GetExtension(item.AttachmentName ?? "")
+                        .TrimStart('.')
+                        .ToUpperInvariant();
+                    if (string.IsNullOrEmpty(extLabel))
+                        extLabel = "VIDEO";
+
+                    var videoBadge = new Border
+                    {
+                        Background = new SolidColorBrush(Color.FromArgb(175, 24, 3, 7)),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(6, 2, 6, 2),
+                        Margin = new Thickness(6, 6, 0, 0),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        IsHitTestVisible = false,
+                        Child = new TextBlock
+                        {
+                            Text = extLabel,
+                            FontSize = 10,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = Brushes.White
+                        }
+                    };
+
+                    tileGrid.Children.Add(placeholder);
+                    tileGrid.Children.Add(previewRect);
+                    tileGrid.Children.Add(playBadge);
+                    tileGrid.Children.Add(videoBadge);
+                    tileGrid.Children.Add(dateBadge);
+
+                    var targetItem = item;
+                    tile.MouseLeftButtonUp += async (_, e) =>
+                    {
+                        e.Handled = true;
+                        string fileName = targetItem.AttachmentName ?? "video.mp4";
+                        string cachedPath = GetCachedDownloadPath(targetItem.MessageId, fileName);
+                        if (System.IO.File.Exists(cachedPath))
+                        {
+                            try
+                            {
+                                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                                {
+                                    FileName = cachedPath,
+                                    UseShellExecute = true
+                                });
+                                return;
+                            }
+                            catch
+                            {
+                            }
+                        }
+
+                        await OpenAttachmentAsync(chatId, targetItem.MessageId, fileName);
+                    };
+                }
+                else
+                {
+                    var fallback = new StackPanel
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(10)
+                    };
+                    var icon = new Wpf.Ui.Controls.SymbolIcon
+                    {
+                        Symbol = Wpf.Ui.Controls.SymbolRegular.Document24,
+                        FontSize = 28,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    };
+                    icon.SetResourceReference(Control.ForegroundProperty, "BrushF04B70");
+
+                    var name = new TextBlock
+                    {
+                        Text = item.AttachmentName ?? "File",
+                        FontSize = 12,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 8, 0, 0)
+                    };
+                    name.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+                    fallback.Children.Add(icon);
+                    fallback.Children.Add(name);
+                    tileGrid.Children.Add(fallback);
+                    tileGrid.Children.Add(dateBadge);
+
+                    var targetItem = item;
+                    tile.MouseLeftButtonUp += async (_, e) =>
+                    {
+                        e.Handled = true;
+                        await OpenAttachmentAsync(chatId, targetItem.MessageId, targetItem.AttachmentName ?? "file");
+                    };
+                }
+
+                tile.Child = tileGrid;
+                gridPanel.Children.Add(tile);
+            }
+
+            panel.Children.Add(scroll);
+
+            if (pendingLoads.Count > 0)
+            {
+                dialog.Loaded += async (_, _) =>
+                {
+                    using var gate = new System.Threading.SemaphoreSlim(4);
+                    var tasks = pendingLoads.Select(async entry =>
+                    {
+                        await gate.WaitAsync();
+                        try
+                        {
+                            if (isClosed)
+                                return;
+
+                            System.Windows.Media.Imaging.BitmapSource? bitmap = entry.IsVideo
+                                ? await LoadOrDownloadVideoThumbnailAsync(chatId, entry.Message.MessageId, entry.Message.AttachmentName ?? "video.mp4")
+                                : await LoadOrDownloadImageAsync(chatId, entry.Message.MessageId);
+
+                            if (isClosed || bitmap == null)
+                                return;
+
+                            if (!entry.IsVideo && bitmap is System.Windows.Media.Imaging.BitmapImage bmp && !entry.Message.HasInlineImage)
+                            {
+                                entry.Message.InlineImage = bmp;
+                                entry.Message.InlineImageFailed = false;
+                            }
+
+                            entry.Rect.Fill = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
+                            entry.Rect.Visibility = Visibility.Visible;
+                            entry.Placeholder.Visibility = Visibility.Collapsed;
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+                    });
+
+                    await Task.WhenAll(tasks);
+                };
+            }
+        }
+
+        var footer = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+
+        var closeBtn = CreateDialogButton("Close", true);
+        closeBtn.IsCancel = true;
+        footer.Children.Add(closeBtn);
+        panel.Children.Add(footer);
+
+        dialog.ShowDialog();
+    }
+
+    private static string GetCachedDownloadPath(int messageId, string fileName)
+    {
+        string downloadsDir = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Lumio",
+            "Downloads");
+        System.IO.Directory.CreateDirectory(downloadsDir);
+
+        string safeName = System.IO.Path.GetFileName(fileName);
+        return System.IO.Path.Combine(downloadsDir, $"{messageId}_{safeName}");
+    }
+
+    private async Task<System.Windows.Media.Imaging.BitmapSource?> LoadOrDownloadVideoThumbnailAsync(
+        int chatId,
+        int messageId,
+        string fileName)
+    {
+        if (_videoThumbCache.TryGetValue(messageId, out var cached))
+            return cached;
+
+        string targetPath = GetCachedDownloadPath(messageId, fileName);
+
+        if (!System.IO.File.Exists(targetPath))
+        {
+            var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+            if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+                return null;
+
+            try
+            {
+                byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                targetPath = GetCachedDownloadPath(messageId, res.FileName ?? fileName);
+                await System.IO.File.WriteAllBytesAsync(targetPath, bytes);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        var thumb = await ExtractVideoThumbnailAsync(targetPath);
+        if (thumb != null)
+            _videoThumbCache[messageId] = thumb;
+
+        return thumb;
+    }
+
+    private static Task<System.Windows.Media.Imaging.BitmapSource?> ExtractVideoThumbnailAsync(string filePath)
+    {
+        var tcs = new TaskCompletionSource<System.Windows.Media.Imaging.BitmapSource?>();
+        var thread = new System.Threading.Thread(() =>
+        {
+            IShellItemImageFactory? factory = null;
+            try
+            {
+                Guid iid = new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+                int hr = SHCreateItemFromParsingName(filePath, IntPtr.Zero, ref iid, out factory);
+                if (hr != 0 || factory == null)
+                {
+                    tcs.TrySetResult(null);
+                    return;
+                }
+
+                hr = factory.GetImage(new NativeSize { Width = 320, Height = 320 }, 0x09, out IntPtr hBitmap);
+                if (hr != 0 || hBitmap == IntPtr.Zero)
+                {
+                    tcs.TrySetResult(null);
+                    return;
+                }
+
+                try
+                {
+                    var source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                        hBitmap,
+                        IntPtr.Zero,
+                        Int32Rect.Empty,
+                        System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    source.Freeze();
+                    tcs.TrySetResult(source);
+                }
+                finally
+                {
+                    DeleteObject(hBitmap);
+                }
+            }
+            catch
+            {
+                tcs.TrySetResult(null);
+            }
+            finally
+            {
+                if (factory != null)
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(factory);
+            }
+        })
+        {
+            IsBackground = true
+        };
+
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+        thread.Start();
+        return tcs.Task;
+    }
+
+    [System.Runtime.InteropServices.ComImport]
+    [System.Runtime.InteropServices.Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemImageFactory
+    {
+        [System.Runtime.InteropServices.PreserveSig]
+        int GetImage(NativeSize size, int flags, out IntPtr phbm);
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativeSize
+    {
+        public int Width;
+        public int Height;
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = true)]
+    private static extern int SHCreateItemFromParsingName(
+        string pszPath,
+        IntPtr pbc,
+        ref Guid riid,
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Interface)] out IShellItemImageFactory? ppv);
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr hObject);
 
     private async Task ShowSharedAttachmentsDialogAsync(ChatEntry chat, bool mediaOnly)
     {
@@ -1740,20 +2263,224 @@ public partial class ChatWindow
         return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
     }
 
-    private async Task ShowImagePreviewAsync(int chatId, int messageId, string fileName)
+   private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
+
+    private static string GetImageDiskCachePath(int messageId)
     {
+        string dir = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Lumio",
+            "ImageCache");
+        System.IO.Directory.CreateDirectory(dir);
+        return System.IO.Path.Combine(dir, $"{messageId}.cache");
+    }
+
+    private static System.Windows.Media.Imaging.BitmapImage DecodeFrozenBitmap(byte[] bytes)
+    {
+        using var ms = new System.IO.MemoryStream(bytes);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = ms;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private async Task<System.Windows.Media.Imaging.BitmapImage?> LoadOrDownloadImageAsync(int chatId, int messageId)
+    {
+        string cachePath = GetImageDiskCachePath(messageId);
+        System.Windows.Media.Imaging.BitmapImage? bitmap = null;
+
+        if (System.IO.File.Exists(cachePath))
+        {
+            bitmap = await Task.Run(() =>
+            {
+                try
+                {
+                    byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
+                    return DecodeFrozenBitmap(diskBytes);
+                }
+                catch
+                {
+                    return null;
+                }
+            });
+        }
+
+        if (bitmap == null)
+        {
+            var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
+            if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+                return null;
+
+            bitmap = await Task.Run(() =>
+            {
+                byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                try
+                {
+                    System.IO.File.WriteAllBytes(cachePath, bytes);
+                }
+                catch
+                {
+                }
+
+                return DecodeFrozenBitmap(bytes);
+            });
+        }
+
+        if (bitmap != null)
+            CacheImage(messageId, bitmap);
+
+        return bitmap;
+    }
+
+    private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapSource?>> _loadingVideoThumbTasks = new();
+
+    private async Task EnsureInlineImageLoadedAsync(ChatMessageItem message)
+    {
+        if (message.IsVideoAttachment)
+        {
+            await EnsureInlineVideoThumbnailLoadedAsync(message);
+            return;
+        }
+
+        if (!message.IsImageAttachment || message.MessageId <= 0 || message.HasInlineImage)
+            return;
+
+        if (_imageCache.TryGetValue(message.MessageId, out var cached))
+        {
+            message.InlineImage = cached;
+            message.InlineImageFailed = false;
+            return;
+        }
+
+        if (selectedChat?.ChatId is not int chatId)
+            return;
+
+        message.IsImageLoading = true;
+        message.InlineImageFailed = false;
+
+        if (!_loadingInlineImageTasks.TryGetValue(message.MessageId, out var loadTask))
+        {
+            loadTask = LoadOrDownloadImageAsync(chatId, message.MessageId);
+            _loadingInlineImageTasks[message.MessageId] = loadTask;
+        }
+
+        try
+        {
+            var bitmap = await loadTask;
+            if (bitmap == null)
+            {
+                message.InlineImageFailed = true;
+                return;
+            }
+
+            message.InlineImage = bitmap;
+            message.InlineImageFailed = false;
+
+            if (_isUserNearBottom && selectedChat?.ChatId == chatId)
+                ScrollMessagesToEnd();
+        }
+        catch
+        {
+            message.InlineImageFailed = true;
+        }
+        finally
+        {
+            message.IsImageLoading = false;
+            if (_loadingInlineImageTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
+                _loadingInlineImageTasks.Remove(message.MessageId);
+        }
+    }
+
+    private async Task EnsureInlineVideoThumbnailLoadedAsync(ChatMessageItem message)
+    {
+        if (!message.IsVideoAttachment || message.MessageId <= 0 || message.HasInlineImage)
+            return;
+
+        if (_videoThumbCache.TryGetValue(message.MessageId, out var cached))
+        {
+            message.InlineImage = cached;
+            message.InlineImageFailed = false;
+            return;
+        }
+
+        if (selectedChat?.ChatId is not int chatId)
+            return;
+
+        message.IsImageLoading = true;
+        message.InlineImageFailed = false;
+
+        if (!_loadingVideoThumbTasks.TryGetValue(message.MessageId, out var loadTask))
+        {
+            loadTask = LoadOrDownloadVideoThumbnailAsync(chatId, message.MessageId, message.AttachmentName ?? "video.mp4");
+            _loadingVideoThumbTasks[message.MessageId] = loadTask;
+        }
+
+        try
+        {
+            var thumb = await loadTask;
+            if (thumb == null)
+            {
+                message.InlineImageFailed = true;
+                return;
+            }
+
+            message.InlineImage = thumb;
+            message.InlineImageFailed = false;
+
+            if (_isUserNearBottom && selectedChat?.ChatId == chatId)
+                ScrollMessagesToEnd();
+        }
+        catch
+        {
+            message.InlineImageFailed = true;
+        }
+        finally
+        {
+            message.IsImageLoading = false;
+            if (_loadingVideoThumbTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
+                _loadingVideoThumbTasks.Remove(message.MessageId);
+        }
+    }
+
+    private async Task ShowImagePreviewAsync(
+        int chatId,
+        int messageId,
+        string fileName,
+        IReadOnlyList<ChatMessageItem>? galleryItems = null,
+        Window? ownerWindow = null)
+    {
+        var host = Content as FrameworkElement ?? this;
+        var topLeftPx = host.PointToScreen(new System.Windows.Point(0, 0));
+        var source = PresentationSource.FromVisual(this);
+        var transform = source?.CompositionTarget?.TransformFromDevice ?? System.Windows.Media.Matrix.Identity;
+        var topLeft = transform.Transform(topLeftPx);
+
+        var gallery = galleryItems != null
+            ? galleryItems.ToList()
+            : selectedChat?.Messages
+                .Where(m => m.IsImageAttachment && m.MessageId > 0)
+                .ToList() ?? new List<ChatMessageItem>();
+
+        int currentIndex = gallery.FindIndex(m => m.MessageId == messageId);
+        int currentMessageId = messageId;
+        string currentFileName = fileName;
+
         var overlay = new Window
         {
-            Owner = this,
+            Owner = ownerWindow ?? this,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.Manual,
             AllowsTransparency = true,
             Background = DialogBrush("Brush26060D", "#26060D"),
             ShowInTaskbar = false,
-            Left = Left,
-            Top = Top,
-            Width = ActualWidth,
-            Height = ActualHeight
+            Left = topLeft.X,
+            Top = topLeft.Y,
+            Width = host.ActualWidth,
+            Height = host.ActualHeight
         };
 
         var root = new Grid
@@ -1764,12 +2491,6 @@ public partial class ChatWindow
         root.MouseLeftButtonDown += (_, e) =>
         {
             if (ReferenceEquals(e.OriginalSource, root))
-                overlay.Close();
-        };
-
-        overlay.KeyDown += (_, e) =>
-        {
-            if (e.Key == System.Windows.Input.Key.Escape)
                 overlay.Close();
         };
 
@@ -1784,16 +2505,28 @@ public partial class ChatWindow
         topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+
         var titleText = new TextBlock
         {
             Text = fileName,
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
-            VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        Grid.SetColumn(titleText, 0);
+
+        var subtitleText = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = DialogBrush("BrushC6A4AD", "#C6A4AD"),
+            Margin = new Thickness(0, 2, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+
+        titleStack.Children.Add(titleText);
+        titleStack.Children.Add(subtitleText);
+        Grid.SetColumn(titleStack, 0);
 
         var actions = new StackPanel
         {
@@ -1809,7 +2542,7 @@ public partial class ChatWindow
             saveBtn.IsEnabled = false;
             try
             {
-                await SaveAttachmentAsync(chatId, messageId, fileName);
+                await SaveAttachmentAsync(chatId, currentMessageId, currentFileName);
             }
             finally
             {
@@ -1826,7 +2559,7 @@ public partial class ChatWindow
         actions.Children.Add(closeBtn);
         Grid.SetColumn(actions, 1);
 
-        topGrid.Children.Add(titleText);
+        topGrid.Children.Add(titleStack);
         topGrid.Children.Add(actions);
         topBar.Child = topGrid;
 
@@ -1844,26 +2577,74 @@ public partial class ChatWindow
             Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(40, 75, 40, 30),
+            Margin = new Thickness(80, 75, 80, 30),
             Visibility = Visibility.Collapsed
         };
 
         RenderOptions.SetBitmapScalingMode(imageControl, BitmapScalingMode.HighQuality);
 
+        Button CreateSideNavButton(string symbol, HorizontalAlignment align, string tooltip)
+        {
+            var btn = new Button
+            {
+                Content = symbol,
+                Width = 46,
+                Height = 68,
+                FontSize = 26,
+                Padding = new Thickness(0, 0, 0, 4),
+                HorizontalAlignment = align,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(16, 0, 16, 0),
+                Background = new SolidColorBrush(Color.FromArgb(140, 56, 16, 25)),
+                Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
+                BorderBrush = DialogBrush("Brush65303D", "#65303D"),
+                BorderThickness = new Thickness(1),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = tooltip,
+                Focusable = false,
+                Visibility = gallery.Count > 1 && currentIndex >= 0
+                    ? Visibility.Visible
+                    : Visibility.Collapsed
+            };
+            return btn;
+        }
+
+        var prevBtn = CreateSideNavButton("‹", HorizontalAlignment.Left, "Previous photo (←)");
+        var nextBtn = CreateSideNavButton("›", HorizontalAlignment.Right, "Next photo (→)");
+
         root.Children.Add(imageControl);
         root.Children.Add(statusText);
+        root.Children.Add(prevBtn);
+        root.Children.Add(nextBtn);
         root.Children.Add(topBar);
         overlay.Content = root;
 
         bool isClosed = false;
+        int loadVersion = 0;
         overlay.Closed += (_, _) => isClosed = true;
 
-        overlay.Loaded += async (_, _) =>
+        async Task LoadCurrentPhotoAsync()
         {
-            if (isClosed)
-                return;
+            int myVersion = ++loadVersion;
 
-            if (_imageCache.TryGetValue(messageId, out var cached))
+            if (currentIndex >= 0 && currentIndex < gallery.Count)
+            {
+                var item = gallery[currentIndex];
+                currentMessageId = item.MessageId;
+                currentFileName = item.AttachmentName ?? "image";
+                titleText.Text = gallery.Count > 1
+                    ? $"{currentIndex + 1} / {gallery.Count}  •  {currentFileName}"
+                    : currentFileName;
+                subtitleText.Text = $"{item.Sender} • {item.SentAt:dd.MM.yyyy HH:mm}";
+                subtitleText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                titleText.Text = currentFileName;
+                subtitleText.Visibility = Visibility.Collapsed;
+            }
+
+            if (_imageCache.TryGetValue(currentMessageId, out var cached))
             {
                 imageControl.Source = cached;
                 statusText.Visibility = Visibility.Collapsed;
@@ -1871,42 +2652,67 @@ public partial class ChatWindow
                 return;
             }
 
-            var res = await UchatClientService.Instance.DownloadFileAsync(chatId, messageId);
-            if (isClosed)
+            imageControl.Visibility = Visibility.Collapsed;
+            statusText.Text = "Loading image...";
+            statusText.Visibility = Visibility.Visible;
+
+            var bitmap = await LoadOrDownloadImageAsync(chatId, currentMessageId);
+            if (isClosed || myVersion != loadVersion)
                 return;
 
-            if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
+            if (bitmap == null)
             {
-                statusText.Text = res.Error ?? "Failed to load image.";
+                statusText.Text = "Failed to load image.";
                 return;
             }
 
-            try
+            var inlineMsg = selectedChat?.Messages.FirstOrDefault(m => m.MessageId == currentMessageId);
+            if (inlineMsg != null && !inlineMsg.HasInlineImage)
             {
-                byte[] bytes = Convert.FromBase64String(res.Base64Data);
-                using var ms = new System.IO.MemoryStream(bytes);
-
-                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = ms;
-                bitmap.EndInit();
-                bitmap.Freeze();
-
-                CacheImage(messageId, bitmap);
-
-                if (isClosed)
-                    return;
-
-                imageControl.Source = bitmap;
-                statusText.Visibility = Visibility.Collapsed;
-                imageControl.Visibility = Visibility.Visible;
+                inlineMsg.InlineImage = bitmap;
+                inlineMsg.InlineImageFailed = false;
             }
-            catch (Exception ex)
+
+            imageControl.Source = bitmap;
+            statusText.Visibility = Visibility.Collapsed;
+            imageControl.Visibility = Visibility.Visible;
+        }
+
+        void StepPhoto(int delta)
+        {
+            if (gallery.Count <= 1 || currentIndex < 0)
+                return;
+
+            currentIndex = (currentIndex + delta + gallery.Count) % gallery.Count;
+            _ = LoadCurrentPhotoAsync();
+        }
+
+        prevBtn.Click += (_, _) => StepPhoto(-1);
+        nextBtn.Click += (_, _) => StepPhoto(1);
+
+        overlay.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape)
             {
-                if (!isClosed)
-                    statusText.Text = $"Invalid image data: {ex.Message}";
+                e.Handled = true;
+                overlay.Close();
             }
+            else if (e.Key == System.Windows.Input.Key.Left)
+            {
+                e.Handled = true;
+                StepPhoto(-1);
+            }
+            else if (e.Key == System.Windows.Input.Key.Right)
+            {
+                e.Handled = true;
+                StepPhoto(1);
+            }
+        };
+
+        overlay.Loaded += async (_, _) =>
+        {
+            if (!isClosed)
+                await LoadCurrentPhotoAsync();
         };
 
         overlay.ShowDialog();
@@ -1966,5 +2772,205 @@ public partial class ChatWindow
         };
 
         toast.Show();
-    }    
+    }
+
+    private async Task ShowForwardMessageDialogAsync(ChatMessageItem message)
+    {
+        if (selectedChat?.ChatId is not int sourceChatId)
+            return;
+
+        var targets = chats.Where(c => c.ChatId.HasValue).ToList();
+        if (targets.Count == 0)
+        {
+            ShowCompactToast("No chats available to forward to.");
+            return;
+        }
+
+        string preview = BuildClientMessagePreview(message.Text, message.AttachmentName, message.IsMedia);
+        var dialog = CreateChatDialog("Forward message", preview, out var panel);
+        dialog.Width = 420;
+        dialog.Height = 440;
+
+        var list = new ListBox
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            MaxHeight = 260
+        };
+
+        ChatEntry? chosenChat = null;
+
+        foreach (var target in targets)
+        {
+            var row = new Border
+            {
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 0, 6),
+                CornerRadius = new CornerRadius(8),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            row.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+
+            var rowStack = new StackPanel();
+            var nameText = new TextBlock
+            {
+                Text = target.Name,
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            nameText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+            var typeText = new TextBlock
+            {
+                Text = target.Type,
+                FontSize = 11,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            typeText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+            rowStack.Children.Add(nameText);
+            rowStack.Children.Add(typeText);
+            row.Child = rowStack;
+
+            var item = new ListBoxItem
+            {
+                Content = row,
+                Tag = target,
+                Padding = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            item.MouseLeftButtonUp += (_, _) =>
+            {
+                chosenChat = target;
+                dialog.DialogResult = true;
+                dialog.Close();
+            };
+
+            list.Items.Add(item);
+        }
+
+        panel.Children.Add(list);
+
+        var cancelBtn = CreateDialogButton("Cancel", false);
+        cancelBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        cancelBtn.Margin = new Thickness(0, 12, 0, 0);
+        cancelBtn.Click += (_, _) => dialog.Close();
+        panel.Children.Add(cancelBtn);
+
+        if (dialog.ShowDialog() != true || chosenChat?.ChatId is not int targetChatId)
+            return;
+
+        var res = await UchatClientService.Instance.ForwardMessageAsync(sourceChatId, message.MessageId, targetChatId);
+        if (!res.Success)
+        {
+            ShowError(res.Error ?? "Failed to forward message.");
+            return;
+        }
+
+        ShowCompactToast($"Forwarded to {chosenChat.Name}");
+    }
+
+
+    private async Task ShowPinnedMessagesDialogAsync()
+    {
+        if (selectedChat?.ChatId is not int chatId || selectedChat.PinnedMessages.Count == 0)
+            return;
+
+        var dialog = CreateChatDialog(
+            $"Pinned messages ({selectedChat.PinnedMessages.Count})",
+            "Click a message to jump to it",
+            out var panel);
+        dialog.Width = 440;
+        dialog.Height = 450;
+
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MaxHeight = 280
+        };
+        var itemsStack = new StackPanel();
+        scroll.Content = itemsStack;
+
+        int? jumpToMessageId = null;
+
+        foreach (var pin in selectedChat.PinnedMessages.ToList())
+        {
+            var card = new Border
+            {
+                Padding = new Thickness(12, 9, 10, 9),
+                Margin = new Thickness(0, 0, 0, 8),
+                CornerRadius = new CornerRadius(8)
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var textStack = new StackPanel { Cursor = System.Windows.Input.Cursors.Hand };
+            var senderTb = new TextBlock
+            {
+                Text = pin.Sender,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold
+            };
+            senderTb.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
+
+            var previewTb = new TextBlock
+            {
+                Text = pin.Preview,
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            previewTb.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+            textStack.Children.Add(senderTb);
+            textStack.Children.Add(previewTb);
+            textStack.MouseLeftButtonUp += (_, _) =>
+            {
+                jumpToMessageId = pin.MessageId;
+                dialog.DialogResult = true;
+                dialog.Close();
+            };
+
+            var unpinBtn = CreateDialogButton("Unpin", false);
+            unpinBtn.Padding = new Thickness(10, 4, 10, 4);
+            unpinBtn.Margin = new Thickness(10, 0, 0, 0);
+            unpinBtn.VerticalAlignment = VerticalAlignment.Center;
+            unpinBtn.Click += async (_, _) =>
+            {
+                var res = await UchatClientService.Instance.PinMessageAsync(chatId, pin.MessageId, false);
+                if (!res.Success)
+                {
+                    ShowError(res.Error ?? "Failed to unpin message.");
+                    return;
+                }
+
+                itemsStack.Children.Remove(card);
+                if (itemsStack.Children.Count == 0)
+                    dialog.Close();
+            };
+
+            Grid.SetColumn(textStack, 0);
+            Grid.SetColumn(unpinBtn, 1);
+            grid.Children.Add(textStack);
+            grid.Children.Add(unpinBtn);
+            card.Child = grid;
+            itemsStack.Children.Add(card);
+        }
+
+        panel.Children.Add(scroll);
+
+        var closeBtn = CreateDialogButton("Close", false);
+        closeBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        closeBtn.Margin = new Thickness(0, 12, 0, 0);
+        closeBtn.Click += (_, _) => dialog.Close();
+        panel.Children.Add(closeBtn);
+
+        if (dialog.ShowDialog() == true && jumpToMessageId is int targetId)
+            await ScrollToMessageAsync(targetId);
+    }
+
 }
