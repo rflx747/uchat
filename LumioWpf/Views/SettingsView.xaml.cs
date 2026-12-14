@@ -24,6 +24,8 @@ public partial class SettingsView : UserControl
         KeepCalendar.IsChecked = preferences.KeepCalendar;
         KeepTasks.IsChecked = preferences.KeepTasks;
 
+        UpdateStudyControls();
+
         Loaded += (_, _) => RefreshThemeCards();
 
         LayoutUpdated += (_, _) =>
@@ -46,6 +48,8 @@ public partial class SettingsView : UserControl
             preferences.MutePersonal = MutePersonal.IsChecked == true;
             preferences.KeepCalendar = KeepCalendar.IsChecked == true;
             preferences.KeepTasks = KeepTasks.IsChecked == true;
+
+            UpdateStudyControls();
 
             preferences.Save();
         }
@@ -106,7 +110,7 @@ public partial class SettingsView : UserControl
             !light ? "Brush900D30" : "Brush65303D");
     }
 
-private void RefreshIndicator()
+    private void RefreshIndicator()
     {
         if (Window.GetWindow(this) is ChatWindow window)
             window.RefreshThemeIndicator();
@@ -135,5 +139,13 @@ private void RefreshIndicator()
         };
 
         window.ShowDialog();
+    }
+
+    private void UpdateStudyControls()
+    {
+        bool enabled = StudyMode.IsChecked == true;
+        MutePersonal.IsEnabled = enabled;
+        KeepCalendar.IsEnabled = enabled;
+        KeepTasks.IsEnabled = enabled;
     }
 }

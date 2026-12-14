@@ -30,6 +30,12 @@ public sealed class ReminderService : IDisposable
     private bool tasksLoaded;
     private bool busy;
 
+    private static bool AllowEventReminders(LocalSettings s) =>
+        s.Events && (!s.Study || s.KeepCalendar);
+
+    private static bool AllowTaskReminders(LocalSettings s) =>
+        s.Tasks && (!s.Study || s.KeepTasks);
+
     public event Action<string>? SectionAttention;
 
     public ReminderService(Func<Window?> ownerProvider)
@@ -58,12 +64,13 @@ public sealed class ReminderService : IDisposable
             if (DateTime.UtcNow - lastRefreshUtc >= RefreshInterval)
                 await RefreshAsync();
 
+            var settings = LocalSettings.Current;
             var messages = new List<(string Title, string Text)>();
 
-            if (CollectEventReminders(messages))
+            if (AllowEventReminders(settings) && CollectEventReminders(messages))
                 SectionAttention?.Invoke("Schedule");
 
-            if (CollectTaskReminders(messages))
+            if (AllowTaskReminders(settings) && CollectTaskReminders(messages))
                 SectionAttention?.Invoke("Tasks");
 
             if (messages.Count > 0)
@@ -80,6 +87,7 @@ public sealed class ReminderService : IDisposable
         var client = UchatClientService.Instance;
         var today = DateTime.Today;
         bool ok = true;
+        var settings = LocalSettings.Current;
 
         var eventsRes = await client.GetEventsAsync(ToUtc(today), ToUtc(today.AddDays(7)));
         if (eventsRes.Success && eventsRes.Events is { } eventList)
@@ -90,7 +98,7 @@ public sealed class ReminderService : IDisposable
             foreach (var e in eventList)
                 knownEventIds.Add(e.Id);
 
-            if (eventsLoaded && hasNew)
+            if (eventsLoaded && hasNew && AllowEventReminders(settings))
                 SectionAttention?.Invoke("Schedule");
 
             eventsLoaded = true;
@@ -111,7 +119,7 @@ public sealed class ReminderService : IDisposable
             foreach (var t in taskList)
                 knownTaskIds.Add(t.Id);
 
-            if (tasksLoaded && fresh.Count > 0)
+            if (tasksLoaded && fresh.Count > 0 && AllowTaskReminders(settings))
             {
                 SectionAttention?.Invoke("Tasks");
 
@@ -210,40 +218,56 @@ public sealed class ReminderService : IDisposable
 
     public static async Task ShowAllAsync(Window? owner)
     {
+        var settings = LocalSettings.Current;
+        bool allowEvents = AllowEventReminders(settings);
+        bool allowTasks = AllowTaskReminders(settings);
+
+        if (!allowEvents && !allowTasks)
+        {
+            ShowToast(owner, "Reminders", "All reminders are turned off");
+            return;
+        }
+
         var client = UchatClientService.Instance;
         var today = DateTime.Today;
         var now = DateTime.Now;
         var lines = new List<string>();
 
-        var eventsRes = await client.GetEventsAsync(ToUtc(today), ToUtc(today.AddDays(7)));
-        if (eventsRes.Success && eventsRes.Events is { } eventList)
+        if (allowEvents)
         {
-            foreach (var ev in eventList.OrderBy(e => e.StartUtc))
+            var eventsRes = await client.GetEventsAsync(ToUtc(today), ToUtc(today.AddDays(7)));
+            if (eventsRes.Success && eventsRes.Events is { } eventList)
             {
-                var start = ev.StartUtc.ToLocalTime();
-                var end = ev.EndUtc.ToLocalTime();
+                foreach (var ev in eventList.OrderBy(e => e.StartUtc))
+                {
+                    var start = ev.StartUtc.ToLocalTime();
+                    var end = ev.EndUtc.ToLocalTime();
 
-                if (end <= now)
-                    continue;
+                    if (end <= now)
+                        continue;
 
-                string when = start.Date == today ? $"{start:HH:mm}" : $"{start:dd.MM HH:mm}";
-                lines.Add(start <= now
-                    ? $"{Label(ev)} has started"
-                    : $"{Label(ev)} starts at {when}");
+                    string when = start.Date == today ? $"{start:HH:mm}" : $"{start:dd.MM HH:mm}";
+                    lines.Add(start <= now
+                        ? $"{Label(ev)} has started"
+                        : $"{Label(ev)} starts at {when}");
+                }
             }
         }
 
-        var tasksRes = await client.GetTasksAsync();
-        if (tasksRes.Success && tasksRes.Tasks is { } taskList)
+        if (allowTasks)
         {
-            foreach (var task in taskList.OrderBy(t => t.DueDate))
+            var tasksRes = await client.GetTasksAsync();
+            if (tasksRes.Success && tasksRes.Tasks is { } taskList)
             {
-                if (task.Submitted || task.DueDate.Date < today || task.DueDate.Date > today.AddDays(7))
-                    continue;
+                foreach (var task in taskList.OrderBy(t => t.DueDate))
+                {
+                    if (task.Submitted || task.DueDate.Date < today || task.DueDate.Date > today.AddDays(7))
+                        continue;
 
-                string subject = string.IsNullOrWhiteSpace(task.Subject) ? "" : $" ({task.Subject})";
-                string due = task.DueDate.Date == today ? "Task due today" : $"Task due {task.DueDate:dd.MM}";
-                lines.Add($"{due}: \"{task.Title}\"{subject}");
+                    string subject = string.IsNullOrWhiteSpace(task.Subject) ? "" : $" ({task.Subject})";
+                    string due = task.DueDate.Date == today ? "Task due today" : $"Task due {task.DueDate:dd.MM}";
+                    lines.Add($"{due}: \"{task.Title}\"{subject}");
+                }
             }
         }
 
