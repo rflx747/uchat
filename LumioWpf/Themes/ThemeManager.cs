@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Windows;
 using System.Windows.Media;
@@ -70,7 +70,7 @@ public static class ThemeManager
 
     public static void PreviewCustom(Color color, bool light)
     {
-        ApplyCore(light, color);
+        ApplyCore(light, color, isPreview: true);
     }
 
     public static void SaveCurrent()
@@ -107,13 +107,16 @@ public static class ThemeManager
         return false;
     }
 
-    private static void ApplyCore(bool light, Color? customColor)
+    private static void ApplyCore(bool light, Color? customColor, bool isPreview = false)
     {
         var theme = light
             ? ApplicationTheme.Light
             : ApplicationTheme.Dark;
 
-        if (activeDictionary == null || IsLight != light)
+        if (!isPreview && activeDictionary != null && IsLight == light)
+            ApplicationThemeManager.Apply(light ? ApplicationTheme.Dark : ApplicationTheme.Light);
+
+        if (activeDictionary == null || IsLight != light || !isPreview)
             ApplicationThemeManager.Apply(theme);
 
         var file = light
@@ -151,12 +154,28 @@ public static class ThemeManager
         activeDictionary = dictionary;
 
         Color accent;
-        if (customColor.HasValue && dictionary["Color900D30"] is Color recoloredAccent)
-            accent = recoloredAccent;
+        if (customColor.HasValue && dictionary["Color900D30"] is Color recoloredColor)
+            accent = recoloredColor;
+        else if (customColor.HasValue && dictionary["Brush900D30"] is SolidColorBrush recoloredBrush)
+            accent = recoloredBrush.Color;
+        else if (customColor is Color fallbackCustom)
+            accent = fallbackCustom;
         else
             accent = light ? Color.FromRgb(71, 125, 191) : Color.FromRgb(144, 13, 48);
 
         ApplicationAccentColorManager.Apply(accent, theme);
+
+        var focusBrush = new SolidColorBrush(accent);
+        focusBrush.Freeze();
+
+        var appRes = Application.Current.Resources;
+        appRes["AccentFillColorDefaultBrush"] = focusBrush;
+        appRes["SystemAccentColorPrimaryBrush"] = focusBrush;
+        appRes["SystemAccentColorSecondaryBrush"] = focusBrush;
+        appRes["SystemAccentColorTertiaryBrush"] = focusBrush;
+        appRes["TextControlElevationBorderFocusedBrush"] = focusBrush;
+        appRes["TextControlBorderBrushFocused"] = focusBrush;
+
 
         IsLight = light;
         IsCustom = customColor.HasValue;

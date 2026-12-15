@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 
 namespace LumioWpf.Services;
 
@@ -56,6 +57,16 @@ public sealed class LocalSettings
     public bool UseCustomTheme { get; set; }
     public string? CustomDarkColor { get; set; }
     public string? CustomLightColor { get; set; }
+    
+    public static event Action? WallpaperChanged;
+    public static void NotifyWallpaperChanged() => WallpaperChanged?.Invoke();
+
+    [JsonIgnore]
+    public string? UserDirectory =>
+        string.IsNullOrEmpty(filePath) ? null : Path.GetDirectoryName(filePath);
+
+    public string? ChatWallpaperPath { get; set; }
+    public double ChatWallpaperDimming { get; set; } = 0.35;
 
     public bool Messages { get; set; } = true;
     public bool Groups { get; set; } = true;

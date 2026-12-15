@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -11,7 +12,24 @@ namespace LumioWpf.Views;
 
 public static class LumioToast
 {
-    private static readonly List<Window> open = new();
+    private const int MaxVisibleToasts = 3;
+
+    private sealed class ToastEntry(
+        Window window,
+        string baseTitle,
+        TextBlock heading,
+        TextBlock description,
+        DispatcherTimer timer)
+    {
+        public Window Window { get; } = window;
+        public string BaseTitle { get; } = baseTitle;
+        public TextBlock Heading { get; } = heading;
+        public TextBlock Description { get; } = description;
+        public DispatcherTimer Timer { get; } = timer;
+        public int Count { get; set; } = 1;
+    }
+
+    private static readonly List<ToastEntry> open = new();
     private static Window? trackedOwner;
 
     public static void Show(Window? owner, string title, string message)
@@ -20,6 +38,29 @@ public static class LumioToast
             return;
 
         AttachOwner(owner);
+
+        var existing = open.FirstOrDefault(t =>
+            string.Equals(t.BaseTitle, title, StringComparison.OrdinalIgnoreCase));
+
+        if (existing != null)
+        {
+            existing.Count++;
+            existing.Heading.Text = $"{existing.BaseTitle} ({existing.Count})";
+            existing.Description.Text = message;
+
+            existing.Timer.Stop();
+            existing.Timer.Start();
+            RepositionAll();
+            return;
+        }
+
+        while (open.Count >= MaxVisibleToasts)
+        {
+            var oldest = open[0];
+            open.RemoveAt(0);
+            oldest.Timer.Stop();
+            oldest.Window.Close();
+        }
 
         var toast = new Window
         {
@@ -96,6 +137,9 @@ public static class LumioToast
             Interval = TimeSpan.FromSeconds(5)
         };
 
+        var entry = new ToastEntry(toast, title, heading, description, timer);
+        open.Add(entry);
+
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -103,16 +147,17 @@ public static class LumioToast
         };
 
         border.MouseLeftButtonDown += (_, _) => toast.Close();
+        toast.SizeChanged += (_, _) => RepositionAll();
+
         toast.Closed += (_, _) =>
         {
             timer.Stop();
-            open.Remove(toast);
+            open.Remove(entry);
             RepositionAll();
         };
 
         toast.Loaded += (_, _) =>
         {
-            open.Add(toast);
             RepositionAll();
             timer.Start();
         };
@@ -147,17 +192,17 @@ public static class LumioToast
 
         if (trackedOwner.WindowState == WindowState.Minimized)
         {
-            foreach (var t in open)
-                t.Hide();
+            foreach (var entry in open)
+                entry.Window.Hide();
             return;
         }
 
+        var workArea = SystemParameters.WorkArea;
         double rightEdge;
         double bottomEdge;
 
         if (trackedOwner.WindowState == WindowState.Maximized)
         {
-            var workArea = SystemParameters.WorkArea;
             rightEdge = workArea.Right;
             bottomEdge = workArea.Bottom;
         }
@@ -183,13 +228,17 @@ public static class LumioToast
         const double margin = 16;
         double lift = 0;
 
-        foreach (var toast in open)
+        foreach (var entry in open)
         {
+            var toast = entry.Window;
+            if (!toast.IsLoaded || toast.ActualWidth <= 0 || toast.ActualHeight <= 0)
+                continue;
+
             if (!toast.IsVisible)
                 toast.Show();
 
             toast.Left = rightEdge - toast.ActualWidth - margin;
-            toast.Top = bottomEdge - toast.ActualHeight - margin - lift;
+            toast.Top = Math.Max(workArea.Top + margin, bottomEdge - toast.ActualHeight - margin - lift);
             lift += toast.ActualHeight + 10;
         }
     }

@@ -10,6 +10,13 @@ namespace LumioWpf
 {
     public partial class ChatWindow
     {
+        private bool IsChatAreaVisible() =>
+            currentSection == "Chats" &&
+            ChatsArea.Visibility == Visibility.Visible &&
+            ConversationPanel.Visibility == Visibility.Visible &&
+            MessagesList.IsVisible &&
+            WindowState != WindowState.Minimized;
+
         private readonly Dictionary<int, int> _pendingUnreadDividers = new();
         private bool _isUserNearBottom = true;
         private bool _isProgrammaticScroll;
@@ -94,6 +101,9 @@ namespace LumioWpf
 
         private void ScrollMessagesToEnd()
         {
+            if (!IsChatAreaVisible())
+                return;
+
             _suppressAutoReadUntilUtc = DateTime.MinValue;
 
             if (selectedChat != null && selectedChat.UnreadCount > 0)
@@ -145,7 +155,13 @@ namespace LumioWpf
                 return;
             }
 
-            // Если сообщения ещё не приехали — просто ждём SyncChatMessagesAsync и ничего не обнуляем
+            if (!IsChatAreaVisible())
+            {
+                UpdateScrollToBottomBadge();
+                UpdateScrollToBottomButtonVisibility();
+                return;
+            }
+
             if (chat.Messages.Count == 0)
             {
                 UpdateScrollToBottomBadge();
@@ -171,7 +187,7 @@ namespace LumioWpf
 
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
-                if (!ReferenceEquals(selectedChat, targetChat) || MessagesList.Items.Count == 0)
+                if (!IsChatAreaVisible() || !ReferenceEquals(selectedChat, targetChat) || MessagesList.Items.Count == 0)
                     return;
 
                 _isProgrammaticScroll = true;
@@ -196,7 +212,7 @@ namespace LumioWpf
 
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                 {
-                    if (!ReferenceEquals(selectedChat, targetChat))
+                    if (!IsChatAreaVisible() || !ReferenceEquals(selectedChat, targetChat))
                         return;
 
                     _suppressAutoReadUntilUtc = DateTime.MinValue;
@@ -215,7 +231,7 @@ namespace LumioWpf
 
         private void MessagesList_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_isProgrammaticScroll)
+            if (_isProgrammaticScroll || !IsChatAreaVisible())
                 return;
 
             if (selectedChat == null || MessagesList.Items.Count == 0)
@@ -234,7 +250,7 @@ namespace LumioWpf
 
         private void SyncReadProgressFromViewport(ChatEntry? chat, ScrollViewer? sv, bool allowReadUpdate)
         {
-            if (chat == null || !ReferenceEquals(chat, selectedChat))
+            if (chat == null || !ReferenceEquals(chat, selectedChat) || !IsChatAreaVisible())
                 return;
 
             if (chat.Messages.Count == 0 || sv == null)

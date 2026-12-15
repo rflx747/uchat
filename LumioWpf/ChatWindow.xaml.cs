@@ -1,14 +1,16 @@
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using LumioWpf.Services;
 using Uchat.Shared.Contracts;
 using Wpf.Ui.Controls;
-using System.Windows.Media;
 
 namespace LumioWpf;
 
@@ -69,6 +71,9 @@ public partial class ChatWindow : FluentWindow
         };
         UpdateThemeIcon();
 
+        LocalSettings.WallpaperChanged += OnWallpaperChanged;
+        ApplyChatWallpaper();
+
         PinnedChatsList.ItemsSource =
             new ObservableCollection<PinnedChat>();
 
@@ -94,6 +99,7 @@ public partial class ChatWindow : FluentWindow
 
         Closed += (_, _) =>
         {
+            LocalSettings.WallpaperChanged -= OnWallpaperChanged;
             StopReminders();
             DisposeTypingTimers();
             client.ChatCreated -= OnChatCreated;
@@ -115,6 +121,49 @@ public partial class ChatWindow : FluentWindow
             client.UserUsernameChanged -= OnUserUsernameChanged;
             AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
         };
+    }
+
+    private void OnWallpaperChanged()
+    {
+        if (Dispatcher.CheckAccess())
+            ApplyChatWallpaper();
+        else
+            _ = Dispatcher.InvokeAsync(ApplyChatWallpaper);
+    }
+
+    private void ApplyChatWallpaper()
+    {
+        if (ChatWallpaperLayer == null || ChatWallpaperBrush == null || ChatWallpaperDimOverlay == null)
+            return;
+
+        var settings = LocalSettings.Current;
+        string? path = settings.ChatWallpaperPath;
+
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        {
+            try
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                bitmap.DecodePixelWidth = 1920;
+                bitmap.UriSource = new Uri(path, UriKind.Absolute);
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                ChatWallpaperBrush.ImageSource = bitmap;
+                ChatWallpaperDimOverlay.Opacity = Math.Clamp(settings.ChatWallpaperDimming, 0, 0.85);
+                ChatWallpaperLayer.Visibility = Visibility.Visible;
+                return;
+            }
+            catch
+            {
+            }
+        }
+
+        ChatWallpaperBrush.ImageSource = null;
+        ChatWallpaperLayer.Visibility = Visibility.Collapsed;
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -198,6 +247,9 @@ public partial class ChatWindow : FluentWindow
 
         bool isChats = section == "Chats";
 
+        if (isChats && selectedChat is { UnreadCount: > 0 })
+            _suppressAutoReadUntilUtc = DateTime.UtcNow.AddMilliseconds(250);
+
         ChatsArea.Visibility = isChats
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -224,6 +276,8 @@ public partial class ChatWindow : FluentWindow
 
         if (isChats)
         {
+            ApplyChatWallpaper();
+
             if (selectedChat is { UnreadCount: > 0 } activeChat)
             {
                 MarkFirstUnreadMessage(activeChat, activeChat.UnreadCount);
@@ -446,8 +500,7 @@ public partial class ChatWindow : FluentWindow
 
             MoveChatToTop(chat);
 
-            bool isChatVisible = ReferenceEquals(chat, selectedChat)
-            && ChatsArea.Visibility == Visibility.Visible;
+            bool isChatVisible = ReferenceEquals(chat, selectedChat) && IsChatAreaVisible();
 
             if (isChatVisible)
             {
@@ -470,11 +523,12 @@ public partial class ChatWindow : FluentWindow
                     UpdateScrollToBottomButtonVisibility();
                 }
             }
-
             else if (!isMine)
             {
                 chat.UnreadCount++;
                 UpdateUnreadBadges();
+                if (ReferenceEquals(chat, selectedChat))
+                    UpdateScrollToBottomBadge();
             }
 
             if (!isMine && !(isChatVisible && IsActive) && !chat.IsMuted)
@@ -537,7 +591,7 @@ public partial class ChatWindow : FluentWindow
             }
         });
 
-        private void OnMessageDeleted(MessageDeletedDto dto) =>
+    private void OnMessageDeleted(MessageDeletedDto dto) =>
         Dispatcher.InvokeAsync(() =>
         {
             StopVoiceIfPlayingMessage(dto.MessageId);
@@ -567,7 +621,6 @@ public partial class ChatWindow : FluentWindow
             }
             chat!.Messages.Remove(message);
             RefreshDateSeparators(chat);
-
         });
 
     private void OnChatReadUpdated(ChatReadUpdatedDto dto) =>
@@ -648,13 +701,13 @@ public partial class ChatWindow : FluentWindow
         });
 
     private void OnConnectionLost() =>
-    Dispatcher.InvokeAsync(() =>
-    {
-        ResetVoiceOnContextChange();
-        MessagesList.Visibility = Visibility.Collapsed;
-        ConversationPanel.IsEnabled = false;
-        ReconnectOverlay.Visibility = Visibility.Visible;
-    });
+        Dispatcher.InvokeAsync(() =>
+        {
+            ResetVoiceOnContextChange();
+            MessagesList.Visibility = Visibility.Collapsed;
+            ConversationPanel.IsEnabled = false;
+            ReconnectOverlay.Visibility = Visibility.Visible;
+        });
 
     private void OnReconnected() =>
         _ = Dispatcher.InvokeAsync(async () =>
@@ -710,30 +763,30 @@ public partial class ChatWindow : FluentWindow
         });
 
     private void OnUserUsernameChanged(UserUsernameChangedDto dto) =>
-    Dispatcher.InvokeAsync(() =>
-    {
-        bool anyChanged = false;
-        foreach (var chat in chats)
+        Dispatcher.InvokeAsync(() =>
         {
-            if (chat.Type == "Private" &&
-                (chat.OtherUserId == dto.UserId ||
-                 (!chat.OtherUserId.HasValue &&
-                  string.Equals(chat.Name, dto.OldUsername, StringComparison.OrdinalIgnoreCase))))
+            bool anyChanged = false;
+            foreach (var chat in chats)
             {
-                if (!chat.OtherUserId.HasValue)
-                    chat.OtherUserId = dto.UserId;
+                if (chat.Type == "Private" &&
+                    (chat.OtherUserId == dto.UserId ||
+                     (!chat.OtherUserId.HasValue &&
+                      string.Equals(chat.Name, dto.OldUsername, StringComparison.OrdinalIgnoreCase))))
+                {
+                    if (!chat.OtherUserId.HasValue)
+                        chat.OtherUserId = dto.UserId;
 
-                chat.Name = dto.NewUsername;
-                anyChanged = true;
+                    chat.Name = dto.NewUsername;
+                    anyChanged = true;
+                }
             }
-        }
 
-        if (anyChanged)
-        {
-            RefreshChats();
-            RefreshPinnedChats();
-        }
-    });
+            if (anyChanged)
+            {
+                RefreshChats();
+                RefreshPinnedChats();
+            }
+        });
 
     private async Task TogglePinAsync(ChatEntry chat)
     {
@@ -811,39 +864,39 @@ public partial class ChatWindow : FluentWindow
                 RefreshChatInformation();
         });
 
-        private void OnMemberRoleUpdated(MemberRoleUpdatedDto dto)
+    private void OnMemberRoleUpdated(MemberRoleUpdatedDto dto)
+    {
+        Dispatcher.InvokeAsync(() =>
         {
-            Dispatcher.Invoke(() =>
-            {
-                if (dto.TargetUserId != UchatClientService.Instance.CurrentUserId)
-                    return;
+            if (dto.TargetUserId != UchatClientService.Instance.CurrentUserId)
+                return;
 
-                var chat = chats.FirstOrDefault(c => c.Id == dto.ChatId);
-                if (chat is null)
-                    return;
+            var chat = chats.FirstOrDefault(c => c.Id == dto.ChatId);
+            if (chat is null)
+                return;
 
-                chat.Role = dto.Role;
-                RefreshChats();
-                if (ReferenceEquals(chat, selectedChat))
-                    RefreshChatInformation();
+            chat.Role = dto.Role;
+            RefreshChats();
+            if (ReferenceEquals(chat, selectedChat))
+                RefreshChatInformation();
 
-                var roleLabel = GetRoleDisplayName(dto.Role, chat.Type);
-                ShowCompactToast($"You are now {roleLabel} in {chat.Name}");
-            });
-        }
+            var roleLabel = GetRoleDisplayName(dto.Role, chat.Type);
+            ShowCompactToast($"You are now {roleLabel} in {chat.Name}");
+        });
+    }
 
     private void OnChatDeleted(ChatDeletedDto dto) =>
-    Dispatcher.InvokeAsync(() =>
-    {
-        if (selectedChat?.ChatId == dto.ChatId)
-            ResetVoiceOnContextChange();
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (selectedChat?.ChatId == dto.ChatId)
+                ResetVoiceOnContextChange();
 
-        RemoveChatFromUi(dto.ChatId);
-    });
+            RemoveChatFromUi(dto.ChatId);
+        });
 
     private void OnGroupRoleUpdated(GroupRoleUpdatedDto dto)
     {
-        Dispatcher.Invoke(() =>
+        Dispatcher.InvokeAsync(() =>
         {
             var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
             if (chat == null)
@@ -957,7 +1010,6 @@ public partial class ChatWindow : FluentWindow
             int unreadCount = ConsumeEffectiveUnreadCount(chat);
             if (unreadCount > 0)
                 MarkFirstUnreadMessage(chat, unreadCount);
-
         }
 
         if (addedAny && ReferenceEquals(chat, selectedChat))
@@ -1028,6 +1080,9 @@ public partial class ChatWindow : FluentWindow
         CloseMessageSearch();
 
         UpdateConversationHeaderStatus();
+
+        if (hasConversation)
+            ApplyChatWallpaper();
 
         if (!hasConversation)
         {
@@ -1183,7 +1238,7 @@ public partial class ChatWindow : FluentWindow
             e.Handled = true;
         }
     }
-    
+
     private void MessageInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && editingMessage != null)
@@ -1291,7 +1346,7 @@ public partial class ChatWindow : FluentWindow
         if (await UchatClientService.Instance.SendMessageAsync(chatId, text, replyToId))
         {
             CancelReply();
-           SetMessageInputText("");
+            SetMessageInputText("");
         }
         else
         {
@@ -1319,9 +1374,9 @@ public partial class ChatWindow : FluentWindow
             if (tag is "Edit" or "Delete")
                 item.Visibility = message.IsMine ? Visibility.Visible : Visibility.Collapsed;
             else if (tag == "Pin")
-            item.Header = selectedChat?.PinnedMessages.Any(p => p.MessageId == message.MessageId) == true
-                ? "Unpin message"
-                : "Pin message";
+                item.Header = selectedChat?.PinnedMessages.Any(p => p.MessageId == message.MessageId) == true
+                    ? "Unpin message"
+                    : "Pin message";
         }
     }
 
@@ -1408,7 +1463,7 @@ public partial class ChatWindow : FluentWindow
 
         _ = ScrollToMessageAsync(currentPin.MessageId);
     }
-    
+
     private async void UnpinBanner_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
@@ -2353,7 +2408,7 @@ public class ChatMessageItem(
     IEnumerable<ReactionSummaryDto>? initialReactions = null,
     string? currentUsername = null) : INotifyPropertyChanged
 {
-private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"
     };
@@ -2479,7 +2534,7 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
         int totalSeconds = Math.Max(1, (int)Math.Round(Math.Max(0, bytes - 44) / 32000.0));
         return $"{totalSeconds / 60}:{totalSeconds % 60:D2}";
     }
-    
+
     public string VideoExtensionBadge
     {
         get

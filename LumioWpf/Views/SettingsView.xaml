@@ -190,7 +190,7 @@
                         </StackPanel>
                     </TabItem.Header>
 
-                    <StackPanel>
+                                        <StackPanel>
                         <Border Style="{StaticResource SettingsCard}">
                             <StackPanel>
                                 <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Appearance"
@@ -198,147 +198,89 @@
                                 <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Choose your workspace style"
                                            Style="{StaticResource SettingsHint}"/>
 
-                                <Grid MaxWidth="600" HorizontalAlignment="Stretch">
-    <Grid.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface"
-                                Background="Transparent"
-                                CornerRadius="12">
-                            <ContentPresenter
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Stretch"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface"
-                                        Property="Background"
-                                        Value="{DynamicResource Brush591426}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface"
-                                        Property="Opacity"
-                                        Value="0.85"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Grid.Resources>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.Resources>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                            <Setter Property="VerticalAlignment" Value="Stretch"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Surface"
+                                                                Background="Transparent"
+                                                                CornerRadius="12">
+                                                            <ContentPresenter HorizontalAlignment="Stretch"
+                                                                              VerticalAlignment="Stretch"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Surface"
+                                                                        Property="Background"
+                                                                        Value="{DynamicResource Brush591426}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsPressed" Value="True">
+                                                                <Setter TargetName="Surface"
+                                                                        Property="Opacity"
+                                                                        Value="0.85"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </Grid.Resources>
 
-    <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="20"/>
-        <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="20"/>
-        <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-<Button Grid.Row="2" Grid.ColumnSpan="3" Width="280" HorizontalAlignment="Center" Click="CustomTheme_Click"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        HorizontalContentAlignment="Stretch"
-                                        Cursor="Hand">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
 
-                                    <Border x:Name="CustomThemeCard"
-                                            Padding="12"
-                                            CornerRadius="12"
-                                            BorderThickness="2"
-                                            BorderBrush="{DynamicResource Brush65303D}">
-
-                                        <StackPanel>
-                                            <Border Height="124"
-                                                    CornerRadius="8">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                        <GradientStop Color="#FF3333" Offset="0"/>
-                                                        <GradientStop Color="#FFFF33" Offset="0.17"/>
-                                                        <GradientStop Color="#33EE33" Offset="0.33"/>
-                                                        <GradientStop Color="#33EEEE" Offset="0.5"/>
-                                                        <GradientStop Color="#3333FF" Offset="0.67"/>
-                                                        <GradientStop Color="#AA33FF" Offset="0.83"/>
-                                                        <GradientStop Color="#FF33AA" Offset="1"/>
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                            </Border>
-
-                                            <TextBlock Text="Custom theme"
-                                                       Foreground="{DynamicResource BrushFFF5F6}"
-                                                       FontSize="15"
-                                                       Margin="0,12,0,0"/>
-
-                                            <TextBlock x:Name="CustomThemeState"
-                                                       Text="Select"
-                                                       Foreground="{DynamicResource BrushFFF5F6}"
-                                                       FontSize="12"
-                                                       Opacity="0.7"/>
-                                        </StackPanel>
-                                    </Border>
-                                </Button>
-
-    
-
-                                    <Button Click="LightTheme_Click"
+                                    <Button Grid.Column="0"
+                                            Click="LightTheme_Click"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             Cursor="Hand"
                                             HorizontalContentAlignment="Stretch">
-
                                         <Border x:Name="LightThemeCard"
                                                 BorderBrush="{DynamicResource Brush65303D}"
                                                 BorderThickness="2"
                                                 CornerRadius="12"
-                                                Padding="12">
-
+                                                Padding="10">
                                             <StackPanel>
                                                 <Border Background="#E7EFFC"
                                                         CornerRadius="8"
-                                                        Padding="12">
+                                                        Padding="8"
+                                                        Height="82">
                                                     <StackPanel>
                                                         <Border Background="#477DBF"
-                                                                Height="12"
-                                                                CornerRadius="4"
-                                                                Margin="0,0,0,10"/>
-
-                                                        <Grid Height="90">
+                                                                Height="9"
+                                                                CornerRadius="3"
+                                                                Margin="0,0,0,7"/>
+                                                        <Grid Height="50">
                                                             <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="26"/>
+                                                                <ColumnDefinition Width="18"/>
                                                                 <ColumnDefinition Width="*"/>
                                                             </Grid.ColumnDefinitions>
-
-                                                            <Border Background="#B4C8E5"
-                                                                    CornerRadius="5"/>
-
-                                                            <StackPanel Grid.Column="1"
-                                                                        Margin="8,0,0,0">
-                                                                <Border Background="White"
-                                                                        Height="25"
-                                                                        CornerRadius="5"
-                                                                        Margin="0,0,0,8"/>
-                                                                <Border Background="#B4C8E5"
-                                                                        Height="25"
-                                                                        CornerRadius="5"
-                                                                        Margin="16,0,0,8"/>
-                                                                <Border Background="White"
-                                                                        Height="22"
-                                                                        CornerRadius="5"/>
+                                                            <Border Background="#B4C8E5" CornerRadius="4"/>
+                                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                                <Border Background="White" Height="13" CornerRadius="4" Margin="0,0,0,5"/>
+                                                                <Border Background="#B4C8E5" Height="13" CornerRadius="4" Margin="12,0,0,5"/>
+                                                                <Border Background="White" Height="13" CornerRadius="4"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </StackPanel>
                                                 </Border>
 
-                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Light theme"
-                                                           FontSize="15"
-                                                           Margin="0,12,0,0"/>
-                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" x:Name="LightThemeState"
+                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                                           Text="Light theme"
+                                                           FontSize="14"
+                                                           Margin="0,10,0,0"/>
+                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                                           x:Name="LightThemeState"
                                                            FontSize="12"
                                                            Opacity="0.7"/>
                                             </StackPanel>
@@ -351,65 +293,193 @@
                                             BorderThickness="0"
                                             Cursor="Hand"
                                             HorizontalContentAlignment="Stretch">
-
                                         <Border x:Name="DarkThemeCard"
                                                 BorderBrush="{DynamicResource Brush65303D}"
                                                 BorderThickness="2"
                                                 CornerRadius="12"
-                                                Padding="12">
-
+                                                Padding="10">
                                             <StackPanel>
                                                 <Border Background="#26060D"
                                                         CornerRadius="8"
-                                                        Padding="12">
+                                                        Padding="8"
+                                                        Height="82">
                                                     <StackPanel>
                                                         <Border Background="#900D30"
-                                                                Height="12"
-                                                                CornerRadius="4"
-                                                                Margin="0,0,0,10"/>
-
-                                                        <Grid Height="90">
+                                                                Height="9"
+                                                                CornerRadius="3"
+                                                                Margin="0,0,0,7"/>
+                                                        <Grid Height="50">
                                                             <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="26"/>
+                                                                <ColumnDefinition Width="18"/>
                                                                 <ColumnDefinition Width="*"/>
                                                             </Grid.ColumnDefinitions>
-
-                                                            <Border Background="#591426"
-                                                                    CornerRadius="5"/>
-
-                                                            <StackPanel Grid.Column="1"
-                                                                        Margin="8,0,0,0">
-                                                                <Border Background="#381019"
-                                                                        Height="25"
-                                                                        CornerRadius="5"
-                                                                        Margin="0,0,0,8"/>
-                                                                <Border Background="#900D30"
-                                                                        Height="25"
-                                                                        CornerRadius="5"
-                                                                        Margin="16,0,0,8"/>
-                                                                <Border Background="#381019"
-                                                                        Height="22"
-                                                                        CornerRadius="5"/>
+                                                            <Border Background="#591426" CornerRadius="4"/>
+                                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                                <Border Background="#381019" Height="13" CornerRadius="4" Margin="0,0,0,5"/>
+                                                                <Border Background="#900D30" Height="13" CornerRadius="4" Margin="12,0,0,5"/>
+                                                                <Border Background="#381019" Height="13" CornerRadius="4"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </StackPanel>
                                                 </Border>
 
-                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Dark theme"
-                                                           FontSize="15"
-                                                           Margin="0,12,0,0"/>
-                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" x:Name="DarkThemeState"
+                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                                           Text="Dark theme"
+                                                           FontSize="14"
+                                                           Margin="0,10,0,0"/>
+                                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                                           x:Name="DarkThemeState"
                                                            FontSize="12"
                                                            Opacity="0.7"/>
                                             </StackPanel>
                                         </Border>
                                     </Button>
 
+                                    <Button Grid.Column="4"
+                                            Click="CustomTheme_Click"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            HorizontalContentAlignment="Stretch">
+                                        <Border x:Name="CustomThemeCard"
+                                                Padding="10"
+                                                CornerRadius="12"
+                                                BorderThickness="2"
+                                                BorderBrush="{DynamicResource Brush65303D}">
+                                            <StackPanel>
+                                                <Border Height="82" CornerRadius="8">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <GradientStop Color="#FF3333" Offset="0"/>
+                                                            <GradientStop Color="#FFFF33" Offset="0.17"/>
+                                                            <GradientStop Color="#33EE33" Offset="0.33"/>
+                                                            <GradientStop Color="#33EEEE" Offset="0.5"/>
+                                                            <GradientStop Color="#3333FF" Offset="0.67"/>
+                                                            <GradientStop Color="#AA33FF" Offset="0.83"/>
+                                                            <GradientStop Color="#FF33AA" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                </Border>
+
+                                                <TextBlock Text="Custom theme"
+                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                           FontSize="14"
+                                                           Margin="0,10,0,0"/>
+                                                <TextBlock x:Name="CustomThemeState"
+                                                           Text="Select"
+                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                           FontSize="12"
+                                                           Opacity="0.7"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Button>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                           Text="Chat wallpaper"
+                                           Style="{StaticResource SectionHeading}"/>
+                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}"
+                                           Text="Set a custom background image for your chats"
+                                           Style="{StaticResource SettingsHint}"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0"
+                                            Height="132"
+                                            CornerRadius="10"
+                                            BorderBrush="{DynamicResource Brush65303D}"
+                                            BorderThickness="1"
+                                            Background="{DynamicResource Brush26060D}">
+                                        <Grid>
+                                            <Border x:Name="WallpaperPreviewLayer"
+                                                    CornerRadius="9"
+                                                    Visibility="Collapsed"
+                                                    RenderOptions.BitmapScalingMode="HighQuality">
+                                                <Border.Background>
+                                                    <ImageBrush x:Name="WallpaperPreviewBrush"
+                                                                Stretch="UniformToFill"
+                                                                AlignmentX="Center"
+                                                                AlignmentY="Center"/>
+                                                </Border.Background>
+                                                <Border x:Name="WallpaperPreviewDim"
+                                                        Background="Black"
+                                                        CornerRadius="9"
+                                                        Opacity="0.35"/>
+                                            </Border>
+
+                                            <StackPanel VerticalAlignment="Center" Margin="14,10">
+                                                <Border Background="{DynamicResource Brush381019}"
+                                                        BorderBrush="{DynamicResource Brush65303D}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="8,8,8,2"
+                                                        Padding="9,5"
+                                                        HorizontalAlignment="Left"
+                                                        Margin="0,0,0,8">
+                                                    <TextBlock Text="Hey! Nice theme"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                </Border>
+                                                <Border Background="{DynamicResource Brush900D30}"
+                                                        CornerRadius="8,8,2,8"
+                                                        Padding="9,5"
+                                                        HorizontalAlignment="Right">
+                                                    <TextBlock Text="Thanks :)"
+                                                               FontSize="11"
+                                                               Foreground="White"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Choose image"
+                                                    Style="{StaticResource PageButton}"
+                                                    Click="ChooseWallpaper_Click"/>
+                                            <Button x:Name="ResetWallpaperButton"
+                                                    Content="Reset"
+                                                    Style="{StaticResource PageButton}"
+                                                    Background="Transparent"
+                                                    BorderBrush="{DynamicResource Brush65303D}"
+                                                    BorderThickness="1"
+                                                    Foreground="{DynamicResource BrushFFF5F6}"
+                                                    Margin="10,0,0,0"
+                                                    Click="ResetWallpaper_Click"/>
+                                        </StackPanel>
+
+                                        <Grid Margin="0,18,0,6">
+                                            <TextBlock Text="Dimming"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                       Opacity="0.85"/>
+                                            <TextBlock x:Name="WallpaperDimText"
+                                                       Text="35%"
+                                                       FontSize="13"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource BrushC6A4AD}"/>
+                                        </Grid>
+
+                                        <Slider x:Name="WallpaperDimSlider"
+                                                Minimum="0"
+                                                Maximum="0.85"
+                                                Value="0.35"
+                                                SmallChange="0.05"
+                                                LargeChange="0.1"
+                                                IsMoveToPointEnabled="True"
+                                                ValueChanged="WallpaperDimSlider_ValueChanged"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </TabItem>
 

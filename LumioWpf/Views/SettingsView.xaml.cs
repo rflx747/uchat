@@ -1,13 +1,18 @@
-using LumioWpf.Services;
+using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
+using LumioWpf.Services;
 using LumioWpf.Themes;
+using Microsoft.Win32;
 
 namespace LumioWpf.Views;
 
 public partial class SettingsView : UserControl
 {
     private readonly LocalSettings preferences = LocalSettings.Current;
+    private bool isInitializingWallpaper;
 
     public SettingsView()
     {
@@ -25,6 +30,7 @@ public partial class SettingsView : UserControl
         KeepTasks.IsChecked = preferences.KeepTasks;
 
         UpdateStudyControls();
+        LoadWallpaperSettings();
 
         Loaded += (_, _) => RefreshThemeCards();
 
@@ -154,5 +160,118 @@ public partial class SettingsView : UserControl
         MutePersonal.IsEnabled = enabled;
         KeepCalendar.IsEnabled = enabled;
         KeepTasks.IsEnabled = enabled;
+    }
+
+    private void LoadWallpaperSettings()
+    {
+        isInitializingWallpaper = true;
+
+        double dimming = Math.Clamp(preferences.ChatWallpaperDimming, 0, 0.85);
+        WallpaperDimSlider.Value = dimming;
+        WallpaperPreviewDim.Opacity = dimming;
+        WallpaperDimText.Text = $"{Math.Round(dimming * 100)}%";
+
+        string? path = preferences.ChatWallpaperPath;
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        {
+            WallpaperPreviewBrush.ImageSource = LoadBitmap(path, 500);
+            WallpaperPreviewLayer.Visibility = Visibility.Visible;
+            ResetWallpaperButton.IsEnabled = true;
+        }
+        else
+        {
+            WallpaperPreviewBrush.ImageSource = null;
+            WallpaperPreviewLayer.Visibility = Visibility.Collapsed;
+            ResetWallpaperButton.IsEnabled = false;
+        }
+
+        isInitializingWallpaper = false;
+    }
+
+    private void ChooseWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose chat wallpaper",
+            Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        string targetPath = dialog.FileName;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(preferences.UserDirectory))
+            {
+                Directory.CreateDirectory(preferences.UserDirectory);
+
+                foreach (var old in Directory.GetFiles(preferences.UserDirectory, "wallpaper_*"))
+                {
+                    try { File.Delete(old); } catch { }
+                }
+
+                string ext = Path.GetExtension(dialog.FileName);
+                targetPath = Path.Combine(
+                    preferences.UserDirectory,
+                    $"wallpaper_{DateTime.UtcNow.Ticks}{ext}");
+
+                File.Copy(dialog.FileName, targetPath, true);
+            }
+
+            preferences.ChatWallpaperPath = targetPath;
+            preferences.Save();
+
+            LoadWallpaperSettings();
+            LocalSettings.NotifyWallpaperChanged();
+        }
+        catch
+        {
+        }
+    }
+
+    private void ResetWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(preferences.UserDirectory) && Directory.Exists(preferences.UserDirectory))
+        {
+            foreach (var old in Directory.GetFiles(preferences.UserDirectory, "wallpaper_*"))
+            {
+                try { File.Delete(old); } catch { }
+            }
+        }
+
+        preferences.ChatWallpaperPath = null;
+        preferences.Save();
+
+        LoadWallpaperSettings();
+        LocalSettings.NotifyWallpaperChanged();
+    }
+
+    private void WallpaperDimSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (isInitializingWallpaper || WallpaperPreviewDim == null || WallpaperDimText == null)
+            return;
+
+        double dimming = Math.Clamp(e.NewValue, 0, 0.85);
+        WallpaperPreviewDim.Opacity = dimming;
+        WallpaperDimText.Text = $"{Math.Round(dimming * 100)}%";
+
+        preferences.ChatWallpaperDimming = dimming;
+        preferences.Save();
+        LocalSettings.NotifyWallpaperChanged();
+    }
+
+    private static BitmapImage LoadBitmap(string path, int decodeWidth)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+        bitmap.DecodePixelWidth = decodeWidth;
+        bitmap.UriSource = new Uri(path, UriKind.Absolute);
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 }

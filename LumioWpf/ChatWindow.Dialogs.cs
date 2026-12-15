@@ -2590,6 +2590,11 @@ public partial class ChatWindow
 
         Button CreateSideNavButton(string symbol, HorizontalAlignment align, string tooltip)
         {
+            var baseBg = DialogBrush("Brush381019", "#381019");
+            Brush navBg = baseBg is SolidColorBrush scb
+                ? new SolidColorBrush(Color.FromArgb(140, scb.Color.R, scb.Color.G, scb.Color.B))
+                : baseBg;
+
             var btn = new Button
             {
                 Content = symbol,
@@ -2600,7 +2605,7 @@ public partial class ChatWindow
                 HorizontalAlignment = align,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(16, 0, 16, 0),
-                Background = new SolidColorBrush(Color.FromArgb(140, 56, 16, 25)),
+                Background = navBg,
                 Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6"),
                 BorderBrush = DialogBrush("Brush65303D", "#65303D"),
                 BorderThickness = new Thickness(1),
