@@ -370,7 +370,7 @@ public partial class ProfileView
             }
             catch
             {
-                MessageBox.Show(dialog, "Unable to open this image.", "Lumio");
+                LumioWpf.NotificationWindow.Show(dialog, "Unable to open this image.", "Avatar");
             }
         };
 
@@ -520,10 +520,7 @@ public partial class ProfileView
             {
                 usernameInput.ToolTip = "Use 3-32 characters without spaces.";
                 usernameInput.Focus();
-                MessageBox.Show(
-                    dialog,
-                    "Username must contain 3-32 characters without spaces.",
-                    "Lumio");
+                LumioWpf.NotificationWindow.Show(dialog, "Username must contain 3-32 characters without spaces.", "Invalid username");
                 return;
             }
 
@@ -540,10 +537,7 @@ public partial class ProfileView
 
                     if (!result.Success)
                     {
-                        MessageBox.Show(
-                            dialog,
-                            result.Error ?? "Unable to update username.",
-                            "Lumio");
+                        LumioWpf.NotificationWindow.Show(dialog, result.Error ?? "Unable to update username.");
                         return;
                     }
 
@@ -556,8 +550,7 @@ public partial class ProfileView
                     var uploadRes = await UchatClientService.Instance.UploadAvatarAsync(newAvatarBase64);
                     if (!uploadRes.Success)
                     {
-                        MessageBox.Show(dialog, uploadRes.Error ?? "Failed to upload avatar.", "Lumio");
-                        return;
+                        LumioWpf.NotificationWindow.Show(dialog, uploadRes.Error ?? "Failed to upload avatar.", "Avatar");
                     }
                 }
                 else if (avatarRemoved && hasServerAvatar)
@@ -565,8 +558,7 @@ public partial class ProfileView
                     var delRes = await UchatClientService.Instance.DeleteAvatarAsync();
                     if (!delRes.Success)
                     {
-                        MessageBox.Show(dialog, delRes.Error ?? "Failed to remove avatar.", "Lumio");
-                        return;
+                        LumioWpf.NotificationWindow.Show(dialog, delRes.Error ?? "Failed to remove avatar.", "Avatar");
                     }
                 }
 
@@ -582,7 +574,7 @@ public partial class ProfileView
             }
             catch (Exception ex)
             {
-                MessageBox.Show(dialog, ex.Message, "Lumio");
+                LumioWpf.NotificationWindow.Show(dialog, ex.Message);
             }
             finally
             {

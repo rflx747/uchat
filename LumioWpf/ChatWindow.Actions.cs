@@ -136,12 +136,7 @@ public partial class ChatWindow
 
     private void ShowChatActionPreview(string title)
     {
-        MessageBox.Show(
-            this,
-            "This feature is not available yet.",
-            title,
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+       NotificationWindow.Show(this, "This feature is not available yet.", title);
     }
 
     private void ExportChatHistory(ChatEntry chat)
@@ -176,7 +171,7 @@ public partial class ChatWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Export failed");
+            NotificationWindow.Show(this, ex.Message, "Export failed");
         }
     }
 

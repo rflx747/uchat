@@ -87,10 +87,7 @@ public partial class OnboardingWindow : Window
         }
         catch
         {
-            System.Windows.MessageBox.Show(
-                this,
-                "Unable to open this image.",
-                "Lumio");
+            NotificationWindow.Show(this, "Unable to open this image.", "Avatar");
         }
     }
 
@@ -151,10 +148,7 @@ public partial class OnboardingWindow : Window
                 var uploadRes = await UchatClientService.Instance.UploadAvatarAsync(avatarBase64);
                 if (!uploadRes.Success)
                 {
-                    System.Windows.MessageBox.Show(
-                        this,
-                        uploadRes.Error ?? "Failed to upload avatar.",
-                        "Lumio");
+                    NotificationWindow.Show(this, uploadRes.Error ?? "Failed to upload avatar.", "Avatar");
                     return;
                 }
             }

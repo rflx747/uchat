@@ -1705,9 +1705,7 @@ public partial class ChatWindow : FluentWindow
 
             if (!res.Success || res.Chat is null)
             {
-                System.Windows.MessageBox.Show(
-                    res.Error ?? "Failed to create group.",
-                    "Error");
+                NotificationWindow.Show(this, res.Error ?? "Failed to create group.", "Error");
                 return;
             }
 
