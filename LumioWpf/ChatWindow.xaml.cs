@@ -18,17 +18,48 @@ public partial class ChatWindow : FluentWindow
 {
     public bool StartOnHome { get; set; } = true;
 
+    private static readonly SolidColorBrush MutedUnreadBadgeBrush = new(Color.FromRgb(0x6B, 0x72, 0x80));
+    private static readonly SolidColorBrush ActiveMutedUnreadBadgeBrush = new(Color.FromArgb(0x66, 0x00, 0x00, 0x00));
+    private static readonly SolidColorBrush ActiveMutedUnreadTextBrush = new(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+
     public int TotalUnreadCount => chats.Sum(c => c.UnreadCount);
     public event Action<int>? UnreadCountChanged;
 
     private void UpdateUnreadBadges()
     {
         int total = TotalUnreadCount;
+        bool hasUnmutedUnread = chats.Any(c => c.UnreadCount > 0 && !c.IsMuted);
+        bool isChatsActive = string.Equals(currentSection, "Chats", StringComparison.Ordinal);
 
         if (ChatsBadge != null && ChatsBadgeCount != null)
         {
             ChatsBadgeCount.Text = total > 99 ? "99+" : total.ToString();
             ChatsBadge.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (total > 0)
+            {
+                if (isChatsActive)
+                {
+                    if (hasUnmutedUnread)
+                    {
+                        ChatsBadge.Background = System.Windows.Media.Brushes.White;
+                        ChatsBadgeCount.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Brush900D30");
+                    }
+                    else
+                    {
+                        ChatsBadge.Background = ActiveMutedUnreadBadgeBrush;
+                        ChatsBadgeCount.Foreground = ActiveMutedUnreadTextBrush;
+                    }
+                }
+                else
+                {
+                    ChatsBadgeCount.Foreground = System.Windows.Media.Brushes.White;
+                    if (hasUnmutedUnread)
+                        ChatsBadge.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushB51640");
+                    else
+                        ChatsBadge.Background = MutedUnreadBadgeBrush;
+                }
+            }
         }
 
         RefreshPinnedChats();
@@ -283,9 +314,9 @@ public partial class ChatWindow : FluentWindow
                 MarkFirstUnreadMessage(activeChat, activeChat.UnreadCount);
                 ScrollToUnreadOrEnd(activeChat);
             }
-
-            UpdateUnreadBadges();
         }
+
+        UpdateUnreadBadges();
     }
 
     private readonly System.Collections.Generic.List<ChatEntry> chats = new();
@@ -821,7 +852,7 @@ public partial class ChatWindow : FluentWindow
         chat.IsMuted = res.IsMuted;
         RefreshChatInformation();
         RefreshChats();
-        RefreshPinnedChats();
+        UpdateUnreadBadges();
     }
 
     private void RemoveChatFromUi(int chatId)
@@ -1849,7 +1880,13 @@ public partial class ChatWindow : FluentWindow
                 _ => SymbolRegular.Person24
             };
 
-            pinned.Add(new PinnedChat(chat.Name, icon, chat.Type == "Private" && chat.IsOnline, unread: chat.UnreadCount, avatarImage: chat.AvatarImage)
+            pinned.Add(new PinnedChat(
+             chat.Name,
+             icon,
+             chat.Type == "Private" && chat.IsOnline,
+             unread: chat.UnreadCount,
+             avatarImage: chat.AvatarImage,
+             isMuted: chat.IsMuted)
             {
                 Chat = chat,
                 IsSelected = ReferenceEquals(chat, selectedChat)
@@ -1926,6 +1963,13 @@ public partial class ChatWindow : FluentWindow
                 item.Header = chat.IsMuted
                     ? "Unmute notifications"
                     : "Mute notifications";
+
+                if (item.Icon is Wpf.Ui.Controls.SymbolIcon muteIcon)
+                {
+                    muteIcon.Symbol = chat.IsMuted
+                        ? Wpf.Ui.Controls.SymbolRegular.Alert24
+                        : Wpf.Ui.Controls.SymbolRegular.AlertOff24;
+                }
 
                 item.Click -= MuteChat_Click;
                 item.Click += MuteChat_Click;
@@ -2192,6 +2236,7 @@ public class PinnedChat
     public bool IsExpanded { get; }
     public string LastMessage { get; }
     public int Unread { get; }
+    public bool IsMuted { get; }
     public Visibility UnreadVisibility => Unread > 0 ? Visibility.Visible : Visibility.Collapsed;
     public ImageSource? AvatarImage { get; }
 
@@ -2202,7 +2247,8 @@ public class PinnedChat
         bool isExpanded = false,
         string lastMessage = "",
         int unread = 0,
-        ImageSource? avatarImage = null)
+        ImageSource? avatarImage = null,
+        bool isMuted = false)
     {
         Name = name;
         Icon = icon;
@@ -2214,6 +2260,7 @@ public class PinnedChat
         LastMessage = lastMessage;
         Unread = unread;
         AvatarImage = avatarImage;
+        IsMuted = isMuted;
     }
 }
 
@@ -2223,6 +2270,7 @@ public class ChatEntry : INotifyPropertyChanged
     private string type = "";
     private bool isOnline;
     private int unreadCount;
+    private bool isMuted;
     private ImageSource? avatarImage;
 
     public int Id { get; set; }
@@ -2231,7 +2279,6 @@ public class ChatEntry : INotifyPropertyChanged
     public bool IsHistoryLoaded { get; set; }
     public bool IsPinned { get; set; }
     public DateTime? PinnedAtUtc { get; set; }
-    public bool IsMuted { get; set; }
     public string Role { get; set; } = "Member";
     public int OtherLastReadMessageId { get; set; }
     public int? PinnedMessageId { get; set; }
@@ -2239,6 +2286,19 @@ public class ChatEntry : INotifyPropertyChanged
     public string? PinnedMessagePreview { get; set; }
     public List<PinnedMessageDto> PinnedMessages { get; } = [];
     public int ActivePinnedIndex { get; set; }
+
+     public bool IsMuted
+    {
+        get => isMuted;
+        set
+        {
+            if (isMuted == value)
+                return;
+
+            isMuted = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsMuted)));
+        }
+    }
 
     public ImageSource? AvatarImage
     {

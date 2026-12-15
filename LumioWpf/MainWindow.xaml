@@ -286,11 +286,6 @@
                                       HorizontalAlignment="Left"
                                       VerticalAlignment="Center"/>
 
-                            <Button Content="Forgot password?"
-                                    Style="{StaticResource LinkButton}"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"/>
-
                         </Grid>
 
                         <TextBlock x:Name="LoginError"

@@ -2882,13 +2882,43 @@ public partial class ChatWindow
     }
 
 
-    private async Task ShowPinnedMessagesDialogAsync()
+    private async Task ShowPinnedMessagesDialogAsync(ChatEntry? targetChat = null)
     {
-        if (selectedChat?.ChatId is not int chatId || selectedChat.PinnedMessages.Count == 0)
+        var chat = targetChat ?? selectedChat;
+        if (chat?.ChatId is not int chatId)
             return;
 
+        if (chat.PinnedMessages.Count == 0)
+        {
+            var emptyDialog = CreateChatDialog(
+                "Pinned messages",
+                "No pinned messages in this chat yet.",
+                out var emptyPanel);
+            emptyDialog.Width = 400;
+            emptyDialog.Height = 200;
+
+            var hint = new TextBlock
+            {
+                Text = "Right-click any message in this chat and choose \"Pin\" to save it here.",
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+            emptyPanel.Children.Add(hint);
+
+            var okBtn = CreateDialogButton("Close", false);
+            okBtn.HorizontalAlignment = HorizontalAlignment.Right;
+            okBtn.Margin = new Thickness(0, 16, 0, 0);
+            okBtn.Click += (_, _) => emptyDialog.Close();
+            emptyPanel.Children.Add(okBtn);
+
+            emptyDialog.ShowDialog();
+            return;
+        }
+
         var dialog = CreateChatDialog(
-            $"Pinned messages ({selectedChat.PinnedMessages.Count})",
+            $"Pinned messages ({chat.PinnedMessages.Count})",
             "Click a message to jump to it",
             out var panel);
         dialog.Width = 440;
@@ -2904,7 +2934,7 @@ public partial class ChatWindow
 
         int? jumpToMessageId = null;
 
-        foreach (var pin in selectedChat.PinnedMessages.ToList())
+        foreach (var pin in chat.PinnedMessages.ToList())
         {
             var card = new Border
             {
@@ -2979,7 +3009,7 @@ public partial class ChatWindow
         closeBtn.Click += (_, _) => dialog.Close();
         panel.Children.Add(closeBtn);
 
-        if (dialog.ShowDialog() == true && jumpToMessageId is int targetId)
+        if (dialog.ShowDialog() == true && jumpToMessageId is int targetId && ReferenceEquals(chat, selectedChat))
             await ScrollToMessageAsync(targetId);
     }
 

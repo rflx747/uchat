@@ -641,7 +641,8 @@
                                                              HorizontalAlignment="Right"
                                                              VerticalAlignment="Bottom"
                                                              Visibility="{Binding Online}"/>
-                                                    <Border Background="{DynamicResource BrushB51640}"
+
+                                                    <Border 
                                                             BorderBrush="{DynamicResource Brush26060D}"
                                                             BorderThickness="1.5"
                                                             CornerRadius="9"
@@ -651,6 +652,18 @@
                                                             HorizontalAlignment="Right"
                                                             VerticalAlignment="Top"
                                                             Visibility="{Binding UnreadVisibility}">
+
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="{DynamicResource BrushB51640}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                            <Setter Property="Background" Value="#6B7280"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
                                                         <TextBlock Text="{Binding Unread}"
                                                                    Foreground="White"
                                                                    FontSize="10"
@@ -658,6 +671,33 @@
                                                                    HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center"/>
                                                     </Border>
+
+
+                                                    <Border Width="18"
+                                                                    Height="18"
+                                                                    CornerRadius="9"
+                                                                    Background="{DynamicResource Brush381019}"
+                                                                    BorderBrush="{DynamicResource Brush26060D}"
+                                                                    BorderThickness="1.5"
+                                                                    HorizontalAlignment="Left"
+                                                                    VerticalAlignment="Bottom"
+                                                                    ToolTip="Notifications muted">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <ui:SymbolIcon Symbol="AlertOff24"
+                                                                               FontSize="10"
+                                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                                               HorizontalAlignment="Center"
+                                                                               VerticalAlignment="Center"/>
+                                                            </Border>
 
                                                 </Grid>
 
@@ -1075,102 +1115,119 @@
                                                 </Grid>
 
                                                 <StackPanel Grid.Column="1"
-                                                            Margin="10,0,0,0"
-                                                            VerticalAlignment="Center">
+                                                         Margin="10,0,0,0"
+                                                         VerticalAlignment="Center">
 
-                                                    <TextBlock Text="{Binding Name}"
-                                                               FontSize="15"
-                                                               FontWeight="Medium"
-                                                               Foreground="{DynamicResource BrushFFF5F6}"
-                                                               TextTrimming="CharacterEllipsis"/>
+                                                 <Grid HorizontalAlignment="Left">
+                                                     <Grid.ColumnDefinitions>
+                                                         <ColumnDefinition Width="*"/>
+                                                         <ColumnDefinition Width="Auto"/>
+                                                     </Grid.ColumnDefinitions>
 
-                                                    <TextBlock Text="{Binding SubtitleText}"
-                                                               FontSize="12"
-                                                               Margin="0,4,0,0"
-                                                               TextTrimming="CharacterEllipsis">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Foreground" Value="{DynamicResource BrushC6A4AD}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding HasDraft}" Value="True">
-                                                                        <Setter Property="Foreground" Value="#E05A4F" />
-                                                                        <Setter Property="FontWeight" Value="Medium" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsTypingActive}" Value="True">
-                                                                        <Setter Property="Foreground" Value="#46DC6E" />
-                                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
+                                                     <TextBlock Grid.Column="0"
+                                                                Text="{Binding Name}"
+                                                                FontSize="15"
+                                                                FontWeight="Medium"
+                                                                Foreground="{DynamicResource BrushFFF5F6}"
+                                                                TextTrimming="CharacterEllipsis"/>
 
-                                                    <StackPanel Orientation="Horizontal"
-                                                                Margin="0,3,0,0">
+                                                     <ui:SymbolIcon Grid.Column="1"
+                                                                    Symbol="AlertOff24"
+                                                                    FontSize="13"
+                                                                    Margin="5,1,0,0"
+                                                                    VerticalAlignment="Center"
+                                                                    Foreground="{DynamicResource BrushC6A4AD}"
+                                                                    Opacity="0.72"
+                                                                    ToolTip="Notifications muted">
+                                                         <ui:SymbolIcon.Style>
+                                                             <Style TargetType="ui:SymbolIcon">
+                                                                 <Setter Property="Visibility" Value="Collapsed"/>
+                                                                 <Style.Triggers>
+                                                                     <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                         <Setter Property="Visibility" Value="Visible"/>
+                                                                     </DataTrigger>
+                                                                 </Style.Triggers>
+                                                             </Style>
+                                                         </ui:SymbolIcon.Style>
+                                                     </ui:SymbolIcon>
+                                                 </Grid>
 
-                                                        <ui:SymbolIcon Symbol="Pin24"
-                                                                       FontSize="12"
-                                                                       Margin="0,0,6,0"
-                                                                       Foreground="{DynamicResource BrushF04B70}">
-                                                            <ui:SymbolIcon.Style>
-                                                                <Style TargetType="ui:SymbolIcon">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsPinned}"
-                                                                                     Value="True">
-                                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </ui:SymbolIcon.Style>
-                                                        </ui:SymbolIcon>
+                                                 <TextBlock Text="{Binding SubtitleText}"
+                                                            FontSize="12"
+                                                            Margin="0,4,0,0"
+                                                            TextTrimming="CharacterEllipsis">
+                                                     <TextBlock.Style>
+                                                         <Style TargetType="TextBlock">
+                                                             <Setter Property="Foreground" Value="{DynamicResource BrushC6A4AD}" />
+                                                             <Style.Triggers>
+                                                                 <DataTrigger Binding="{Binding HasDraft}" Value="True">
+                                                                     <Setter Property="Foreground" Value="#E05A4F" />
+                                                                     <Setter Property="FontWeight" Value="Medium" />
+                                                                 </DataTrigger>
+                                                                 <DataTrigger Binding="{Binding IsTypingActive}" Value="True">
+                                                                     <Setter Property="Foreground" Value="#46DC6E" />
+                                                                     <Setter Property="FontWeight" Value="SemiBold" />
+                                                                 </DataTrigger>
+                                                             </Style.Triggers>
+                                                         </Style>
+                                                     </TextBlock.Style>
+                                                 </TextBlock>
 
-                                                        <ui:SymbolIcon Symbol="AlertOff24"
-                                                                       FontSize="12"
-                                                                       Foreground="{DynamicResource BrushC6A4AD}">
-                                                            <ui:SymbolIcon.Style>
-                                                                <Style TargetType="ui:SymbolIcon">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsMuted}"
-                                                                                     Value="True">
-                                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </ui:SymbolIcon.Style>
-                                                        </ui:SymbolIcon>
+                                             </StackPanel>
 
-                                                    </StackPanel>
+                                             <StackPanel Grid.Column="2"
+                                                         Orientation="Horizontal"
+                                                         VerticalAlignment="Center"
+                                                         Margin="8,0,0,0">
 
-                                                </StackPanel>
+                                                 <ui:SymbolIcon Symbol="Pin24"
+                                                                FontSize="12"
+                                                                Margin="0,0,6,0"
+                                                                VerticalAlignment="Center"
+                                                                Foreground="{DynamicResource BrushC6A4AD}"
+                                                                Opacity="0.75"
+                                                                ToolTip="Pinned chat">
+                                                     <ui:SymbolIcon.Style>
+                                                         <Style TargetType="ui:SymbolIcon">
+                                                             <Setter Property="Visibility" Value="Collapsed"/>
+                                                             <Style.Triggers>
+                                                                 <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                                     <Setter Property="Visibility" Value="Visible"/>
+                                                                 </DataTrigger>
+                                                             </Style.Triggers>
+                                                         </Style>
+                                                     </ui:SymbolIcon.Style>
+                                                 </ui:SymbolIcon>
 
-                                                <Border Grid.Column="2"
-                                                        Background="{DynamicResource BrushB51640}"
-                                                        CornerRadius="10"
-                                                        MinWidth="20"
-                                                        Height="20"
-                                                        Padding="6,0"
-                                                        Margin="8,0,0,0"
-                                                        VerticalAlignment="Center">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasUnread}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
+                                                 <Border CornerRadius="10"
+                                                         MinWidth="20"
+                                                         Height="20"
+                                                         Padding="6,0"
+                                                         VerticalAlignment="Center">
+                                                     <Border.Style>
+                                                         <Style TargetType="Border">
+                                                             <Setter Property="Visibility" Value="Collapsed"/>
+                                                             <Setter Property="Background" Value="{DynamicResource BrushB51640}"/>
+                                                             <Style.Triggers>
+                                                                 <DataTrigger Binding="{Binding HasUnread}" Value="True">
+                                                                     <Setter Property="Visibility" Value="Visible"/>
+                                                                 </DataTrigger>
+                                                                 <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                     <Setter Property="Background" Value="#6B7280"/>
+                                                                 </DataTrigger>
+                                                             </Style.Triggers>
+                                                         </Style>
+                                                     </Border.Style>
 
-                                                    <TextBlock Text="{Binding UnreadCount}"
-                                                               Foreground="White"
-                                                               FontSize="11"
-                                                               FontWeight="SemiBold"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                                </Border>
+                                                     <TextBlock Text="{Binding UnreadCount}"
+                                                                Foreground="White"
+                                                                FontSize="11"
+                                                                FontWeight="SemiBold"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"/>
+                                                 </Border>
+
+                                             </StackPanel>
 
                                             </Grid>
 
