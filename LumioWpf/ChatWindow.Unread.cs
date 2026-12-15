@@ -252,7 +252,9 @@ namespace LumioWpf
                 return;
             }
 
-            double threshold = sv.CanContentScroll ? 0.5 : 40.0;
+            bool isItemScroll = sv.CanContentScroll
+             && VirtualizingPanel.GetScrollUnit(MessagesList) == ScrollUnit.Item;
+            double threshold = isItemScroll ? 0.5 : 20.0;
             double distanceFromBottom = sv.ExtentHeight - (sv.VerticalOffset + sv.ViewportHeight);
             bool isNearBottom = sv.ExtentHeight <= sv.ViewportHeight || distanceFromBottom <= threshold;
             _isUserNearBottom = isNearBottom;
@@ -291,12 +293,6 @@ namespace LumioWpf
             if (chat.Messages.Count == 0)
                 return -1;
 
-            if (sv.CanContentScroll)
-            {
-                int idx = (int)Math.Floor(sv.VerticalOffset + Math.Max(1.0, sv.ViewportHeight)) - 1;
-                return Math.Clamp(idx, 0, chat.Messages.Count - 1);
-            }
-
             for (int i = chat.Messages.Count - 1; i >= 0; i--)
             {
                 if (MessagesList.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement container
@@ -307,6 +303,14 @@ namespace LumioWpf
                     if (topLeft.Y < MessagesList.ActualHeight - 16 && topLeft.Y + container.ActualHeight > 0)
                         return i;
                 }
+            }
+
+            bool isItemScroll = sv.CanContentScroll
+                && VirtualizingPanel.GetScrollUnit(MessagesList) == ScrollUnit.Item;
+            if (isItemScroll)
+            {
+                int idx = (int)Math.Floor(sv.VerticalOffset + Math.Max(1.0, sv.ViewportHeight)) - 1;
+                return Math.Clamp(idx, 0, chat.Messages.Count - 1);
             }
 
             return -1;
@@ -348,6 +352,12 @@ namespace LumioWpf
             {
                 ScrollToBottomBadgeText.Text = count > 99 ? "99+" : count.ToString();
                 ScrollToBottomBadge.Visibility = Visibility.Visible;
+
+                if (selectedChat?.IsMuted == true)
+                    ScrollToBottomBadge.Background = MutedUnreadBadgeBrush;
+                else
+                    ScrollToBottomBadge.SetResourceReference(Border.BackgroundProperty, "BrushB51640");
+
             }
             else
             {
