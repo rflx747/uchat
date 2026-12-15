@@ -155,4 +155,14 @@ public partial class SettingsView : UserControl
         KeepCalendar.IsEnabled = enabled;
         KeepTasks.IsEnabled = enabled;
     }
+
+    private void PrivacyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+
+    }
+
+    private void OpenBlockedUsers_Click(object sender, RoutedEventArgs e)
+    {
+
+    }
 }

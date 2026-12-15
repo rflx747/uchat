@@ -1,7 +1,8 @@
-<UserControl x:Class="LumioWpf.Views.SettingsView"
+<UserControl
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="LumioWpf.Views.SettingsView"
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}">
 
@@ -11,14 +12,14 @@
                 <ResourceDictionary Source="../Themes/PageStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
-            <Style x:Key="SettingsTab" TargetType="TabItem">
+            <Style x:Key="SettingsTab" TargetType="{x:Type TabItem}">
                 <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
                 <Setter Property="FontSize" Value="15"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Margin" Value="0,2"/>
                 <Setter Property="Template">
                     <Setter.Value>
-                        <ControlTemplate TargetType="TabItem">
+                        <ControlTemplate TargetType="{x:Type TabItem}">
                             <Border x:Name="Surface"
                                     Background="Transparent"
                                     CornerRadius="8"
@@ -43,14 +44,14 @@
                 </Setter>
             </Style>
 
-            <Style x:Key="SwitchStyle" TargetType="CheckBox">
+            <Style x:Key="SwitchStyle" TargetType="{x:Type CheckBox}">
                 <Setter Property="Foreground" Value="{DynamicResource BrushFFF5F6}"/>
                 <Setter Property="FontSize" Value="15"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Margin" Value="0,10"/>
                 <Setter Property="Template">
                     <Setter.Value>
-                        <ControlTemplate TargetType="CheckBox">
+                        <ControlTemplate TargetType="{x:Type CheckBox}">
                             <Grid Background="Transparent">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -92,7 +93,7 @@
                 </Setter>
             </Style>
 
-            <Style x:Key="SettingsCard" TargetType="Border">
+            <Style x:Key="SettingsCard" TargetType="{x:Type Border}">
                 <Setter Property="Background" Value="{DynamicResource Brush381019}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource Brush65303D}"/>
                 <Setter Property="BorderThickness" Value="1"/>
@@ -101,13 +102,13 @@
                 <Setter Property="Margin" Value="0,0,0,14"/>
             </Style>
 
-            <Style x:Key="SectionHeading" TargetType="TextBlock">
+            <Style x:Key="SectionHeading" TargetType="{x:Type TextBlock}">
                 <Setter Property="FontSize" Value="24"/>
                 <Setter Property="FontWeight" Value="Light"/>
                 <Setter Property="Margin" Value="0,0,0,8"/>
             </Style>
 
-            <Style x:Key="SettingsHint" TargetType="TextBlock">
+            <Style x:Key="SettingsHint" TargetType="{x:Type TextBlock}">
                 <Setter Property="Opacity" Value="0.65"/>
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="TextWrapping" Value="Wrap"/>
@@ -134,7 +135,7 @@
                         BorderThickness="0">
 
                 <TabControl.Template>
-                    <ControlTemplate TargetType="TabControl">
+                    <ControlTemplate TargetType="{x:Type TabControl}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="230"/>
@@ -199,92 +200,92 @@
                                            Style="{StaticResource SettingsHint}"/>
 
                                 <Grid MaxWidth="600" HorizontalAlignment="Stretch">
-    <Grid.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface"
+                                    <Grid.Resources>
+                                        <Style TargetType="{x:Type Button}">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                            <Setter Property="VerticalAlignment" Value="Stretch"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                        <Border x:Name="Surface"
                                 Background="Transparent"
                                 CornerRadius="12">
-                            <ContentPresenter
+                                                            <ContentPresenter
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface"
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Surface"
                                         Property="Background"
                                         Value="{DynamicResource Brush591426}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface"
+                                                            </Trigger>
+                                                            <Trigger Property="IsPressed" Value="True">
+                                                                <Setter TargetName="Surface"
                                         Property="Opacity"
                                         Value="0.85"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Grid.Resources>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </Grid.Resources>
 
-    <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="20"/>
-        <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="20"/>
-        <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-<Button Grid.Row="2" Grid.ColumnSpan="3" Width="280" HorizontalAlignment="Center" Click="CustomTheme_Click"
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="20"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Button Grid.Row="2" Grid.ColumnSpan="3" Width="280" HorizontalAlignment="Center" Click="CustomTheme_Click"
                                         Background="Transparent"
                                         BorderThickness="0"
                                         HorizontalContentAlignment="Stretch"
                                         Cursor="Hand">
 
-                                    <Border x:Name="CustomThemeCard"
+                                        <Border x:Name="CustomThemeCard"
                                             Padding="12"
                                             CornerRadius="12"
                                             BorderThickness="2"
                                             BorderBrush="{DynamicResource Brush65303D}">
 
-                                        <StackPanel>
-                                            <Border Height="124"
+                                            <StackPanel>
+                                                <Border Height="124"
                                                     CornerRadius="8">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                        <GradientStop Color="#FF3333" Offset="0"/>
-                                                        <GradientStop Color="#FFFF33" Offset="0.17"/>
-                                                        <GradientStop Color="#33EE33" Offset="0.33"/>
-                                                        <GradientStop Color="#33EEEE" Offset="0.5"/>
-                                                        <GradientStop Color="#3333FF" Offset="0.67"/>
-                                                        <GradientStop Color="#AA33FF" Offset="0.83"/>
-                                                        <GradientStop Color="#FF33AA" Offset="1"/>
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                            </Border>
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <GradientStop Color="#FF3333" Offset="0"/>
+                                                            <GradientStop Color="#FFFF33" Offset="0.17"/>
+                                                            <GradientStop Color="#33EE33" Offset="0.33"/>
+                                                            <GradientStop Color="#33EEEE" Offset="0.5"/>
+                                                            <GradientStop Color="#3333FF" Offset="0.67"/>
+                                                            <GradientStop Color="#AA33FF" Offset="0.83"/>
+                                                            <GradientStop Color="#FF33AA" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                </Border>
 
-                                            <TextBlock Text="Custom theme"
+                                                <TextBlock Text="Custom theme"
                                                        Foreground="{DynamicResource BrushFFF5F6}"
                                                        FontSize="15"
                                                        Margin="0,12,0,0"/>
 
-                                            <TextBlock x:Name="CustomThemeState"
+                                                <TextBlock x:Name="CustomThemeState"
                                                        Text="Select"
                                                        Foreground="{DynamicResource BrushFFF5F6}"
                                                        FontSize="12"
                                                        Opacity="0.7"/>
-                                        </StackPanel>
-                                    </Border>
-                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </Button>
 
-    
+
 
                                     <Button Click="LightTheme_Click"
                                             Background="Transparent"
@@ -409,7 +410,7 @@
                             </StackPanel>
                         </Border>
 
-                        
+
                     </StackPanel>
                 </TabItem>
 
@@ -551,23 +552,59 @@
                         </StackPanel>
                     </TabItem.Header>
 
-                    <Border Style="{StaticResource SettingsCard}"
+                    <Grid>
+
+                        <Border x:Name="PrivacyMainPanel" Style="{StaticResource SettingsCard}"
                             VerticalAlignment="Top">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Privacy"
-                                       Style="{StaticResource SectionHeading}"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Manage your visibility and personal information"
-                                       Style="{StaticResource SettingsHint}"/>
-
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Online status" FontSize="16" Margin="0,12"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Search by username" FontSize="16" Margin="0,12"/>
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Blocked users" FontSize="16" Margin="0,12"/>
-
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Coming soon"
-                                       Opacity="0.6"
-                                       Margin="0,20,0,0"/>
-                        </StackPanel>
-                    </Border>
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Privacy"
+                                    Style="{StaticResource SectionHeading}"/>
+                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Manage your visibility and personal information"
+                                    Style="{StaticResource SettingsHint}"/>
+                                <Grid Margin="0,8,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock TextWrapping="Wrap" Text="Online status" FontSize="16" Foreground="{DynamicResource BrushFFF5F6}"/>
+                                        <TextBlock TextWrapping="Wrap" Text="Choose who can see you are online" FontSize="12" Padding="0,3,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="OnlineVisibilityCombo" Width="165" Grid.Column="1" SelectionChanged="PrivacyCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Visible"/>
+                                        <ComboBoxItem Content="Contacts only"/>
+                                        <ComboBoxItem Content="Hidden"/>
+                                    </ComboBox>
+                                </Grid>
+                                <Grid Margin="0,8,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock TextWrapping="Wrap" Text="Search by username" FontSize="16" Foreground="{DynamicResource BrushFFF5F6}"/>
+                                        <TextBlock TextWrapping="Wrap" Text="Allow others to find you by your username" FontSize="12" Padding="0,3,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="SearchByUsernameCombo" Width="165" Grid.Column="1" SelectionChanged="PrivacyCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Allowed"/>
+                                        <ComboBoxItem Content="Disallowed"/>
+                                    </ComboBox>
+                                </Grid>
+                                <Grid Margin="0,8,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock TextWrapping="Wrap" Text="Blocked users" FontSize="16" Foreground="{DynamicResource BrushFFF5F6}"/>
+                                        <TextBlock x:Name="BlockedUsersCountHint" TextWrapping="Wrap" Text="No blocked users" FontSize="12" Padding="0,3,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                    </StackPanel>
+                                    <Button Content="Manage" Grid.Column="1" MinWidth="110" Style="{DynamicResource PageButton}" Click="OpenBlockedUsers_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="PrivacyStatusText" TextWrapping="Wrap" FontSize="13" Padding="0,16,0,0" Foreground="{DynamicResource BrushC6A4AD}" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <TabItem>

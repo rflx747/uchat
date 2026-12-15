@@ -17,6 +17,8 @@ public sealed partial class UchatClientService : IDisposable
     private int _disposed;
     private string? _sessionToken;
     private TaskCompletionSource<UpdateMemberRoleResponseDto>? _updateMemberRoleTcs;
+    private readonly object _privacyLock = new();
+    private readonly List<BlockedUserDto> _blockedUsers = new();
 
     public event Action<ChatCreatedDto>? ChatCreated;
     public event Action<NewMessageDto>? NewMessage;
@@ -35,6 +37,7 @@ public sealed partial class UchatClientService : IDisposable
     public event Action? Reconnected;
     public event Action<MemberRoleUpdatedDto>? MemberRoleUpdated;
     public event Action<TypingStatusDto>? TypingStatusReceived;
+    public event Action? PrivacyChanged;
 
     private static readonly string TokenFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -48,6 +51,8 @@ public sealed partial class UchatClientService : IDisposable
     public string? CurrentUsername { get; private set; }
     public event Action<UserAvatarUpdatedDto>? UserAvatarUpdated;
     public int CurrentAvatarVersion { get; private set; }
+    public OnlineVisibility CurrentOnlineVisibility { get; private set; } = OnlineVisibility.Everyone;
+    public bool CurrentAllowSearchByUsername { get; private set; } = true;
 
 
     private UchatClientService() { }
@@ -172,6 +177,10 @@ public sealed partial class UchatClientService : IDisposable
         CurrentUserId = null;
         CurrentUsername = null;
         CurrentAvatarVersion = 0;
+        CurrentOnlineVisibility = OnlineVisibility.Everyone;
+        CurrentAllowSearchByUsername = true;
+        lock (_privacyLock)
+            _blockedUsers.Clear();
 
         await _lock.WaitAsync();
         try
@@ -567,7 +576,43 @@ public sealed partial class UchatClientService : IDisposable
                                     UserAvatarUpdated?.Invoke(avatarUpdatedDto);
                                 }
                                 break;
-                                                
+
+                            case PacketType.GetPrivacySettingsResponse:
+                                if (packet.GetPayload<GetPrivacySettingsResponseDto>() is { } privacyRes)
+                                {
+                                    if (privacyRes.Success)
+                                        ApplyPrivacySnapshot(privacyRes.OnlineVisibility, privacyRes.AllowSearchByUsername, privacyRes.BlockedUsers);
+                                    Interlocked.Exchange(ref _getPrivacySettingsTcs, null)?.TrySetResult(privacyRes);
+                                }
+                                break;
+
+                            case PacketType.UpdatePrivacySettingsResponse:
+                                if (packet.GetPayload<UpdatePrivacySettingsResponseDto>() is { } updatePrivacyRes)
+                                {
+                                    if (updatePrivacyRes.Success)
+                                        ApplyPrivacySettingsOnly(updatePrivacyRes.OnlineVisibility, updatePrivacyRes.AllowSearchByUsername);
+                                    Interlocked.Exchange(ref _updatePrivacySettingsTcs, null)?.TrySetResult(updatePrivacyRes);
+                                }
+                                break;
+
+                            case PacketType.BlockUserResponse:
+                                if (packet.GetPayload<BlockUserResponseDto>() is { } blockRes)
+                                {
+                                    if (blockRes.Success && blockRes.BlockedUser is { } blockedUser)
+                                        AddBlockedUserLocal(blockedUser);
+                                    Interlocked.Exchange(ref _blockUserTcs, null)?.TrySetResult(blockRes);
+                                }
+                                break;
+
+                            case PacketType.UnblockUserResponse:
+                                if (packet.GetPayload<UnblockUserResponseDto>() is { } unblockRes)
+                                {
+                                    if (unblockRes.Success && unblockRes.TargetUserId > 0)
+                                        RemoveBlockedUserLocal(unblockRes.TargetUserId);
+                                    Interlocked.Exchange(ref _unblockUserTcs, null)?.TrySetResult(unblockRes);
+                                }
+                                break;
+
                             default:
                                 TryHandleTaskPacket(packet);
                                 break;
@@ -605,6 +650,10 @@ public sealed partial class UchatClientService : IDisposable
             Interlocked.Exchange(ref _updateMemberRoleTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _uploadAvatarTcs, null)?.TrySetCanceled();
             Interlocked.Exchange(ref _deleteAvatarTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _getPrivacySettingsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _updatePrivacySettingsTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _blockUserTcs, null)?.TrySetCanceled();
+            Interlocked.Exchange(ref _unblockUserTcs, null)?.TrySetCanceled();
 
             foreach (var key in _getAvatarTcs.Keys)
             {
@@ -759,6 +808,10 @@ public sealed partial class UchatClientService : IDisposable
     private TaskCompletionSource<UploadAvatarResponseDto>? _uploadAvatarTcs;
     private TaskCompletionSource<DeleteAvatarResponseDto>? _deleteAvatarTcs;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource<GetAvatarResponseDto>> _getAvatarTcs = new();
+    private TaskCompletionSource<GetPrivacySettingsResponseDto>? _getPrivacySettingsTcs;
+    private TaskCompletionSource<UpdatePrivacySettingsResponseDto>? _updatePrivacySettingsTcs;
+    private TaskCompletionSource<BlockUserResponseDto>? _blockUserTcs;
+    private TaskCompletionSource<UnblockUserResponseDto>? _unblockUserTcs;
 
     private static void SaveToken(string token)
     {
@@ -1589,6 +1642,145 @@ public sealed partial class UchatClientService : IDisposable
             _getAvatarTcs.TryRemove(userId, out _);
             return new GetAvatarResponseDto(false, "Server response timeout.", userId);
         }
+    }
+
+    public IReadOnlyList<BlockedUserDto> GetBlockedUsersSnapshot()
+    {
+        lock (_privacyLock)
+            return _blockedUsers.ToList();
+    }
+
+    public bool IsUserBlocked(string? username)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return false;
+
+        lock (_privacyLock)
+            return _blockedUsers.Any(u => string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool IsUserBlocked(int userId)
+    {
+        if (userId <= 0)
+            return false;
+
+        lock (_privacyLock)
+            return _blockedUsers.Any(u => u.UserId == userId);
+    }
+
+    private void ApplyPrivacySnapshot(
+        OnlineVisibility visibility,
+        bool allowSearch,
+        List<BlockedUserDto>? blockedUsers)
+    {
+        CurrentOnlineVisibility = visibility;
+        CurrentAllowSearchByUsername = allowSearch;
+        lock (_privacyLock)
+        {
+            _blockedUsers.Clear();
+            if (blockedUsers is not null)
+                _blockedUsers.AddRange(blockedUsers);
+        }
+        PrivacyChanged?.Invoke();
+    }
+
+    private void ApplyPrivacySettingsOnly(OnlineVisibility visibility, bool allowSearch)
+    {
+        CurrentOnlineVisibility = visibility;
+        CurrentAllowSearchByUsername = allowSearch;
+        PrivacyChanged?.Invoke();
+    }
+
+    private void AddBlockedUserLocal(BlockedUserDto user)
+    {
+        lock (_privacyLock)
+        {
+            if (_blockedUsers.All(u => u.UserId != user.UserId))
+                _blockedUsers.Add(user);
+        }
+        PrivacyChanged?.Invoke();
+    }
+
+    private void RemoveBlockedUserLocal(int userId)
+    {
+        lock (_privacyLock)
+            _blockedUsers.RemoveAll(u => u.UserId == userId);
+        PrivacyChanged?.Invoke();
+    }
+
+    public async Task<GetPrivacySettingsResponseDto> GetPrivacySettingsAsync()
+    {
+        var tcs = new TaskCompletionSource<GetPrivacySettingsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getPrivacySettingsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetPrivacySettingsRequest, new GetPrivacySettingsRequestDto());
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getPrivacySettingsTcs, null);
+            return new GetPrivacySettingsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new GetPrivacySettingsResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<UpdatePrivacySettingsResponseDto> UpdatePrivacySettingsAsync(
+        OnlineVisibility visibility,
+        bool allowSearchByUsername)
+    {
+        var tcs = new TaskCompletionSource<UpdatePrivacySettingsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _updatePrivacySettingsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.UpdatePrivacySettingsRequest,
+            new UpdatePrivacySettingsRequestDto(visibility, allowSearchByUsername));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _updatePrivacySettingsTcs, null);
+            return new UpdatePrivacySettingsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new UpdatePrivacySettingsResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<BlockUserResponseDto> BlockUserAsync(int targetUserId = 0, string? username = null)
+    {
+        var tcs = new TaskCompletionSource<BlockUserResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _blockUserTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.BlockUserRequest,
+            new BlockUserRequestDto(targetUserId, username));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _blockUserTcs, null);
+            return new BlockUserResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new BlockUserResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<UnblockUserResponseDto> UnblockUserAsync(int targetUserId)
+    {
+        var tcs = new TaskCompletionSource<UnblockUserResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _unblockUserTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(
+            PacketType.UnblockUserRequest,
+            new UnblockUserRequestDto(targetUserId));
+
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _unblockUserTcs, null);
+            return new UnblockUserResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new UnblockUserResponseDto(false, "Server response timeout."); }
     }
 
 }
