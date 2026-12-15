@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Remove="Sounds\notificationsound.wav" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
     <PackageReference Include="NAudio" Version="3.3.0" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
@@ -17,6 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Uchat.Shared\Uchat.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Sounds\notificationsound.wav" />
   </ItemGroup>
 
 </Project>

@@ -477,19 +477,37 @@ public partial class ChatWindow : FluentWindow
                 UpdateUnreadBadges();
             }
 
-            if (!isMine && !(isChatVisible && IsActive))
+            if (!isMine && !(isChatVisible && IsActive) && !chat.IsMuted)
             {
-                string body = string.IsNullOrWhiteSpace(dto.Text)
-                    ? (string.IsNullOrWhiteSpace(dto.AttachmentName) ? "New message" : dto.AttachmentName)
-                    : dto.Text.Trim();
-                if (body.Length > 80)
-                    body = body[..80] + "...";
+                var settings = LocalSettings.Current;
+                bool isPrivate = string.Equals(chat.Type, "Private", StringComparison.OrdinalIgnoreCase);
 
-                string from = string.Equals(chat.Type, "Private", StringComparison.OrdinalIgnoreCase)
-                    ? dto.Sender
-                    : $"{dto.Sender} ({chat.Name})";
+                bool allowNotice = isPrivate
+                    ? settings.Messages && !(settings.Study && settings.MutePersonal)
+                    : settings.Groups;
 
-                ReminderService.ShowNotice(this, from, body, NotificationKind.Message);
+                if (allowNotice)
+                {
+                    string body;
+                    if (!settings.Preview)
+                    {
+                        body = "New message";
+                    }
+                    else
+                    {
+                        body = string.IsNullOrWhiteSpace(dto.Text)
+                            ? (string.IsNullOrWhiteSpace(dto.AttachmentName) ? "New message" : dto.AttachmentName)
+                            : dto.Text.Trim();
+                        if (body.Length > 80)
+                            body = body[..80] + "...";
+                    }
+
+                    string from = isPrivate
+                        ? dto.Sender
+                        : $"{dto.Sender} ({chat.Name})";
+
+                    ReminderService.ShowNotice(this, from, body, NotificationKind.Message);
+                }
             }
         });
 

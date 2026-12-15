@@ -451,7 +451,7 @@
                                     HorizontalAlignment="Left"
                                     Margin="0,18,0,0"/>
 
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are stored for this session. Notification delivery is not connected yet."
+                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are saved locally on this device and apply to message notifications."
                                        Style="{StaticResource SettingsHint}"
                                        Margin="0,18,0,0"/>
                         </StackPanel>
@@ -488,7 +488,7 @@
                                     HorizontalAlignment="Left"
                                     Margin="0,18,0,0"/>
 
-                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Automatic reminder delivery is not connected yet."
+                            <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are saved locally on this device and apply to automatic reminders."
                                        Style="{StaticResource SettingsHint}"
                                        Margin="0,18,0,0"/>
                         </StackPanel>
@@ -535,7 +535,7 @@
                                           Content="Keep task notifications"
                                           Style="{StaticResource SwitchStyle}"/>
 
-                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Study mode preferences are ready for integration. Messages are not muted yet."
+                                <TextBlock Foreground="{DynamicResource BrushFFF5F6}" Text="Preferences are saved locally on this device and apply immediately when Study mode is enabled."
                                            Style="{StaticResource SettingsHint}"
                                            Margin="0,16,0,0"/>
                             </StackPanel>
