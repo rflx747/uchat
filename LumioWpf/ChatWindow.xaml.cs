@@ -814,6 +814,7 @@ public partial class ChatWindow : FluentWindow
                 m.IsMedia));
             addedAny = true;
         }
+        chat.IsHistoryLoaded = true;
 
         if (ReferenceEquals(chat, selectedChat))
         {
