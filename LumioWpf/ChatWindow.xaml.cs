@@ -537,9 +537,11 @@ public partial class ChatWindow : FluentWindow
             }
         });
 
-    private void OnMessageDeleted(MessageDeletedDto dto) =>
+        private void OnMessageDeleted(MessageDeletedDto dto) =>
         Dispatcher.InvokeAsync(() =>
         {
+            StopVoiceIfPlayingMessage(dto.MessageId);
+
             var chat = chats.FirstOrDefault(c => c.ChatId == dto.ChatId);
             var message = chat?.Messages.FirstOrDefault(m => m.MessageId == dto.MessageId);
             if (message == null)
@@ -646,12 +648,13 @@ public partial class ChatWindow : FluentWindow
         });
 
     private void OnConnectionLost() =>
-        Dispatcher.InvokeAsync(() =>
-        {
-            MessagesList.Visibility = Visibility.Collapsed;
-            ConversationPanel.IsEnabled = false;
-            ReconnectOverlay.Visibility = Visibility.Visible;
-        });
+    Dispatcher.InvokeAsync(() =>
+    {
+        ResetVoiceOnContextChange();
+        MessagesList.Visibility = Visibility.Collapsed;
+        ConversationPanel.IsEnabled = false;
+        ReconnectOverlay.Visibility = Visibility.Visible;
+    });
 
     private void OnReconnected() =>
         _ = Dispatcher.InvokeAsync(async () =>
@@ -830,7 +833,13 @@ public partial class ChatWindow : FluentWindow
         }
 
     private void OnChatDeleted(ChatDeletedDto dto) =>
-        Dispatcher.InvokeAsync(() => RemoveChatFromUi(dto.ChatId));
+    Dispatcher.InvokeAsync(() =>
+    {
+        if (selectedChat?.ChatId == dto.ChatId)
+            ResetVoiceOnContextChange();
+
+        RemoveChatFromUi(dto.ChatId);
+    });
 
     private void OnGroupRoleUpdated(GroupRoleUpdatedDto dto)
     {
@@ -872,6 +881,7 @@ public partial class ChatWindow : FluentWindow
             ResetScrollToBottomState();
             StopTypingForCurrentChat();
             ClearAttachment();
+            ResetVoiceOnContextChange();
 
             if (editingMessage != null)
             {
@@ -2368,14 +2378,109 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
     public long? AttachmentSize { get; } = attachmentSize;
     public bool IsMedia { get; } = isMedia;
     public bool HasAttachment => !string.IsNullOrEmpty(AttachmentName);
-public bool IsImageAttachment =>
+    public bool IsImageAttachment =>
         HasAttachment &&
         InlineImageExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
     public bool IsVideoAttachment =>
         HasAttachment &&
         InlineVideoExtensions.Contains(System.IO.Path.GetExtension(AttachmentName ?? string.Empty));
     public bool IsVisualMediaAttachment => IsImageAttachment || IsVideoAttachment;
-    public bool IsFileAttachment => HasAttachment && !IsVisualMediaAttachment;
+    public bool IsVoiceAttachment =>
+        HasAttachment &&
+        !string.IsNullOrEmpty(AttachmentName) &&
+        AttachmentName.StartsWith("voice_", StringComparison.OrdinalIgnoreCase) &&
+        (AttachmentName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ||
+         AttachmentName.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) ||
+         AttachmentName.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase) ||
+         AttachmentName.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase));
+
+    public bool IsFileAttachment => HasAttachment && !IsVisualMediaAttachment && !IsVoiceAttachment;
+
+    private bool _isVoicePlaying;
+    private bool _isVoiceLoading;
+    private double _voiceProgress;
+    private string? _voiceDurationText;
+
+    public bool IsVoicePlaying
+    {
+        get => _isVoicePlaying;
+        set
+        {
+            if (_isVoicePlaying == value) return;
+            _isVoicePlaying = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVoicePlaying)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VoicePlaySymbol)));
+        }
+    }
+
+    public bool IsVoiceLoading
+    {
+        get => _isVoiceLoading;
+        set
+        {
+            if (_isVoiceLoading == value) return;
+            _isVoiceLoading = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVoiceLoading)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VoicePlaySymbol)));
+        }
+    }
+
+    public string VoicePlaySymbol => _isVoiceLoading ? "…" : (_isVoicePlaying ? "⏸" : "▶");
+
+    public double VoiceProgress
+    {
+        get => _voiceProgress;
+        set
+        {
+            if (Math.Abs(_voiceProgress - value) < 0.05) return;
+            _voiceProgress = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VoiceProgress)));
+        }
+    }
+
+    public string DefaultVoiceDurationText => EstimateVoiceDuration(AttachmentSizeDisplay);
+
+    public string VoiceDurationText
+    {
+        get => string.IsNullOrEmpty(_voiceDurationText) ? DefaultVoiceDurationText : _voiceDurationText;
+        set
+        {
+            if (_voiceDurationText == value) return;
+            _voiceDurationText = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VoiceDurationText)));
+        }
+    }
+
+    private static string EstimateVoiceDuration(string? sizeText)
+    {
+        if (string.IsNullOrWhiteSpace(sizeText))
+            return "0:00";
+
+        var parts = sizeText.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+            return "0:00";
+
+        string numPart = parts[0].Replace(',', '.');
+        if (!double.TryParse(numPart,
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double value))
+        {
+            return "0:00";
+        }
+
+        string unit = parts.Length > 1 ? parts[1].ToUpperInvariant() : "B";
+        double bytes = unit switch
+        {
+            "MB" => value * 1024 * 1024,
+            "KB" => value * 1024,
+            _ => value
+        };
+
+        int totalSeconds = Math.Max(1, (int)Math.Round(Math.Max(0, bytes - 44) / 32000.0));
+        return $"{totalSeconds / 60}:{totalSeconds % 60:D2}";
+    }
+    
     public string VideoExtensionBadge
     {
         get

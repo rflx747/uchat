@@ -141,7 +141,7 @@ static async Task HandleClientAsync(
                         session.Username = res.Username ?? string.Empty;
                         if (!wasOnline)
                         {
-                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                            await BroadcastUserStatusAsync(sessions, chatService, uid, session.Username, true);
                         }
                     }
 
@@ -163,7 +163,7 @@ static async Task HandleClientAsync(
                         session.Username = res.Username ?? string.Empty;
                         if (!wasOnline)
                         {
-                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                            await BroadcastUserStatusAsync(sessions, chatService, uid, session.Username, true);
                         }
                     }
 
@@ -185,7 +185,7 @@ static async Task HandleClientAsync(
                         session.Username = res.Username ?? string.Empty;
                         if (!wasOnline)
                         {
-                            await BroadcastUserStatusAsync(sessions, uid, session.Username, true);
+                            await BroadcastUserStatusAsync(sessions, chatService, uid, session.Username, true);
                         }
                     }
 
@@ -202,7 +202,7 @@ static async Task HandleClientAsync(
                         session.Username = string.Empty;
                         if (!IsUserOnline(sessions, uid))
                         {
-                            await BroadcastUserStatusAsync(sessions, uid, uname, false);
+                            await BroadcastUserStatusAsync(sessions, chatService, uid, uname, false);
                         }
                     }
                     continue;
@@ -794,13 +794,14 @@ static async Task HandleClientAsync(
                     {
                         int otherId = memberId == userId ? res.Value.Dto.OtherUserId!.Value : userId;
                         var title = memberId == userId ? res.Value.Dto.Title : session.Username;
+                        bool isOtherOnline = await chatService.CanViewerSeeTargetOnlineAsync(memberId, otherId, onlineIds);
                         await SendToUsersAsync(sessions, [memberId],
                             Packet.Create(PacketType.ChatCreated,
                                 new ChatCreatedDto(
                                     res.Value.Dto.ChatId,
                                     title,
                                     OtherUserId: otherId,
-                                    IsOnline: onlineIds.Contains(otherId))));
+                                    IsOnline: isOtherOnline)));
                     }
                     continue;
                 }
@@ -1298,7 +1299,11 @@ static async Task HandleClientAsync(
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.AddContactResponse, res));
-                    continue;
+                    
+                    if (res.Success && session.UserId is int uid)
+                        await SyncUserVisibilityAsync(sessions, chatService, uid, session.Username);
+
+                   continue;
                 }
 
                 if (packet.Type == PacketType.RemoveContactRequest)
@@ -1317,6 +1322,10 @@ static async Task HandleClientAsync(
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.RemoveContactResponse, res));
+                 
+                    if (res.Success && session.UserId is int uid)
+                        await SyncUserVisibilityAsync(sessions, chatService, uid, session.Username);
+                    
                     continue;
                 }
 
@@ -1358,6 +1367,107 @@ static async Task HandleClientAsync(
                     await session.SendSafeAsync(Packet.Create(PacketType.UpdateUsernameResponse, res));
                     continue;
                 }
+
+
+                if (packet.Type == PacketType.GetPrivacySettingsRequest)
+                {
+                    var res = session.UserId is not int userId
+                        ? new GetPrivacySettingsResponseDto(false, "Not authorized.")
+                        : await chatService.GetPrivacySettingsAsync(userId);
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetPrivacySettingsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.UpdatePrivacySettingsRequest)
+                {
+                    UpdatePrivacySettingsResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UpdatePrivacySettingsResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UpdatePrivacySettingsRequestDto>();
+                        res = req is null
+                            ? new UpdatePrivacySettingsResponseDto(false, "Invalid request payload.")
+                            : await chatService.UpdatePrivacySettingsAsync(userId, req);
+
+                        if (res.Success)
+                            await SyncUserVisibilityAsync(sessions, chatService, userId, session.Username);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UpdatePrivacySettingsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.BlockUserRequest)
+                {
+                    BlockUserResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new BlockUserResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<BlockUserRequestDto>();
+                        res = req is null
+                            ? new BlockUserResponseDto(false, "Invalid request payload.")
+                            : await chatService.BlockUserAsync(userId, req);
+
+                        if (res.Success && res.BlockedUser is { } blocked)
+                        {
+                            await SendToUsersAsync(sessions, [blocked.UserId],
+                                Packet.Create(PacketType.UserStatusChanged,
+                                    new UserStatusChangedDto(userId, session.Username, false)));
+                            await SendToUsersAsync(sessions, [userId],
+                                Packet.Create(PacketType.UserStatusChanged,
+                                    new UserStatusChangedDto(blocked.UserId, blocked.Username, false)));
+                        }
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.BlockUserResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.UnblockUserRequest)
+                {
+                    UnblockUserResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new UnblockUserResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<UnblockUserRequestDto>();
+                        if (req is null)
+                        {
+                            res = new UnblockUserResponseDto(false, "Invalid request payload.");
+                        }
+                        else
+                        {
+                            var (unblockRes, targetUsername) = await chatService.UnblockUserAsync(userId, req);
+                            res = unblockRes;
+
+                            if (res.Success && !string.IsNullOrEmpty(targetUsername))
+                            {
+                                var onlineIds = GetOnlineUserIds(sessions);
+                                bool targetVisibleToMe = await chatService.CanViewerSeeTargetOnlineAsync(userId, req.TargetUserId, onlineIds);
+                                await SendToUsersAsync(sessions, [userId],
+                                    Packet.Create(PacketType.UserStatusChanged,
+                                        new UserStatusChangedDto(req.TargetUserId, targetUsername, targetVisibleToMe)));
+
+                                bool meVisibleToTarget = await chatService.CanViewerSeeTargetOnlineAsync(req.TargetUserId, userId, onlineIds);
+                                await SendToUsersAsync(sessions, [req.TargetUserId],
+                                    Packet.Create(PacketType.UserStatusChanged,
+                                        new UserStatusChangedDto(userId, session.Username, meVisibleToTarget)));
+                            }
+                        }
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.UnblockUserResponse, res));
+                    continue;
+                }
             }
         }
         catch
@@ -1370,7 +1480,7 @@ static async Task HandleClientAsync(
                 session.UserId is int uid &&
                 !IsUserOnline(sessions, uid))
             {
-                await BroadcastUserStatusAsync(sessions, uid, session.Username, false);
+                await BroadcastUserStatusAsync(sessions, chatService, uid, session.Username, false);
             }
         }
     }
@@ -1413,17 +1523,70 @@ static bool IsUserOnline(ConcurrentDictionary<Guid, ClientSession> sessions, int
 
 static async Task BroadcastUserStatusAsync(
     ConcurrentDictionary<Guid, ClientSession> sessions,
+    ChatService chatService,
     int userId,
     string username,
     bool isOnline)
 {
-    var packet = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, isOnline));
+    if (!isOnline)
+    {
+        var offlinePacket = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, false));
+        foreach (ClientSession s in sessions.Values)
+        {
+            if (s.UserId is int id && id != userId)
+                await s.SendSafeAsync(offlinePacket);
+        }
+        return;
+    }
+
+    var viewerIds = sessions.Values
+        .Where(s => s.UserId is int id && id != userId)
+        .Select(s => s.UserId!.Value)
+        .Distinct()
+        .ToList();
+
+    if (viewerIds.Count == 0)
+        return;
+
+    var allowedViewers = await chatService.GetAllowedOnlineViewersAsync(userId, viewerIds);
+    if (allowedViewers.Count == 0)
+        return;
+
+    var onlinePacket = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, true));
+    foreach (ClientSession s in sessions.Values)
+    {
+        if (s.UserId is int id && allowedViewers.Contains(id))
+            await s.SendSafeAsync(onlinePacket);
+    }
+}
+
+static async Task SyncUserVisibilityAsync(
+    ConcurrentDictionary<Guid, ClientSession> sessions,
+    ChatService chatService,
+    int userId,
+    string username)
+{
+    var viewerIds = sessions.Values
+        .Where(s => s.UserId is int id && id != userId)
+        .Select(s => s.UserId!.Value)
+        .Distinct()
+        .ToList();
+
+    if (viewerIds.Count == 0)
+        return;
+
+    bool isActuallyOnline = IsUserOnline(sessions, userId);
+    var allowedViewers = isActuallyOnline
+        ? await chatService.GetAllowedOnlineViewersAsync(userId, viewerIds)
+        : new HashSet<int>();
+
+    var onlinePacket = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, true));
+    var offlinePacket = Packet.Create(PacketType.UserStatusChanged, new UserStatusChangedDto(userId, username, false));
+
     foreach (ClientSession s in sessions.Values)
     {
         if (s.UserId is int id && id != userId)
-        {
-            await s.SendSafeAsync(packet);
-        }
+            await s.SendSafeAsync(allowedViewers.Contains(id) ? onlinePacket : offlinePacket);
     }
 }
 

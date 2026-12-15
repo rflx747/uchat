@@ -32,7 +32,7 @@ public sealed record UpdateUsernameResult(
     UpdateUsernameResponseDto Response,
     UserUsernameChangedDto? ChangedEvent = null);
 
-public class ChatService
+public partial class ChatService
 {
     private const int MaxMessageLength = 4000;
     private const int MaxFileSizeBytes = 10 * 1024 * 1024;
@@ -147,6 +147,14 @@ public class ChatService
             })
             .ToListAsync();
 
+            var blockedByMeIds = await GetBlockedByMeIdsAsync(db, userId);
+            if (blockedByMeIds.Count > 0)
+            {
+                rawChats = rawChats
+                    .Where(c => c.IsGroup || !blockedByMeIds.Contains(c.OtherUserId))
+                    .ToList();
+            }
+
         var chatIds = rawChats.Select(c => c.Id).ToList();
 
         var lastMessageTimes = await db.Messages
@@ -225,6 +233,8 @@ public class ChatService
             .Where(u => otherUserIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => new { u.Username, u.AvatarVersion });
 
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(db, userId, otherUserIds, onlineUserIds);
+
         var chats = rawChats
             .OrderByDescending(c =>
                 lastMessageTimes.TryGetValue(c.Id, out var lastSentAt)
@@ -238,7 +248,7 @@ public class ChatService
                     : (partner?.Username ?? c.Title)) ?? $"Chat #{c.Id}";
 
                 int? otherId = !c.IsGroup && c.OtherUserId != 0 ? c.OtherUserId : null;
-                bool isOnline = otherId.HasValue && onlineUserIds.Contains(otherId.Value);
+                bool isOnline = otherId.HasValue && visibleOnlineIds.Contains(otherId.Value);
                 int unread = unreadCounts.TryGetValue(c.Id, out var count) ? count : 0;
                 int avatarVersion = partner?.AvatarVersion ?? 0;
                 int otherLastRead = otherReadMax.TryGetValue(c.Id, out var maxRead) ? maxRead : 0;
@@ -421,7 +431,12 @@ public class ChatService
             return new(null, $"User '{login}' not found.");
 
         if (partner.Id == userId)
-            return new(null, "You can't create a chat with yourself.");
+         return new(null, "You can't create a chat with yourself.");
+
+        if (await IsBlockedAsync(db, userId, partner.Id))
+            return new(null, "You have blocked this user. Unblock them first.");
+
+        bool partnerBlockedMe = await IsBlockedAsync(db, partner.Id, userId);
 
         var existingChatId = await db.Chats
             .Where(c => !c.IsGroup
@@ -433,10 +448,17 @@ public class ChatService
         if (existingChatId is int existingId)
         {
             await EnsureContactAsync(db, userId, partner.Id);
+            int[] recipients = partnerBlockedMe ? [userId] : [userId, partner.Id];
             return new(new ChatCreatedResult(
                 new ChatCreatedDto(existingId, partner.Username, OtherUserId: partner.Id, AvatarVersion: partner.AvatarVersion),
-                [userId, partner.Id]), null);
+                recipients), null);
         }
+
+        if (!partner.AllowSearchByUsername)
+            return new(null, "This user does not allow finding them by username.");
+
+        if (partnerBlockedMe)
+            return new(null, "You cannot start a chat with this user.");
 
         var chat = new Chat
         {
@@ -490,6 +512,10 @@ public class ChatService
         if (!memberIds.Contains(userId))
             return new(null, $"You are not a member of chat #{dto.ChatId}.");
 
+        var (recipients, blockError) = await ResolveMessageDeliveryRecipientsAsync(db, dto.ChatId, userId, memberIds);
+        if (blockError is not null)
+            return new(null, blockError);
+
         var (replyId, replySender, replyText) = await ResolveReplyAsync(db, dto.ChatId, dto.ReplyToMessageId);
 
         var message = new Message
@@ -514,7 +540,7 @@ public class ChatService
             ReplyToSender: replySender,
             ReplyToText: replyText);
 
-        return new(new NewMessageResult(result, memberIds), null);
+        return new(new NewMessageResult(result, recipients), null);
     }
 
     public async Task<ChatResult<MessageEditResult>> EditMessageAsync(int userId, EditMessageRequestDto req)
@@ -632,6 +658,10 @@ public class ChatService
         if (!memberIds.Contains(userId))
             return new(null, $"You are not a member of chat #{req.ChatId}.");
 
+        var (recipients, blockError) = await ResolveMessageDeliveryRecipientsAsync(db, req.ChatId, userId, memberIds);
+            if (blockError is not null)
+                return new(null, blockError);
+
         var uploadsDir = Path.Combine(AppContext.BaseDirectory, "uploads");
         Directory.CreateDirectory(uploadsDir);
 
@@ -673,7 +703,7 @@ public class ChatService
             replySender,
             replyText);
 
-        return new(new NewMessageResult(result, memberIds), null);
+        return new(new NewMessageResult(result, recipients), null);
     }
 
     public async Task<DownloadFileResponseDto> DownloadFileAsync(int userId, DownloadFileRequestDto req)
@@ -728,6 +758,15 @@ public class ChatService
         if (targetUser is null)
             return new(new AddGroupMemberResponseDto(false, $"User '{login}' not found."));
 
+        if (await IsBlockedAsync(db, requesterId, targetUser.Id))
+            return new(new AddGroupMemberResponseDto(false, "You have blocked this user. Unblock them first."));
+
+        if (await IsBlockedAsync(db, targetUser.Id, requesterId))
+            return new(new AddGroupMemberResponseDto(false, "You cannot add this user to a group."));
+
+        if (!targetUser.AllowSearchByUsername)
+            return new(new AddGroupMemberResponseDto(false, "This user does not allow finding them by username."));
+
         bool alreadyMember = await db.ChatMembers
             .AnyAsync(cm => cm.ChatId == req.ChatId && cm.UserId == targetUser.Id);
         if (alreadyMember)
@@ -744,7 +783,14 @@ public class ChatService
         db.ChatMembers.Add(member);
         await db.SaveChangesAsync();
 
-        var memberDto = new GroupMemberDto(targetUser.Id, targetUser.Username, member.JoinedAtUtc, member.Role, onlineUserIds.Contains(targetUser.Id), targetUser.AvatarVersion);
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(db, requesterId, [targetUser.Id], onlineUserIds);
+        var memberDto = new GroupMemberDto(
+            targetUser.Id,
+            targetUser.Username,
+            member.JoinedAtUtc,
+            member.Role,
+            visibleOnlineIds.Contains(targetUser.Id),
+            targetUser.AvatarVersion);
         return new AddMemberResult(
             new AddGroupMemberResponseDto(true, null, memberDto),
             targetUser.Id,
@@ -761,18 +807,35 @@ public class ChatService
         if (!isMember)
             return new GetGroupMembersResponseDto(false, "Access denied.");
 
-        var members = await db.ChatMembers
+        var rawMembers = await db.ChatMembers
             .Where(cm => cm.ChatId == chatId)
             .OrderByDescending(cm => cm.Role == "Admin")
             .ThenBy(cm => cm.JoinedAtUtc)
-            .Select(cm => new GroupMemberDto(
+            .Select(cm => new
+            {
                 cm.UserId,
                 cm.User.Username,
                 cm.JoinedAtUtc,
                 cm.Role,
-                onlineUserIds.Contains(cm.UserId),
-                cm.User.AvatarVersion))
+                cm.User.AvatarVersion
+            })
             .ToListAsync();
+
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(
+            db,
+            requesterId,
+            rawMembers.Select(m => m.UserId),
+            onlineUserIds);
+
+        var members = rawMembers
+            .Select(m => new GroupMemberDto(
+                m.UserId,
+                m.Username,
+                m.JoinedAtUtc,
+                m.Role,
+                visibleOnlineIds.Contains(m.UserId),
+                m.AvatarVersion))
+            .ToList();
 
         return new GetGroupMembersResponseDto(true, null, members);
     }
@@ -1028,6 +1091,13 @@ public class ChatService
     {
         await using var db = new AppDbContext();
 
+        var chatInfo = await db.Chats
+            .Where(c => c.Id == chatId)
+            .Select(c => new { c.IsGroup })
+            .FirstOrDefaultAsync();
+        if (chatInfo is null)
+            return null;
+
         var memberIds = await db.ChatMembers
             .Where(cm => cm.ChatId == chatId)
             .Select(cm => cm.UserId)
@@ -1045,6 +1115,16 @@ public class ChatService
             return null;
 
         var recipients = memberIds.Where(id => id != userId).ToArray();
+        if (!chatInfo.IsGroup && recipients.Length == 1)
+        {
+            int otherId = recipients[0];
+            bool blockedEitherWay = await db.BlockedUsers.AnyAsync(b =>
+                (b.BlockerUserId == userId && b.BlockedUserId == otherId) ||
+                (b.BlockerUserId == otherId && b.BlockedUserId == userId));
+            if (blockedEitherWay)
+                return (username, []);
+        }
+
         return (username, recipients);
     }
 
@@ -1052,7 +1132,9 @@ public class ChatService
     {
         await using var db = new AppDbContext();
 
-        var raw = await db.Contacts
+        var blockedByMeIds = await GetBlockedByMeIdsAsync(db, userId);
+
+        var raw = (await db.Contacts
             .Where(uc => uc.UserId == userId)
             .Select(uc => new
             {
@@ -1061,14 +1143,22 @@ public class ChatService
                 uc.AddedAtUtc,
                 uc.ContactUser.AvatarVersion
             })
-            .ToListAsync();
+            .ToListAsync())
+            .Where(c => !blockedByMeIds.Contains(c.ContactUserId))
+            .ToList();
+
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(
+            db,
+            userId,
+            raw.Select(c => c.ContactUserId),
+            onlineUserIds);
 
         var contacts = raw
             .Select(c => new ContactDto(
                 c.ContactUserId,
                 c.Username,
                 c.AddedAtUtc,
-                onlineUserIds.Contains(c.ContactUserId),
+                visibleOnlineIds.Contains(c.ContactUserId),
                 c.AvatarVersion))
             .OrderByDescending(c => c.IsOnline)
             .ThenBy(c => c.Username, StringComparer.OrdinalIgnoreCase)
@@ -1093,6 +1183,15 @@ public class ChatService
         if (target.Id == userId)
             return new AddContactResponseDto(false, "You cannot add yourself to contacts.");
 
+        if (await IsBlockedAsync(db, userId, target.Id))
+            return new AddContactResponseDto(false, "You have blocked this user. Unblock them first.");
+
+        if (await IsBlockedAsync(db, target.Id, userId))
+            return new AddContactResponseDto(false, "You cannot add this user to contacts.");
+
+        if (!target.AllowSearchByUsername)
+            return new AddContactResponseDto(false, "This user does not allow finding them by username.");
+
         bool exists = await db.Contacts
             .AnyAsync(uc => uc.UserId == userId && uc.ContactUserId == target.Id);
         if (exists)
@@ -1108,7 +1207,8 @@ public class ChatService
         db.Contacts.Add(contact);
         await db.SaveChangesAsync();
 
-        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, onlineUserIds.Contains(target.Id), target.AvatarVersion);
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(db, userId, [target.Id], onlineUserIds);
+        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, visibleOnlineIds.Contains(target.Id), target.AvatarVersion);
         return new AddContactResponseDto(true, null, dto);
     }
 
@@ -1441,6 +1541,10 @@ public class ChatService
         if (!targetMemberIds.Contains(userId))
             return new(null, "Access denied to target chat.");
 
+        var (recipients, blockError) = await ResolveMessageDeliveryRecipientsAsync(db, req.TargetChatId, userId, targetMemberIds);
+        if (blockError is not null)
+            return new(null, blockError);
+
         var source = await db.Messages
             .Where(m => m.Id == req.MessageId && m.ChatId == req.SourceChatId && !m.IsDeleted)
             .Select(m => new
@@ -1491,9 +1595,8 @@ public class ChatService
             message.IsMedia,
             ForwardedFromSender: message.ForwardedFromSender);
 
-        return new(new NewMessageResult(dto, targetMemberIds), null);
+        return new(new NewMessageResult(dto, recipients), null);
     }
-
 }
 
 public sealed record MessagePinnedResult(MessagePinnedDto Dto, int[] MemberIds);

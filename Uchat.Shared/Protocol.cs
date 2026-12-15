@@ -114,6 +114,14 @@ public enum PacketType
     ToggleReactionRequest,
     ToggleReactionResponse,
     MessageReactionsUpdated,
+    GetPrivacySettingsRequest,
+    GetPrivacySettingsResponse,
+    UpdatePrivacySettingsRequest,
+    UpdatePrivacySettingsResponse,
+    BlockUserRequest,
+    BlockUserResponse,
+    UnblockUserRequest,
+    UnblockUserResponse,
 }
 
 public class Packet

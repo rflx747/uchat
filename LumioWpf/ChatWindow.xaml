@@ -1857,6 +1857,78 @@
                                                             </Grid>
                                                         </Border>
 
+                                                        <Border x:Name="VoiceAttachmentCard"
+                                                                Background="{DynamicResource Brush26060D}"
+                                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="10"
+                                                                Padding="10,8"
+                                                                Margin="0,0,0,6"
+                                                                MinWidth="220">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsVoiceAttachment}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <Button Grid.Column="0"
+                                                                        Width="36"
+                                                                        Height="36"
+                                                                        Margin="0,0,10,0"
+                                                                        Cursor="Hand"
+                                                                        Click="VoicePlayPause_Click"
+                                                                        Background="{DynamicResource Brush900D30}"
+                                                                        BorderThickness="0"
+                                                                        Foreground="White">
+                                                                    <Button.Template>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Border Background="{TemplateBinding Background}"
+                                                                                    CornerRadius="18">
+                                                                                <TextBlock Text="{Binding VoicePlaySymbol}"
+                                                                                           FontSize="14"
+                                                                                           Foreground="White"
+                                                                                           HorizontalAlignment="Center"
+                                                                                           VerticalAlignment="Center"/>
+                                                                            </Border>
+                                                                        </ControlTemplate>
+                                                                    </Button.Template>
+                                                                </Button>
+
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                    <ProgressBar Minimum="0"
+                                                                                 Maximum="100"
+                                                                                 Value="{Binding VoiceProgress}"
+                                                                                 Height="6"
+                                                                                 Cursor="Hand"
+                                                                                 Background="{DynamicResource Brush381019}"
+                                                                                 Foreground="{DynamicResource BrushF04B70}"
+                                                                                 BorderThickness="0"
+                                                                                 MouseLeftButtonDown="VoiceProgress_MouseLeftButtonDown"/>
+                                                                    <DockPanel Margin="0,4,0,0">
+                                                                        <TextBlock Text="Voice message"
+                                                                                   FontSize="11"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                                   Opacity="0.85"/>
+                                                                        <TextBlock Text="{Binding VoiceDurationText}"
+                                                                                   FontSize="11"
+                                                                                   Foreground="{DynamicResource BrushC6A4AD}"
+                                                                                   HorizontalAlignment="Right"/>
+                                                                    </DockPanel>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+
                                                         <Border Background="{DynamicResource Brush26060D}" BorderBrush="{DynamicResource Brush65303D}" BorderThickness="1" CornerRadius="8" Cursor="Hand" DataContextChanged="InlineImageCard_DataContextChanged" HorizontalAlignment="Left" Loaded="InlineImageCard_Loaded" Margin="0,0,0,6" MouseLeftButtonUp="MessageAttachment_Click" ToolTip="Click to open" x:Name="ImageAttachmentCard">
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
@@ -2442,23 +2514,95 @@
                                                             </Style>
                                                         </emoji:RichTextBox.Resources>
                                                     </emoji:RichTextBox>
-                                                </Grid>
-                                            </Border>
 
-                                            <ui:Button Grid.Column="2"
-                                                       Style="{StaticResource NavigationButtonStyle}"
-                                                       Width="38"
-                                                       Height="42"
-                                                       Margin="6,0"
-                                                       Background="Transparent"
-                                                       ToolTip="Emoji and stickers"
-                                                       Click="EmojiPicker_Click">
+                                                    <Border x:Name="VoiceRecordingBar"
+                                                            Background="{DynamicResource Brush381019}"
+                                                            CornerRadius="7"
+                                                            Padding="8,0"
+                                                            Visibility="Collapsed">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
 
-                                                <ui:SymbolIcon Symbol="Emoji24"
-                                                               FontSize="23"
-                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                            <Ellipse Grid.Column="0"
+                                                                     Width="10"
+                                                                     Height="10"
+                                                                     Fill="#FF3B5C"
+                                                                     VerticalAlignment="Center"
+                                                                     Margin="0,0,8,0"/>
 
-                                            </ui:Button>
+                                                            <TextBlock x:Name="VoiceRecordingTimeText"
+                                                                       Grid.Column="1"
+                                                                       Text="0:00"
+                                                                       FontSize="14"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       VerticalAlignment="Center"/>
+
+                                                            <ui:Button Grid.Column="2"
+                                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                                       Width="32"
+                                                                       Height="32"
+                                                                       Padding="0"
+                                                                       Margin="0,0,4,0"
+                                                                       Background="Transparent"
+                                                                       ToolTip="Cancel recording"
+                                                                       Click="VoiceCancel_Click">
+                                                                <TextBlock Text="✕"
+                                                                           FontSize="14"
+                                                                           Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                            </ui:Button>
+
+                                                            <ui:Button Grid.Column="3"
+                                                                       Style="{StaticResource NavigationButtonStyle}"
+                                                                       Height="32"
+                                                                       Padding="10,0"
+                                                                       Background="{DynamicResource Brush900D30}"
+                                                                       ToolTip="Send voice message"
+                                                                       Click="VoiceSend_Click">
+                                                                <TextBlock Text="Send"
+                                                                           FontSize="13"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="White"/>
+                                                            </ui:Button>
+                                                        </Grid>
+                                                    </Border>
+                                                 </Grid>
+                                        </Border>
+                                          
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                                <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="38"
+                                                           Height="42"
+                                                           Margin="6,0,2,0"
+                                                           Background="Transparent"
+                                                           ToolTip="Emoji and stickers"
+                                                           Click="EmojiPicker_Click">
+
+                                                    <ui:SymbolIcon Symbol="Emoji24"
+                                                                   FontSize="23"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                                </ui:Button>
+
+                                                <ui:Button Style="{StaticResource NavigationButtonStyle}"
+                                                           Width="38"
+                                                           Height="42"
+                                                           Margin="2,0,6,0"
+                                                           Background="Transparent"
+                                                           ToolTip="Record voice message"
+                                                           Click="VoiceRecord_Click">
+
+                                                    <ui:SymbolIcon Symbol="Mic24"
+                                                                   FontSize="22"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+
+                                                </ui:Button>
+                                            </StackPanel>
 
                                             <ui:Button Grid.Column="3"
                                                        Style="{StaticResource NavigationButtonStyle}"
@@ -2693,6 +2837,15 @@
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="Link24" FontSize="20"/>
                                         <TextBlock Text="Links" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource InfoButtonStyle}"
+                                        Tag="Voice"
+                                        Click="SharedContent_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Mic24" FontSize="20"/>
+                                        <TextBlock Text="Voice" Margin="12,0,0,0"/>
                                     </StackPanel>
                                 </Button>
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Uchat.Server.Data.Entities;
+using Uchat.Shared.Contracts;
 
 namespace Uchat.Server.Data;
 
@@ -14,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<UserTask> Tasks => Set<UserTask>();
     public DbSet<UserContact> Contacts => Set<UserContact>();
+    public DbSet<BlockedUser> BlockedUsers => Set<BlockedUser>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -107,5 +109,29 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(r => r.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.OnlineVisibility)
+            .HasDefaultValue(OnlineVisibility.Everyone);
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.AllowSearchByUsername)
+            .HasDefaultValue(true);
+
+        modelBuilder.Entity<BlockedUser>()
+            .HasIndex(b => new { b.BlockerUserId, b.BlockedUserId })
+            .IsUnique();
+
+        modelBuilder.Entity<BlockedUser>()
+            .HasOne(b => b.BlockerUser)
+            .WithMany()
+            .HasForeignKey(b => b.BlockerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<BlockedUser>()
+            .HasOne(b => b.Blocked)
+            .WithMany()
+            .HasForeignKey(b => b.BlockedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

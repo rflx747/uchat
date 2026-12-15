@@ -165,6 +165,10 @@ public partial class ChatWindow
             case "Links":
                 _ = ShowSharedLinksDialogAsync(selectedChat);
                 break;
+
+            case "Voice":
+             _ = ShowSharedVoiceDialogAsync(selectedChat);
+             break;
         }
     }
 
@@ -734,9 +738,9 @@ public partial class ChatWindow
         dialog.Height = 440;
 
         var items = chat.Messages
-            .Where(m => m.HasAttachment && m.IsMedia == mediaOnly)
-            .OrderByDescending(m => m.SentAt)
-            .ToList();
+         .Where(m => m.HasAttachment && m.IsMedia == mediaOnly && !m.IsVoiceAttachment)
+         .OrderByDescending(m => m.SentAt)
+         .ToList();
 
         if (items.Count == 0)
         {
@@ -2206,7 +2210,8 @@ public partial class ChatWindow
 
             if (ReferenceEquals(editingMessage, message))
                 CancelEdit();
-
+            
+            StopVoiceIfPlayingMessage(message.MessageId);
             chat.Messages.Remove(message);
             RemoveCachedImage(message.MessageId);
             dialog.Close();
