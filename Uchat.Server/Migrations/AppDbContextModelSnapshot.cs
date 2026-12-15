@@ -17,6 +17,31 @@ namespace Uchat.Server.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Uchat.Server.Data.Entities.BlockedUser", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("BlockedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BlockedUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BlockerUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedUserId");
+
+                    b.HasIndex("BlockerUserId", "BlockedUserId")
+                        .IsUnique();
+
+                    b.ToTable("BlockedUsers");
+                });
+
             modelBuilder.Entity("Uchat.Server.Data.Entities.CalendarEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -216,6 +241,11 @@ namespace Uchat.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AllowSearchByUsername")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<byte[]>("AvatarData")
                         .HasColumnType("BLOB");
 
@@ -224,6 +254,11 @@ namespace Uchat.Server.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("OnlineVisibility")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -333,6 +368,25 @@ namespace Uchat.Server.Migrations
                     b.HasIndex("UserId", "DueDate");
 
                     b.ToTable("Tasks");
+                });
+
+            modelBuilder.Entity("Uchat.Server.Data.Entities.BlockedUser", b =>
+                {
+                    b.HasOne("Uchat.Server.Data.Entities.User", "Blocked")
+                        .WithMany()
+                        .HasForeignKey("BlockedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Uchat.Server.Data.Entities.User", "BlockerUser")
+                        .WithMany()
+                        .HasForeignKey("BlockerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Blocked");
+
+                    b.Navigation("BlockerUser");
                 });
 
             modelBuilder.Entity("Uchat.Server.Data.Entities.CalendarEvent", b =>
