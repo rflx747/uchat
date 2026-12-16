@@ -463,6 +463,7 @@ public partial class ChatWindow : FluentWindow
                 if (serverChat != null)
                 {
                     chat.OtherUserId = serverChat.OtherUserId ?? partnerId;
+                    chat.Status = serverChat.Status;
                     chat.IsOnline = serverChat.IsOnline;
                     _ = LoadChatAvatarAsync(chat, serverChat.AvatarVersion);
                     RefreshPinnedChats();
@@ -776,6 +777,7 @@ public partial class ChatWindow : FluentWindow
                         _ = LoadChatAvatarAsync(chat);
                     }
 
+                    chat.Status = dto.Status;
                     chat.IsOnline = dto.IsOnline;
                     anyChanged = true;
                 }
@@ -1072,9 +1074,18 @@ public partial class ChatWindow : FluentWindow
             : Visibility.Collapsed;
 
         ConversationStatus.Text = selectedChat.StatusText;
-        ConversationStatus.SetResourceReference(
-            System.Windows.Controls.Control.ForegroundProperty,
-            online ? "Brush55BF76" : "BrushC6A4AD");
+
+        if (online)
+        {
+            ConversationOnlineDot.Fill = StatusStyle.DotBrush(true, selectedChat.Status);
+            ConversationStatus.Foreground = StatusStyle.DotBrush(true, selectedChat.Status);
+        }
+        else
+        {
+            ConversationStatus.SetResourceReference(
+                System.Windows.Controls.Control.ForegroundProperty,
+                "BrushC6A4AD");
+        }
     }
 
     private void ShowConversation()
@@ -1760,6 +1771,7 @@ public partial class ChatWindow : FluentWindow
                 IsMuted = c.IsMuted,
                 Role = c.Role,
                 OtherUserId = c.OtherUserId,
+                Status = c.Status,
                 IsOnline = c.IsOnline,
                 UnreadCount = c.UnreadCount,
                 OtherLastReadMessageId = c.OtherLastReadMessageId,
@@ -1889,7 +1901,8 @@ public partial class ChatWindow : FluentWindow
              isMuted: chat.IsMuted)
             {
                 Chat = chat,
-                IsSelected = ReferenceEquals(chat, selectedChat)
+                IsSelected = ReferenceEquals(chat, selectedChat),
+                StatusBrush = chat.StatusBrush
             });
         }
 
@@ -2230,6 +2243,7 @@ public class PinnedChat
     public bool IsSelected { get; set; }
 
     public ChatEntry? Chat { get; set; }
+    public Brush StatusBrush { get; init; } = StatusStyle.DotBrush(true, UserStatus.Online);
     public string Name { get; }
     public SymbolRegular Icon { get; }
     public Visibility Online { get; }
@@ -2269,6 +2283,7 @@ public class ChatEntry : INotifyPropertyChanged
     private string name = "";
     private string type = "";
     private bool isOnline;
+    private UserStatus status = UserStatus.Online;
     private int unreadCount;
     private bool isMuted;
     private ImageSource? avatarImage;
@@ -2372,15 +2387,33 @@ public class ChatEntry : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOnline)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OnlineVisibility)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusBrush)));
         }
     }
+
+    public UserStatus Status
+    {
+        get => status;
+        set
+        {
+            if (status == value)
+                return;
+
+            status = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusBrush)));
+        }
+    }
+
+    public Brush StatusBrush => StatusStyle.DotBrush(IsOnline, Status);
 
     public Visibility OnlineVisibility =>
         Type == "Private" && IsOnline ? Visibility.Visible : Visibility.Collapsed;
 
     public string StatusText =>
         Type == "Private"
-            ? (IsOnline ? "Online" : "Offline")
+            ? StatusStyle.Label(IsOnline, Status)
             : Type;
 
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();

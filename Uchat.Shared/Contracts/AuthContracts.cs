@@ -14,7 +14,9 @@ public sealed record AuthResponseDto(
     int? UserId = null,
     string? Username = null,
     string? Token = null,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    UserStatus Status = UserStatus.Online,
+    ProfileDto? Profile = null);
 
 public sealed record UploadAvatarRequestDto(string Base64Data);
 

@@ -1448,10 +1448,8 @@ public partial class ChatWindow
                     Height = 9,
                     Margin = new Thickness(0, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Fill = m.IsOnline
-                        ? DialogBrush("Brush55BF76", "#55BF76")
-                        : DialogBrush("Brush65303D", "#65303D"),
-                    ToolTip = m.IsOnline ? "Online" : "Offline"
+                    Fill = StatusStyle.DotBrush(m.IsOnline, m.Status),
+                    ToolTip = StatusStyle.Label(m.IsOnline, m.Status)
                 };
                 leftStack.Children.Add(statusDot);
 

@@ -172,6 +172,7 @@ public sealed partial class UchatClientService : IDisposable
         CurrentUserId = null;
         CurrentUsername = null;
         CurrentAvatarVersion = 0;
+        CurrentProfile = null;
 
         await _lock.WaitAsync();
         try
@@ -199,6 +200,8 @@ public sealed partial class UchatClientService : IDisposable
         CurrentUserId = res.UserId;
         CurrentUsername = res.Username;
         CurrentAvatarVersion = res.AvatarVersion;
+        CurrentStatus = res.Status;
+        CurrentProfile = res.Profile;
 
         if (startReadLoop)
         {
@@ -569,7 +572,8 @@ public sealed partial class UchatClientService : IDisposable
                                 break;
                                                 
                             default:
-                                TryHandleTaskPacket(packet);
+                                if (!TryHandleStatusPacket(packet) && !TryHandleProfilePacket(packet))
+                                    TryHandleTaskPacket(packet);
                                 break;
                         }
                     }
@@ -613,6 +617,8 @@ public sealed partial class UchatClientService : IDisposable
             }
 
             CancelPendingTaskRequests();
+            CancelPendingStatusRequests();
+            CancelPendingProfileRequests();
 
             if (token.IsCancellationRequested)
             {

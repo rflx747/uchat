@@ -21,6 +21,7 @@ public partial class ContactsView : UserControl
         public string Username { get; init; } = string.Empty;
         public DateTime AddedAtUtc { get; init; }
         public bool IsOnline { get; set; }
+        public UserStatus Status { get; set; } = UserStatus.Online;
         public int AvatarVersion { get; set; }
         public ImageSource? AvatarImage { get; set; }
 
@@ -30,6 +31,7 @@ public partial class ContactsView : UserControl
             Username = dto.Username,
             AddedAtUtc = dto.AddedAtUtc,
             IsOnline = dto.IsOnline,
+            Status = dto.Status,
             AvatarVersion = dto.AvatarVersion
         };
     }
@@ -69,6 +71,7 @@ public partial class ContactsView : UserControl
             if (contact is null)
                 return;
 
+            contact.Status = dto.Status;
             contact.IsOnline = dto.IsOnline;
             RefreshContacts();
         });
@@ -245,9 +248,7 @@ public partial class ContactsView : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom
         };
-        statusDot.SetResourceReference(
-            Shape.FillProperty,
-            contact.IsOnline ? "Brush55BF76" : "Brush65303D");
+        statusDot.Fill = StatusStyle.DotBrush(contact.IsOnline, contact.Status);
         statusDot.SetResourceReference(Shape.StrokeProperty, "Brush381019");
 
         avatarHost.Children.Add(avatarCircle);
@@ -266,14 +267,12 @@ public partial class ContactsView : UserControl
 
         var statusText = new TextBlock
         {
-            Text = contact.IsOnline ? "Online" : "Offline",
+            Text = StatusStyle.Label(contact.IsOnline, contact.Status),
             FontSize = 12,
             Margin = new Thickness(0, 2, 0, 0),
             FontWeight = contact.IsOnline ? FontWeights.Medium : FontWeights.Normal
         };
-        statusText.SetResourceReference(
-            TextBlock.ForegroundProperty,
-            contact.IsOnline ? "Brush55BF76" : "BrushC6A4AD");
+        statusText.Foreground = StatusStyle.TextBrush(contact.IsOnline, contact.Status);
 
         infoStack.Children.Add(nameText);
         infoStack.Children.Add(statusText);
@@ -344,14 +343,9 @@ public partial class ContactsView : UserControl
 
         SelectedAvatarBrush.ImageSource = selectedContact.AvatarImage;
         SelectedUsernameText.Text = selectedContact.Username;
-        SelectedStatusText.Text = selectedContact.IsOnline ? "Online" : "Offline";
-        SelectedStatusText.SetResourceReference(
-            TextBlock.ForegroundProperty,
-            selectedContact.IsOnline ? "Brush55BF76" : "BrushC6A4AD");
-
-        SelectedStatusDot.SetResourceReference(
-            Shape.FillProperty,
-            selectedContact.IsOnline ? "Brush55BF76" : "Brush65303D");
+        SelectedStatusText.Text = StatusStyle.Label(selectedContact.IsOnline, selectedContact.Status);
+        SelectedStatusText.Foreground = StatusStyle.TextBrush(selectedContact.IsOnline, selectedContact.Status);
+        SelectedStatusDot.Fill = StatusStyle.DotBrush(selectedContact.IsOnline, selectedContact.Status);
 
         SelectedAddedText.Text =
             $"Added {selectedContact.AddedAtUtc.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}";

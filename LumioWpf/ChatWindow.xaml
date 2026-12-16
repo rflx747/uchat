@@ -635,7 +635,7 @@
 
                                                     <Ellipse Width="11"
                                                              Height="11"
-                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Fill="{Binding StatusBrush}"
                                                              Stroke="{DynamicResource Brush26060D}"
                                                              StrokeThickness="2"
                                                              HorizontalAlignment="Right"
@@ -744,7 +744,7 @@
 
                                                     <Ellipse Width="10"
                                                              Height="10"
-                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Fill="{Binding StatusBrush}"
                                                              HorizontalAlignment="Right"
                                                              VerticalAlignment="Bottom"
                                                              Visibility="{Binding Online}"/>
@@ -1105,7 +1105,7 @@
 
                                                     <Ellipse Width="11"
                                                              Height="11"
-                                                             Fill="{DynamicResource Brush55BF76}"
+                                                             Fill="{Binding StatusBrush}"
                                                              Stroke="{DynamicResource Brush26060D}"
                                                              StrokeThickness="2"
                                                              HorizontalAlignment="Right"

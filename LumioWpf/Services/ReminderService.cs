@@ -206,15 +206,22 @@ public sealed class ReminderService : IDisposable
         foreach (var (title, text) in messages)
         {
             NotificationLog.Add(NotificationKind.Study, $"{title}: {text}");
-            ShowToast(ownerProvider(), title, text);
+
+            if (!IsDoNotDisturb)
+                ShowToast(ownerProvider(), title, text);
         }
     }
 
     public static void ShowNotice(Window? owner, string title, string text, NotificationKind kind)
     {
         NotificationLog.Add(kind, $"{title}: {text}");
-        ShowToast(owner, title, text);
+
+        if (!IsDoNotDisturb)
+            ShowToast(owner, title, text);
     }
+
+    private static bool IsDoNotDisturb =>
+        UchatClientService.Instance.CurrentStatus == UserStatus.DoNotDisturb;
 
     public static async Task ShowAllAsync(Window? owner)
     {

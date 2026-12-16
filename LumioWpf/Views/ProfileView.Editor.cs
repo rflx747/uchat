@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using LumioWpf.Services;
 using Microsoft.Win32;
+using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Views;
 
@@ -45,6 +46,13 @@ public partial class ProfileView
 
     internal static string GetDisplayName(string username)
     {
+        if (UchatClientService.Instance.CurrentProfile is { } server &&
+            string.Equals(username, UchatClientService.Instance.CurrentUsername, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(server.DisplayName))
+        {
+            return server.DisplayName;
+        }
+
         if (profiles.TryGetValue(username, out var draft) &&
             !string.IsNullOrWhiteSpace(draft.Name))
         {
@@ -67,6 +75,15 @@ public partial class ProfileView
                 profiles[Username] = draft;
             }
 
+            if (UchatClientService.Instance.CurrentProfile is { } server)
+            {
+                draft.Name = string.IsNullOrWhiteSpace(server.DisplayName) ? Username : server.DisplayName;
+                draft.Description = server.Description;
+                draft.Role = server.Role;
+                draft.University = server.University;
+                draft.Group = server.Group;
+            }
+
             return draft;
         }
     }
@@ -79,15 +96,9 @@ public partial class ProfileView
             ? Username : draft.Name;
 
         ProfileUsername.Text = "@" + Username;
-        ProfileStatus.Text = draft.Status;
-
-        ProfileStatusDot.Fill = draft.Status switch
-        {
-            "Away" => System.Windows.Media.Brushes.Orange,
-            "Do not disturb" => System.Windows.Media.Brushes.IndianRed,
-            "Invisible" => System.Windows.Media.Brushes.Gray,
-            _ => System.Windows.Media.Brushes.MediumSeaGreen
-        };
+        var currentStatus = UchatClientService.Instance.CurrentStatus;
+        ProfileStatus.Text = StatusStyle.ProfileLabel(currentStatus);
+        ProfileStatusDot.Fill = StatusStyle.DotBrush(true, currentStatus);
         ProfileDescription.Text = EmptyValue(draft.Description, "No description yet.");
         ProfileRole.Text = EmptyValue(draft.Role, "Not specified");
         ProfileUniversity.Text = EmptyValue(draft.University, "Not specified");
@@ -423,7 +434,7 @@ public partial class ProfileView
             }
         };
 
-        status.SelectedItem = draft.Status;
+        status.SelectedItem = StatusStyle.ProfileLabel(UchatClientService.Instance.CurrentStatus);
 
         if (status.SelectedIndex < 0)
             status.SelectedIndex = 0;
@@ -570,8 +581,30 @@ public partial class ProfileView
                     }
                 }
 
+                var chosenStatus = StatusStyle.Parse(status.SelectedItem?.ToString());
+                if (chosenStatus != UchatClientService.Instance.CurrentStatus)
+                {
+                    var statusRes = await UchatClientService.Instance.SetStatusAsync(chosenStatus);
+                    if (!statusRes.Success)
+                    {
+                        MessageBox.Show(dialog, statusRes.ErrorMessage ?? "Unable to update status.", "Lumio");
+                        return;
+                    }
+                }
+
+                var profileRes = await UchatClientService.Instance.UpdateProfileAsync(new ProfileDto(
+                    name.Text.Trim(),
+                    description.Text.Trim(),
+                    role.Text.Trim(),
+                    university.Text.Trim(),
+                    group.Text.Trim()));
+                if (!profileRes.Success)
+                {
+                    MessageBox.Show(dialog, profileRes.ErrorMessage ?? "Unable to save profile.", "Lumio");
+                    return;
+                }
+
                 draft.Name = name.Text.Trim();
-                draft.Status = status.SelectedItem?.ToString() ?? "Online";
                 draft.Description = description.Text.Trim();
                 draft.Role = role.Text.Trim();
                 draft.University = university.Text.Trim();

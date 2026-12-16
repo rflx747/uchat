@@ -17,7 +17,8 @@ public sealed record ChatDto(
     int? PinnedMessageId = null,
     string? PinnedMessageSender = null,
     string? PinnedMessagePreview = null,
-    List<PinnedMessageDto>? PinnedMessages = null);
+    List<PinnedMessageDto>? PinnedMessages = null,
+    UserStatus Status = UserStatus.Online);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
@@ -43,7 +44,8 @@ public sealed record ChatCreatedDto(
     string Role = "Member",
     int? OtherUserId = null,
     bool IsOnline = false,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    UserStatus Status = UserStatus.Online);
 
 public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null);
 
@@ -96,7 +98,8 @@ public sealed record GroupMemberDto(
     DateTime JoinedAtUtc,
     string Role = "Member",
     bool IsOnline = false,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    UserStatus Status = UserStatus.Online);
 public sealed record AddGroupMemberRequestDto(int ChatId, string Username);
 
 public sealed record AddGroupMemberResponseDto(
@@ -140,7 +143,8 @@ public sealed record ContactDto(
     int UserId, string Username,
     DateTime AddedAtUtc,
     bool IsOnline = false,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    UserStatus Status = UserStatus.Online);
 public sealed record GetContactsRequestDto();
 public sealed record GetContactsResponseDto(bool Success, string? Error = null, List<ContactDto>? Contacts = null);
 public sealed record AddContactRequestDto(string Username);
@@ -148,7 +152,11 @@ public sealed record AddContactResponseDto(bool Success, string? Error = null, C
 public sealed record RemoveContactRequestDto(int ContactUserId);
 public sealed record RemoveContactResponseDto(bool Success, string? Error = null, int ContactUserId = 0);
 
-public sealed record UserStatusChangedDto(int UserId, string Username, bool IsOnline);
+public sealed record UserStatusChangedDto(
+    int UserId,
+    string Username,
+    bool IsOnline,
+    UserStatus Status = UserStatus.Online);
 
 public sealed record UpdateUsernameRequestDto(string NewUsername);
 public sealed record UpdateUsernameResponseDto(bool Success, string? Error = null, string? Username = null);

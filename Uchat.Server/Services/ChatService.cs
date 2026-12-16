@@ -289,7 +289,8 @@ public partial class ChatService
                     latestPin?.MessageId,
                     latestPin?.Sender,
                     latestPin?.Preview,
-                    chatPins);
+                    chatPins,
+                    otherId.HasValue ? UserPresence.Of(otherId.Value) : UserStatus.Online);
             })
             .ToList();
 
@@ -790,7 +791,8 @@ public partial class ChatService
             member.JoinedAtUtc,
             member.Role,
             visibleOnlineIds.Contains(targetUser.Id),
-            targetUser.AvatarVersion);
+            targetUser.AvatarVersion,
+            UserPresence.Of(targetUser.Id));
         return new AddMemberResult(
             new AddGroupMemberResponseDto(true, null, memberDto),
             targetUser.Id,
@@ -834,7 +836,8 @@ public partial class ChatService
                 m.JoinedAtUtc,
                 m.Role,
                 visibleOnlineIds.Contains(m.UserId),
-                m.AvatarVersion))
+                m.AvatarVersion,
+                UserPresence.Of(m.UserId)))
             .ToList();
 
         return new GetGroupMembersResponseDto(true, null, members);
@@ -1159,7 +1162,8 @@ public partial class ChatService
                 c.Username,
                 c.AddedAtUtc,
                 visibleOnlineIds.Contains(c.ContactUserId),
-                c.AvatarVersion))
+                c.AvatarVersion,
+                UserPresence.Of(c.ContactUserId)))
             .OrderByDescending(c => c.IsOnline)
             .ThenBy(c => c.Username, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -1208,7 +1212,7 @@ public partial class ChatService
         await db.SaveChangesAsync();
 
         var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(db, userId, [target.Id], onlineUserIds);
-        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, visibleOnlineIds.Contains(target.Id), target.AvatarVersion);
+        var dto = new ContactDto(target.Id, target.Username, contact.AddedAtUtc, visibleOnlineIds.Contains(target.Id), target.AvatarVersion, UserPresence.Of(target.Id));
         return new AddContactResponseDto(true, null, dto);
     }
 

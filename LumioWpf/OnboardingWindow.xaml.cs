@@ -172,6 +172,13 @@ public partial class OnboardingWindow : Window
                 GroupInput.Text.Trim(),
                 avatarPath);
 
+            await UchatClientService.Instance.UpdateProfileAsync(new Uchat.Shared.Contracts.ProfileDto(
+                DisplayNameInput.Text.Trim(),
+                DescriptionInput.Text.Trim(),
+                role,
+                UniversityInput.Text.Trim(),
+                GroupInput.Text.Trim()));
+
             DialogResult = true;
         }
         finally
