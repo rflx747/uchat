@@ -42,7 +42,8 @@
 
             </Border>
 
-            <TextBlock Text="Notification"
+            <TextBlock x:Name="TitleText"
+                       Text="Notification"
                        FontSize="24"
                        FontWeight="Medium"
                        HorizontalAlignment="Center"/>

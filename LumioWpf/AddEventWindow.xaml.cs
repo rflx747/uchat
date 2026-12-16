@@ -88,7 +88,7 @@ public partial class AddEventWindow : Window
     }
 
     private void ShowError(string message) =>
-        MessageBox.Show(this, message, "Create event", MessageBoxButton.OK, MessageBoxImage.Warning);
+        NotificationWindow.Show(this, message, "Create event");
 
     private async void Create_Click(object sender, RoutedEventArgs e)
     {

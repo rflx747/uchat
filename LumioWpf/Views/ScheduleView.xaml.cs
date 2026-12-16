@@ -222,7 +222,7 @@ private async Task DeleteEventAsync(int id)
     var res = await UchatClientService.Instance.DeleteEventAsync(id);
     if (!res.Success)
     {
-        MessageBox.Show(Window.GetWindow(this), res.ErrorMessage ?? "Could not delete event.", "Event");
+        LumioWpf.NotificationWindow.Show(Window.GetWindow(this), res.ErrorMessage ?? "Could not delete event.", "Event");
         return;
     }
 

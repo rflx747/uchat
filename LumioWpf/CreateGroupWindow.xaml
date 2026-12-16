@@ -22,15 +22,18 @@
 
         <StackPanel>
 
-            <TextBlock Text="Create group"
+            <TextBlock x:Name="DialogTitleText"
+                       Text="Create group"
                        FontSize="30"
                        FontWeight="Light"/>
 
-            <TextBlock Text="Bring people together"
+            <TextBlock x:Name="DialogSubtitleText"
+                       Text="Bring people together"
                        Foreground="{DynamicResource BrushC6A4AD}"
                        Margin="0,6,0,24"/>
 
-            <TextBlock Text="Group name"
+            <TextBlock x:Name="NameLabelText"
+                       Text="Group name"
                        FontWeight="Medium"
                        Margin="0,0,0,8"/>
 
@@ -50,6 +53,7 @@
                          GroupName="GroupType"
                          Content="Regular group"
                          IsChecked="True"
+                         Checked="GroupType_Checked"
                          Foreground="{DynamicResource BrushFFF5F6}"
                          FontSize="16"
                          Margin="0,0,0,6"/>
@@ -61,11 +65,24 @@
             <RadioButton x:Name="StudyGroup"
                          GroupName="GroupType"
                          Content="Study group"
+                         Checked="GroupType_Checked"
                          Foreground="{DynamicResource BrushFFF5F6}"
                          FontSize="16"
                          Margin="0,0,0,6"/>
 
             <TextBlock Text="Teacher, students and assignments"
+                       Foreground="{DynamicResource BrushC6A4AD}"
+                       Margin="24,0,0,18"/>
+
+            <RadioButton x:Name="ChannelGroup"
+                         GroupName="GroupType"
+                         Content="Channel"
+                         Checked="GroupType_Checked"
+                         Foreground="{DynamicResource BrushFFF5F6}"
+                         FontSize="16"
+                         Margin="0,0,0,6"/>
+
+            <TextBlock Text="Broadcast announcements; only admins can post"
                        Foreground="{DynamicResource BrushC6A4AD}"
                        Margin="24,0,0,12"/>
 
@@ -74,7 +91,8 @@
                        TextWrapping="Wrap"
                        Margin="0,0,0,10"/>
 
-            <Button Content="Create group"
+            <Button x:Name="CreateButton"
+                    Content="Create group"
                     Height="44"
                     FontSize="15"
                     HorizontalAlignment="Stretch"
@@ -120,16 +138,16 @@
             </Button>
 
             <Button Content="Cancel"
-        Width="120"
-        Height="38"
-        FontSize="14"
-        HorizontalAlignment="Center"
-        Margin="0,12,0,0"
-        Background="Transparent"
-        Foreground="{DynamicResource BrushC6A4AD}"
-        BorderThickness="0"
-        Cursor="Hand"
-        IsCancel="True">
+                    Width="120"
+                    Height="38"
+                    FontSize="14"
+                    HorizontalAlignment="Center"
+                    Margin="0,12,0,0"
+                    Background="Transparent"
+                    Foreground="{DynamicResource BrushC6A4AD}"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    IsCancel="True">
 
                 <Button.Template>
                     <ControlTemplate TargetType="Button">

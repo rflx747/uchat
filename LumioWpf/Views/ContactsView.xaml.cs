@@ -373,7 +373,7 @@ public partial class ContactsView : UserControl
             var res = await UchatClientService.Instance.RemoveContactAsync(target.UserId);
             if (!res.Success)
             {
-                MessageBox.Show(Window.GetWindow(this), res.Error ?? "Failed to remove contact.", "Contacts");
+                LumioWpf.NotificationWindow.Show(Window.GetWindow(this), res.Error ?? "Failed to remove contact.", "Contacts");
                 return;
             }
 

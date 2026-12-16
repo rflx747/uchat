@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+    xmlns:local="clr-namespace:LumioWpf"
     Title="Lumio"
     Width="1440"
     Height="850"
@@ -928,25 +929,40 @@
                                         TextChanged="ChatSearch_Changed"
                                         Margin="0,0,0,12"/>
 
-                            <UniformGrid Grid.Row="2"
-                                         Columns="3"
+                           <UniformGrid x:Name="ChatFilterGrid"
+                                        Grid.Row="2"
+                                         Columns="4"
                                          Margin="0,0,0,16">
 
                                 <ui:Button Content="All"
                                            Tag="All"
-                                           Margin="0,0,4,0"
+                                           FontSize="12"
+                                           Padding="4,6"
+                                           Margin="0,0,3,0"
                                            HorizontalAlignment="Stretch"
                                            Click="ChatFilter_Click"/>
 
                                 <ui:Button Content="Private"
                                            Tag="Private"
-                                           Margin="2,0,2,0"
+                                           FontSize="12"
+                                           Padding="4,6"
+                                           Margin="1,0,2,0"
                                            HorizontalAlignment="Stretch"
                                            Click="ChatFilter_Click"/>
 
                                 <ui:Button Content="Groups"
                                            Tag="Groups"
-                                           Margin="4,0,0,0"
+                                           FontSize="12"
+                                           Padding="4,6"
+                                           Margin="2,0,1,0"
+                                           HorizontalAlignment="Stretch"
+                                           Click="ChatFilter_Click"/>
+
+                                <ui:Button Content="Channels"
+                                           Tag="Channels"
+                                           FontSize="12"
+                                           Padding="4,6"
+                                           Margin="3,0,0,0"
                                            HorizontalAlignment="Stretch"
                                            Click="ChatFilter_Click"/>
 
@@ -1227,8 +1243,25 @@
                                                                 VerticalAlignment="Center"/>
                                                  </Border>
 
-                                             </StackPanel>
+                                                 <TextBlock Text="{Binding LastMessageTimeDisplay}"
+                                                            FontSize="11"
+                                                            Foreground="{DynamicResource BrushC6A4AD}"
+                                                            Margin="6,0,0,0"
+                                                            VerticalAlignment="Center">
+                                                     <TextBlock.Style>
+                                                         <Style TargetType="TextBlock">
+                                                             <Setter Property="Visibility" Value="Visible"/>
+                                                             <Style.Triggers>
+                                                                 <DataTrigger Binding="{Binding LastMessageTimeDisplay}" Value="">
+                                                                     <Setter Property="Visibility" Value="Collapsed"/>
+                                                                 </DataTrigger>
+                                                             </Style.Triggers>
+                                                         </Style>
+                                                     </TextBlock.Style>
+                                                 </TextBlock>
 
+                                             </StackPanel>
+                                             
                                             </Grid>
 
                                             <DataTemplate.Triggers>
@@ -1245,6 +1278,13 @@
                                                     <Setter TargetName="ChatAvatar"
                                                             Property="Symbol"
                                                             Value="HatGraduation24"/>
+                                                </DataTrigger>
+
+                                                <DataTrigger Binding="{Binding Type}"
+                                                             Value="Channel">
+                                                    <Setter TargetName="ChatAvatar"
+                                                            Property="Symbol"
+                                                            Value="Megaphone24"/>
                                                 </DataTrigger>
 
                                             </DataTemplate.Triggers>
@@ -2135,7 +2175,7 @@
                                                             </Border>
 
                                                             <emoji:TextBlock x:Name="MessageText"
-                                                                             Text="{Binding Text}"
+                                                                             local:MessageLinkHelper.Text="{Binding Text}"
                                                                              Foreground="{DynamicResource BrushFFF5F6}"
                                                                              FontSize="15"
                                                                              TextWrapping="Wrap">
@@ -2534,10 +2574,10 @@
                                                                    Foreground="{DynamicResource BrushC6A4AD}"/>
                                                 </ui:Button>
                                             </Grid>
-
+                                            
                                         </Border>
 
-                                        <Grid>
+                                        <Grid x:Name="MessageComposerGrid">
 
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
@@ -2702,6 +2742,28 @@
                                             </ui:Button>
 
                                         </Grid>
+
+
+                                        <Border x:Name="ChannelReadOnlyBar"
+                                             Height="42"
+                                             Background="{DynamicResource Brush381019}"
+                                             BorderBrush="{DynamicResource Brush65303D}"
+                                             BorderThickness="1"
+                                             CornerRadius="8"
+                                             Visibility="Collapsed">
+                                         <StackPanel Orientation="Horizontal"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center">
+                                             <ui:SymbolIcon Symbol="Megaphone24"
+                                                            FontSize="17"
+                                                            Foreground="{DynamicResource BrushC6A4AD}"
+                                                            Margin="0,0,8,0"/>
+                                             <TextBlock Text="Only channel admins can post messages"
+                                                        FontSize="14"
+                                                        Foreground="{DynamicResource BrushC6A4AD}"
+                                                        VerticalAlignment="Center"/>
+                                         </StackPanel>
+                                     </Border>
 
                                     </StackPanel>
 
@@ -2892,7 +2954,7 @@
                                         Click="SharedContent_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="People24" FontSize="20"/>
-                                        <TextBlock Text="Members" Margin="12,0,0,0"/>
+                                        <TextBlock x:Name="InfoMembersText" Text="Members" Margin="12,0,0,0"/>
                                     </StackPanel>
                                 </Button>
 
