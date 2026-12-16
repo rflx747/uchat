@@ -17,7 +17,9 @@ public sealed record ChatDto(
     int? PinnedMessageId = null,
     string? PinnedMessageSender = null,
     string? PinnedMessagePreview = null,
-    List<PinnedMessageDto>? PinnedMessages = null);
+    List<PinnedMessageDto>? PinnedMessages = null,
+    bool IsChannel = false,
+    DateTime? LastMessageAtUtc = null);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
@@ -25,7 +27,7 @@ public sealed record MarkChatReadResponseDto(bool Success, string? Error = null,
 
 public sealed record ChatReadUpdatedDto(int ChatId, int ReaderUserId, int LastReadMessageId);
 
-public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup);
+public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup, bool IsChannel = false);
 
 public sealed record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);
 
@@ -43,7 +45,8 @@ public sealed record ChatCreatedDto(
     string Role = "Member",
     int? OtherUserId = null,
     bool IsOnline = false,
-    int AvatarVersion = 0);
+    int AvatarVersion = 0,
+    bool IsChannel = false);
 
 public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null);
 

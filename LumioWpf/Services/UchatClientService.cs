@@ -812,14 +812,14 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup)
+    public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup, bool isChannel = false)
     {
         var tcs = new TaskCompletionSource<CreateGroupResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _createGroupTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.CreateGroupRequest,
-            new CreateGroupRequestDto(title, isStudyGroup));
+            new CreateGroupRequestDto(title, isStudyGroup, isChannel));
 
         if (!await SendAsync(packet))
         {

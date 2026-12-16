@@ -1048,8 +1048,10 @@ public partial class ChatWindow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-        InfoAvatar.Symbol = selectedChat?.Type switch
+       InfoAvatar.Symbol = selectedChat?.Type switch
         {
+            "Channel" =>
+                Wpf.Ui.Controls.SymbolRegular.Megaphone24,
             "Study group" =>
                 Wpf.Ui.Controls.SymbolRegular.HatGraduation24,
             "Regular group" =>
@@ -1341,6 +1343,8 @@ public partial class ChatWindow
         var isAdmin = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
         if (chatType == "Study group")
             return isAdmin ? "Teacher" : "Student";
+        if (chatType == "Channel")
+            return isAdmin ? "Admin" : "Subscriber";
         return isAdmin ? "Admin" : "Member";
     }
 
@@ -2789,7 +2793,12 @@ public partial class ChatWindow
         if (selectedChat?.ChatId is not int sourceChatId)
             return;
 
-        var targets = chats.Where(c => c.ChatId.HasValue).ToList();
+        var targets = chats
+            .Where(c => c.ChatId.HasValue
+                && (c.Type != "Channel"
+                    || string.Equals(c.Role, "Admin", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+            
         if (targets.Count == 0)
         {
             ShowCompactToast("No chats available to forward to.");

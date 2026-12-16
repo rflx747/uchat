@@ -88,6 +88,9 @@ namespace Uchat.Server.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsChannel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsGroup")
                         .HasColumnType("INTEGER");
 

@@ -250,7 +250,7 @@ static async Task HandleClientAsync(
                             {
                                 await SendToUsersAsync(sessions, [addedId],
                                     Packet.Create(PacketType.ChatCreated,
-                                        new ChatCreatedDto(req.ChatId, addRes.ChatTitle, true, addRes.IsStudyGroup)));
+                                        new ChatCreatedDto(req.ChatId, addRes.ChatTitle, true, addRes.IsStudyGroup, IsChannel: addRes.IsChannel)));
                             }
                         }
                     }

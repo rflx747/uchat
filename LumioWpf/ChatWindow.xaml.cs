@@ -431,6 +431,7 @@ public partial class ChatWindow : FluentWindow
                         : (pendingChatUsername ?? $"Chat #{dto.ChatId}"),
                     Type = !dto.IsGroup
                         ? "Private"
+                        : dto.IsChannel ? "Channel"
                         : dto.IsStudyGroup ? "Study group" : "Regular group",
                     Role = string.IsNullOrWhiteSpace(dto.Role) ? "Member" : dto.Role,
                     OtherUserId = dto.OtherUserId
@@ -528,6 +529,10 @@ public partial class ChatWindow : FluentWindow
                 isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId,
                 dto.Reactions,
                 me));
+
+            var sentLocal = dto.SentAt.ToLocalTime();
+            if (!chat.LastMessageAtLocal.HasValue || sentLocal >= chat.LastMessageAtLocal.Value)
+                chat.LastMessageAtLocal = sentLocal;
 
             MoveChatToTop(chat);
 
@@ -908,8 +913,11 @@ public partial class ChatWindow : FluentWindow
 
             chat.Role = dto.Role;
             RefreshChats();
-            if (ReferenceEquals(chat, selectedChat))
+          if (ReferenceEquals(chat, selectedChat))
+            {
                 RefreshChatInformation();
+                UpdateChannelInputState();
+            }
 
             var roleLabel = GetRoleDisplayName(dto.Role, chat.Type);
             ShowCompactToast($"You are now {roleLabel} in {chat.Name}");
@@ -934,6 +942,11 @@ public partial class ChatWindow : FluentWindow
                 return;
 
             chat.Role = dto.Role;
+            if (ReferenceEquals(chat, selectedChat))
+            {
+                RefreshChatInformation();
+                UpdateChannelInputState();
+            }
         });
     }
 
@@ -1085,11 +1098,12 @@ public partial class ChatWindow : FluentWindow
         ChatInformationContent.IsEnabled = hasConversation;
 
         InfoAvatar.Symbol = selectedChat?.Type switch
-        {
-            "Study group" => SymbolRegular.HatGraduation24,
-            "Regular group" => SymbolRegular.People24,
-            _ => SymbolRegular.Person24
-        };
+     {
+         "Channel" => SymbolRegular.Megaphone24,
+         "Study group" => SymbolRegular.HatGraduation24,
+         "Regular group" => SymbolRegular.People24,
+         _ => SymbolRegular.Person24
+     };
 
         ConversationAvatarBrush.ImageSource = selectedChat?.AvatarImage;
         InfoAvatarBrush.ImageSource = selectedChat?.AvatarImage;
@@ -1111,6 +1125,7 @@ public partial class ChatWindow : FluentWindow
         CloseMessageSearch();
 
         UpdateConversationHeaderStatus();
+        UpdateChannelInputState();
 
         if (hasConversation)
             ApplyChatWallpaper();
@@ -1128,6 +1143,28 @@ public partial class ChatWindow : FluentWindow
         MessagesList.ItemsSource = selectedChat!.Messages;
         ScrollToUnreadOrEnd(selectedChat);
         MessageInput.Focus();
+    }
+
+    private bool IsSelectedChatReadOnlyChannel =>
+     selectedChat != null
+     && selectedChat.Type == "Channel"
+     && !string.Equals(selectedChat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+    private void UpdateChannelInputState()
+    {
+        if (MessageComposerGrid == null || ChannelReadOnlyBar == null)
+            return;
+
+        bool readOnly = IsSelectedChatReadOnlyChannel;
+        MessageComposerGrid.Visibility = readOnly ? Visibility.Collapsed : Visibility.Visible;
+        ChannelReadOnlyBar.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
+
+        if (readOnly)
+        {
+            ClearAttachment();
+            ResetVoiceOnContextChange();
+            CancelReply();
+        }
     }
 
     private void BeginEditMessage(ChatMessageItem message)
@@ -1399,15 +1436,22 @@ public partial class ChatWindow : FluentWindow
         menu.DataContext = message;
         _activeMessageContextMenu = menu;
 
+        bool readOnlyChannel = IsSelectedChatReadOnlyChannel;
+
         foreach (var item in menu.Items.OfType<System.Windows.Controls.MenuItem>())
         {
             var tag = item.Tag as string;
             if (tag is "Edit" or "Delete")
                 item.Visibility = message.IsMine ? Visibility.Visible : Visibility.Collapsed;
+            else if (tag == "Reply" || string.Equals(item.Header as string, "Reply", StringComparison.OrdinalIgnoreCase))
+                item.Visibility = readOnlyChannel ? Visibility.Collapsed : Visibility.Visible;
             else if (tag == "Pin")
+            {
+                item.Visibility = readOnlyChannel ? Visibility.Collapsed : Visibility.Visible;
                 item.Header = selectedChat?.PinnedMessages.Any(p => p.MessageId == message.MessageId) == true
                     ? "Unpin message"
                     : "Pin message";
+            }
         }
     }
 
@@ -1701,7 +1745,8 @@ public partial class ChatWindow : FluentWindow
         {
             var res = await UchatClientService.Instance.CreateGroupAsync(
                 dialog.GroupName,
-                dialog.IsStudyGroup);
+                dialog.IsStudyGroup,
+                dialog.IsChannel);
 
             if (!res.Success || res.Chat is null)
             {
@@ -1714,9 +1759,11 @@ public partial class ChatWindow : FluentWindow
                 Id = res.Chat.Id,
                 ChatId = res.Chat.Id,
                 Name = res.Chat.Title,
-                Type = res.Chat.IsStudyGroup
-                    ? "Study group"
-                    : "Regular group",
+                Type = res.Chat.IsChannel
+                    ? "Channel"
+                    : res.Chat.IsStudyGroup
+                        ? "Study group"
+                        : "Regular group",
                 IsHistoryLoaded = true,
                 Role = res.Chat.Role,
             };
@@ -1752,11 +1799,13 @@ public partial class ChatWindow : FluentWindow
                 Name = c.Title,
                 Type = !c.IsGroup
                     ? "Private"
+                    : c.IsChannel ? "Channel"
                     : c.IsStudyGroup ? "Study group" : "Regular group",
                 IsPinned = c.IsPinned,
                 PinnedAtUtc = c.PinnedAtUtc,
                 IsMuted = c.IsMuted,
                 Role = c.Role,
+                LastMessageAtLocal = c.LastMessageAtUtc?.ToLocalTime(),
                 OtherUserId = c.OtherUserId,
                 IsOnline = c.IsOnline,
                 UnreadCount = c.UnreadCount,
@@ -1836,8 +1885,9 @@ public partial class ChatWindow : FluentWindow
         var filtered = System.Linq.Enumerable.Where(chats, chat =>
             !chat.IsPinned &&
             (currentChatFilter == "All" ||
-             (currentChatFilter == "Private" && chat.Type == "Private") ||
-             (currentChatFilter == "Groups" && chat.Type != "Private"))
+            (currentChatFilter == "Private" && chat.Type == "Private") ||
+            (currentChatFilter == "Groups" && (chat.Type == "Regular group" || chat.Type == "Study group")) ||
+            (currentChatFilter == "Channels" && chat.Type == "Channel"))
             &&
             chat.Name.Contains(
                 ChatSearch.Text,
@@ -1873,6 +1923,7 @@ public partial class ChatWindow : FluentWindow
         {
             var icon = chat.Type switch
             {
+                "Channel" => SymbolRegular.Megaphone24,
                 "Study group" => SymbolRegular.HatGraduation24,
                 "Regular group" => SymbolRegular.People24,
                 _ => SymbolRegular.Person24
@@ -2270,6 +2321,7 @@ public class ChatEntry : INotifyPropertyChanged
     private int unreadCount;
     private bool isMuted;
     private ImageSource? avatarImage;
+    private DateTime? lastMessageAtLocal;
 
     public int Id { get; set; }
     public int? ChatId { get; set; }
@@ -2284,6 +2336,8 @@ public class ChatEntry : INotifyPropertyChanged
     public string? PinnedMessagePreview { get; set; }
     public List<PinnedMessageDto> PinnedMessages { get; } = [];
     public int ActivePinnedIndex { get; set; }
+    public string LastMessageTimeDisplay => FormatChatListTime(lastMessageAtLocal);
+
 
      public bool IsMuted
     {
@@ -2309,6 +2363,38 @@ public class ChatEntry : INotifyPropertyChanged
             avatarImage = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvatarImage)));
         }
+    }
+
+    public DateTime? LastMessageAtLocal
+    {
+        get => lastMessageAtLocal;
+        set
+        {
+            if (lastMessageAtLocal == value)
+                return;
+
+            lastMessageAtLocal = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastMessageAtLocal)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastMessageTimeDisplay)));
+        }
+    }
+
+    private static string FormatChatListTime(DateTime? localTime)
+    {
+        if (!localTime.HasValue)
+            return string.Empty;
+
+        var dt = localTime.Value;
+        var today = DateTime.Today;
+        var msgDate = dt.Date;
+
+        if (msgDate == today)
+            return dt.ToString("HH:mm");
+
+        if (msgDate >= today.AddDays(-6) && msgDate < today)
+            return dt.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture);
+
+        return dt.ToString("dd.MM.yyyy");
     }
 
     public int UnreadCount
