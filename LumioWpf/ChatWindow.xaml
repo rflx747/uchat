@@ -929,7 +929,8 @@
                                         TextChanged="ChatSearch_Changed"
                                         Margin="0,0,0,12"/>
 
-                           <UniformGrid Grid.Row="2"
+                           <UniformGrid x:Name="ChatFilterGrid"
+                                        Grid.Row="2"
                                          Columns="4"
                                          Margin="0,0,0,16">
 
@@ -2953,7 +2954,7 @@
                                         Click="SharedContent_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="People24" FontSize="20"/>
-                                        <TextBlock Text="Members" Margin="12,0,0,0"/>
+                                        <TextBlock x:Name="InfoMembersText" Text="Members" Margin="12,0,0,0"/>
                                     </StackPanel>
                                 </Button>
 

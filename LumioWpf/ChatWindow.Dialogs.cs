@@ -1048,6 +1048,9 @@ public partial class ChatWindow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
+        if (InfoMembersText != null)
+            InfoMembersText.Text = selectedChat?.Type == "Channel" ? "Subscribers" : "Members";
+
        InfoAvatar.Symbol = selectedChat?.Type switch
         {
             "Channel" =>
@@ -1065,9 +1068,10 @@ public partial class ChatWindow
         if (chat.ChatId is not int chatId)
             return;
 
+        bool isChannel = chat.Type == "Channel";
         var dialog = CreateChatDialog(
-            "Rename group",
-            "Enter a new name for this group.",
+            isChannel ? "Rename channel" : "Rename group",
+            isChannel ? "Enter a new name for this channel." : "Enter a new name for this group.",
             out var panel);
 
         var input = new TextBox
@@ -2110,14 +2114,16 @@ public partial class ChatWindow
     {
         if (chat.ChatId is not int chatId)
             return;
-
+       
+        bool isChannel = chat.Type == "Channel";
         var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        var entityWord = isChannel ? "channel" : "group";
+        var memberWord = isChannel ? "subscriber" : "member";
         var subtitle = isAdmin
-            ? $"Leave \"{chat.Name}\"? Admin role will pass to the next member (or the group will be deleted if you are the last member)."
+            ? $"Leave \"{chat.Name}\"? Admin role will pass to the next {memberWord} (or the {entityWord} will be deleted if you are the last {memberWord})."
             : $"Are you sure you want to leave \"{chat.Name}\"?";
 
-        var dialog = CreateChatDialog("Leave group", subtitle, out var panel);
-
+        var dialog = CreateChatDialog(isChannel ? "Leave channel" : "Leave group", subtitle, out var panel);
         var errorText = new TextBlock
         {
             FontSize = 12,

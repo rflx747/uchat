@@ -1113,6 +1113,9 @@ public partial class ChatWindow : FluentWindow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
+        if (InfoMembersText != null)
+            InfoMembersText.Text = selectedChat?.Type == "Channel" ? "Subscribers" : "Members";
+
         InfoNotificationStatus.Text = selectedChat == null
             ? "Select a chat"
             : selectedChat.IsMuted
@@ -1877,10 +1880,31 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
+    private void UpdateChatFilterButtons()
+    {
+        if (ChatFilterGrid == null)
+            return;
+
+        foreach (var btn in ChatFilterGrid.Children.OfType<Wpf.Ui.Controls.Button>())
+        {
+            bool isActive = string.Equals(
+                btn.Tag?.ToString(),
+                currentChatFilter,
+                StringComparison.OrdinalIgnoreCase);
+
+            if (isActive)
+                btn.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Brush900D30");
+            else
+                btn.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+        }
+    }
+
     private void RefreshChats()
     {
         if (ChatList == null || ChatSearch == null || EmptyChatsText == null)
             return;
+
+        UpdateChatFilterButtons();
 
         var filtered = System.Linq.Enumerable.Where(chats, chat =>
             !chat.IsPinned &&
@@ -1971,6 +1995,7 @@ public partial class ChatWindow : FluentWindow
         menu.DataContext = chat;
 
         bool isGroup = chat.Type != "Private";
+        bool isChannel = chat.Type == "Channel";
         bool isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
 
         foreach (var entry in menu.Items)
@@ -1980,8 +2005,9 @@ public partial class ChatWindow : FluentWindow
 
             string header = item.Header?.ToString() ?? "";
 
-            if (header == "Rename group")
+            if (header is "Rename group" or "Rename channel")
             {
+                item.Header = isChannel ? "Rename channel" : "Rename group";
                 item.Visibility = isGroup && isAdmin
                     ? Visibility.Visible
                     : Visibility.Collapsed;

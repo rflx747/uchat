@@ -45,6 +45,7 @@ public partial class ChatWindow
             "Mute notifications" => Wpf.Ui.Controls.SymbolRegular.AlertOff24,
             "Unmute notifications" => Wpf.Ui.Controls.SymbolRegular.Alert24,
             "Rename group" => Wpf.Ui.Controls.SymbolRegular.Edit24,
+            "Rename channel" => Wpf.Ui.Controls.SymbolRegular.Edit24,
             "Delete chat" => Wpf.Ui.Controls.SymbolRegular.Delete24,
             "Add members" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
             "Add member" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
@@ -53,6 +54,7 @@ public partial class ChatWindow
             "Create task" => Wpf.Ui.Controls.SymbolRegular.Edit24,
             "Export chat" => Wpf.Ui.Controls.SymbolRegular.Document24,
             "Leave group" => Wpf.Ui.Controls.SymbolRegular.Power24,
+            "Leave channel" => Wpf.Ui.Controls.SymbolRegular.Power24,
             _ => Wpf.Ui.Controls.SymbolRegular.Chat24
         };
 
@@ -62,7 +64,7 @@ public partial class ChatWindow
             FontSize = 17
         };
 
-        var brush = title == "Delete chat" || title == "Leave group"
+        var brush = title is "Delete chat" or "Leave group" or "Leave channel"
             ? "BrushF04B70"
             : "BrushFFF5F6";
 
@@ -106,11 +108,16 @@ public partial class ChatWindow
        AddMenuAction(menu, "Pinned messages",
             () => _ = ShowPinnedMessagesDialogAsync(chat));
 
-        AddMenuAction(menu, "Create event",
-            () => new AddEventWindow(DateTime.Today, chat.Type != "Private" ? chat.ChatId : null) { Owner = this }.ShowDialog());
+        bool isChannel = chat.Type == "Channel";
 
-        AddMenuAction(menu, "Create task",
-            () => ShowChatFeatureDialog("Create task", chat));
+        if (!isChannel)
+        {
+            AddMenuAction(menu, "Create event",
+                () => new AddEventWindow(DateTime.Today, chat.Type != "Private" ? chat.ChatId : null) { Owner = this }.ShowDialog());
+
+            AddMenuAction(menu, "Create task",
+                () => ShowChatFeatureDialog("Create task", chat));
+        }
 
         AddMenuAction(menu, "Export chat",
             () => ExportChatHistory(chat));
@@ -119,13 +126,13 @@ public partial class ChatWindow
         {
             if (isAdmin)
             {
-                AddMenuAction(menu, "Rename group",
+                AddMenuAction(menu, isChannel ? "Rename channel" : "Rename group",
                     () => ShowRenameDialog(chat));
             }
 
             menu.Items.Add(new Separator());
 
-            AddMenuAction(menu, "Leave group",
+            AddMenuAction(menu, isChannel ? "Leave channel" : "Leave group",
                 () => ShowChatFeatureDialog("Leave group", chat));
         }
 
@@ -301,80 +308,114 @@ private readonly List<ChatMessageItem> _searchMatches = new();
             JumpToSearchMatch(shift ? _searchMatchIndex + 1 : _searchMatchIndex - 1);
         }
     }
+
+    private Popup? _emojiPopup;
+    private DateTime _emojiPopupClosedOnButtonUtc = DateTime.MinValue;
+
     private void EmojiPicker_Click(
         object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement button)
             return;
 
-        var emojis = new[]
+        if (_emojiPopup is { IsOpen: true })
         {
-            "\U0001F600", "\U0001F602", "\U0001F923", "\U0001F60A", "\U0001F60D", "\U0001F970",
-            "\U0001F60E", "\U0001F609", "\U0001F914", "\U0001F62E", "\U0001F622", "\U0001F62D",
-            "\U0001F621", "\U0001F92F", "\U0001F973", "\U0001F64F", "\U0001F44D", "\U0001F44E",
-            "\U0001F44F", "\U0001F64C", "\U0001F4AA", "\U0001F525", "\u2764\uFE0F", "\U0001F494",
-            "\U0001F389", "\u2728", "\U0001F4AF", "\u2705", "\u274C", "\U0001F680",
-            "\U0001F4A1", "\U0001F4BB", "\U0001F4DA", "\U0001F393", "\U0001F3AE", "\u2615"
-        };
-
-        var grid = new UniformGrid { Columns = 6 };
-
-        var border = new Border
-        {
-            Padding = new Thickness(10),
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            Child = grid
-        };
-
-        border.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
-        border.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
-
-        var popup = new Popup
-        {
-            PlacementTarget = button,
-            Placement = PlacementMode.Top,
-            VerticalOffset = -6,
-            AllowsTransparency = true,
-            StaysOpen = false,
-            Child = border
-        };
-
-        foreach (var emoji in emojis)
-        {
-            var emojiVisual = new Emoji.Wpf.TextBlock
-            {
-                Text = emoji,
-                FontSize = 20,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                IsHitTestVisible = false
-            };
-
-            var item = new Button
-            {
-                Content = emojiVisual,
-                Width = 38,
-                Height = 38,
-                Padding = new Thickness(0),
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Margin = new Thickness(2),
-                Cursor = Cursors.Hand
-            };
-
-            item.Click += (_, _) =>
-            {
-                InsertTextIntoMessageInput(emoji);
-                popup.IsOpen = false;
-                MessageInput.Focus();
-            };
-
-            grid.Children.Add(item);
+            _emojiPopup.IsOpen = false;
+            return;
         }
 
-        popup.IsOpen = true;
+        if ((DateTime.UtcNow - _emojiPopupClosedOnButtonUtc).TotalMilliseconds < 350)
+        {
+            _emojiPopupClosedOnButtonUtc = DateTime.MinValue;
+            return;
+        }
+
+        if (_emojiPopup == null)
+        {
+            var emojis = new[]
+            {
+                "\U0001F600", "\U0001F602", "\U0001F923", "\U0001F60A", "\U0001F60D", "\U0001F970",
+                "\U0001F60E", "\U0001F609", "\U0001F914", "\U0001F62E", "\U0001F622", "\U0001F62D",
+                "\U0001F621", "\U0001F92F", "\U0001F973", "\U0001F64F", "\U0001F44D", "\U0001F44E",
+                "\U0001F44F", "\U0001F64C", "\U0001F4AA", "\U0001F525", "\u2764\uFE0F", "\U0001F494",
+                "\U0001F389", "\u2728", "\U0001F4AF", "\u2705", "\u274C", "\U0001F680",
+                "\U0001F4A1", "\U0001F4BB", "\U0001F4DA", "\U0001F393", "\U0001F3AE", "\u2615"
+            };
+
+            var grid = new UniformGrid
+            {
+                Columns = 6
+            };
+
+            var border = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8),
+                Child = grid
+            };
+
+            border.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
+            border.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+
+            var popup = new Popup
+            {
+                PlacementTarget = button,
+                Placement = PlacementMode.Top,
+                VerticalOffset = -6,
+                AllowsTransparency = true,
+                StaysOpen = false,
+                Child = border
+            };
+
+            popup.Closed += (_, _) =>
+            {
+                var pos = Mouse.GetPosition(button);
+                bool overButton = pos.X >= 0 && pos.Y >= 0 &&
+                                  pos.X <= button.ActualWidth && pos.Y <= button.ActualHeight;
+                if (overButton && Mouse.LeftButton == MouseButtonState.Pressed)
+                    _emojiPopupClosedOnButtonUtc = DateTime.UtcNow;
+            };
+
+            foreach (var emoji in emojis)
+            {
+                var emojiVisual = new Emoji.Wpf.TextBlock
+                {
+                    Text = emoji,
+                    FontSize = 20,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    IsHitTestVisible = false
+                };
+
+                var item = new Button
+                {
+                    Content = emojiVisual,
+                    Width = 38,
+                    Height = 38,
+                    Padding = new Thickness(0),
+                    HorizontalContentAlignment = HorizontalAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    Focusable = false
+                };
+
+                string selectedEmoji = emoji;
+                item.Click += (_, _) =>
+                {
+                    InsertTextIntoMessageInput(selectedEmoji);
+                    MessageInput.Focus();
+                };
+
+                grid.Children.Add(item);
+            }
+
+            _emojiPopup = popup;
+        }
+
+        _emojiPopup.PlacementTarget = button;
+        _emojiPopup.IsOpen = true;
     }
 }
