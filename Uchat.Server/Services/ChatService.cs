@@ -111,13 +111,17 @@ public partial class ChatService
     private static async Task<(int? Id, string? Sender, string? Text)> ResolveReplyAsync(
         AppDbContext db,
         int chatId,
-        int? replyToMessageId)
+        int? replyToMessageId,
+        int? threadRootMessageId = null)
     {
         if (!replyToMessageId.HasValue || replyToMessageId.Value <= 0)
             return (null, null, null);
 
         var target = await db.Messages
-            .Where(m => m.Id == replyToMessageId.Value && m.ChatId == chatId && !m.IsDeleted)
+            .Where(m => m.Id == replyToMessageId.Value
+                     && m.ChatId == chatId
+                     && !m.IsDeleted
+                     && m.ThreadRootMessageId == threadRootMessageId)
             .Select(m => new { m.Id, Sender = m.Sender.Username, m.Content, m.AttachmentName, m.IsMedia })
             .FirstOrDefaultAsync();
 
@@ -176,13 +180,13 @@ public partial class ChatService
         var chatIds = rawChats.Select(c => c.Id).ToList();
 
         var lastMessageTimes = await db.Messages
-            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted)
+            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted && m.ThreadRootMessageId == null)
             .GroupBy(m => m.ChatId)
             .Select(g => new { ChatId = g.Key, LastSentAt = g.Max(m => m.SentAtUtc) })
             .ToDictionaryAsync(x => x.ChatId, x => x.LastSentAt);
 
         var unreadCounts = await db.Messages
-            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted && m.SenderId != userId)
+            .Where(m => chatIds.Contains(m.ChatId) && !m.IsDeleted && m.ThreadRootMessageId == null && m.SenderId != userId)
             .Join(
                 db.ChatMembers.Where(cm => cm.UserId == userId),
                 m => m.ChatId,
@@ -322,7 +326,11 @@ public partial class ChatService
         return new GetChatsResponseDto(true, null, chats);
     }
 
-    public async Task<GetMessagesResponseDto> GetChatMessagesAsync(int userId, int chatId, int? afterMessageId = null)
+    public async Task<GetMessagesResponseDto> GetChatMessagesAsync(
+        int userId,
+        int chatId,
+        int? afterMessageId = null,
+        int? threadRootMessageId = null)
     {
         await using var db = new AppDbContext();
 
@@ -331,14 +339,31 @@ public partial class ChatService
 
         if (member is null)
         {
+            if (threadRootMessageId.HasValue)
+                return new GetMessagesResponseDto(false, "Access denied.");
+
+            bool isBanned = await db.ChatBans
+                .AnyAsync(b => b.ChatId == chatId && b.UserId == userId);
+            if (isBanned)
+                return new GetMessagesResponseDto(false, "You were removed from this channel by an admin.");
+
             bool isPublicChannel = await db.Chats
                 .AnyAsync(c => c.Id == chatId && c.IsChannel && c.IsPublic);
             if (!isPublicChannel)
                 return new GetMessagesResponseDto(false, "Access denied.");
         }
 
+        if (threadRootMessageId.HasValue)
+        {
+            var threadError = await ValidateThreadCommentAsync(db, chatId, threadRootMessageId.Value);
+            if (threadError is not null)
+                return new GetMessagesResponseDto(false, threadError);
+        }
+
         var query = db.Messages
-            .Where(m => m.ChatId == chatId && !m.IsDeleted);
+            .Where(m => m.ChatId == chatId
+                     && !m.IsDeleted
+                     && m.ThreadRootMessageId == threadRootMessageId);
 
         if (afterMessageId.HasValue)
             query = query.Where(m => m.Id > afterMessageId.Value);
@@ -363,7 +388,8 @@ public partial class ChatService
                 ReplyAttachment = m.ReplyToMessage != null ? m.ReplyToMessage.AttachmentName : null,
                 ReplyIsMedia = m.ReplyToMessage != null && m.ReplyToMessage.IsMedia,
                 ReplyIsDeleted = m.ReplyToMessage != null && m.ReplyToMessage.IsDeleted,
-                m.ForwardedFromSender
+                m.ForwardedFromSender,
+                m.ThreadRootMessageId
             })
             .ToListAsync();
 
@@ -396,14 +422,20 @@ public partial class ChatService
         }
 
         var commentCounts = new Dictionary<int, int>();
-        var loadedMessageIds = rawMessages.Select(m => m.Id).ToList();
-        if (loadedMessageIds.Count > 0)
+        if (!threadRootMessageId.HasValue)
         {
-            commentCounts = await db.MessageComments
-                .Where(c => loadedMessageIds.Contains(c.MessageId))
-                .GroupBy(c => c.MessageId)
-                .Select(g => new { MessageId = g.Key, Count = g.Count() })
-                .ToDictionaryAsync(x => x.MessageId, x => x.Count);
+            var loadedMessageIds = rawMessages.Select(m => m.Id).ToList();
+            if (loadedMessageIds.Count > 0)
+            {
+                commentCounts = await db.Messages
+                    .Where(m => m.ChatId == chatId
+                             && !m.IsDeleted
+                             && m.ThreadRootMessageId.HasValue
+                             && loadedMessageIds.Contains(m.ThreadRootMessageId.Value))
+                    .GroupBy(m => m.ThreadRootMessageId!.Value)
+                    .Select(g => new { MessageId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.MessageId, x => x.Count);
+            }
         }
 
         var messages = rawMessages
@@ -425,10 +457,11 @@ public partial class ChatService
                     : null,
                 m.ForwardedFromSender,
                 reactionsByMessage.TryGetValue(m.Id, out var msgReactions) ? msgReactions : null,
-                CommentCount: commentCounts.GetValueOrDefault(m.Id, 0)))
+                CommentCount: commentCounts.GetValueOrDefault(m.Id, 0),
+                ThreadRootMessageId: m.ThreadRootMessageId))
             .ToList();
 
-        if (member != null && messages.Count > 0)
+        if (member != null && !threadRootMessageId.HasValue && messages.Count > 0)
         {
             int maxId = messages.Max(m => m.MessageId);
             if (maxId > member.LastReadMessageId)
@@ -438,7 +471,7 @@ public partial class ChatService
             }
         }
 
-        return new GetMessagesResponseDto(true, null, chatId, messages);
+        return new GetMessagesResponseDto(true, null, chatId, messages, threadRootMessageId);
     }
 
     public async Task<MarkChatReadResponseDto> MarkChatReadAsync(int userId, MarkChatReadRequestDto req)
@@ -553,6 +586,27 @@ public partial class ChatService
         return null;
     }
 
+    private static async Task<string?> ValidateThreadCommentAsync(AppDbContext db, int chatId, int threadRootMessageId)
+    {
+        var chat = await db.Chats
+            .Where(c => c.Id == chatId)
+            .Select(c => new { c.IsChannel, c.CommentsEnabled })
+            .FirstOrDefaultAsync();
+
+        if (chat is null || !chat.IsChannel)
+            return "Comments are only available in channels.";
+        if (!chat.CommentsEnabled)
+            return "Comments are disabled in this channel.";
+
+        bool rootExists = await db.Messages
+            .AnyAsync(m => m.Id == threadRootMessageId
+                        && m.ChatId == chatId
+                        && !m.IsDeleted
+                        && m.ThreadRootMessageId == null);
+
+        return rootExists ? null : "Original post not found.";
+    }
+
     public async Task<ChatResult<NewMessageResult>> SendMessageAsync(int userId, string username, SendMessageRequestDto dto)
     {
         var text = dto.Text?.Trim() ?? string.Empty;
@@ -571,15 +625,24 @@ public partial class ChatService
         if (!memberIds.Contains(userId))
             return new(null, $"You are not a member of chat #{dto.ChatId}.");
 
-        var channelError = await CheckChannelPostPermissionAsync(db, dto.ChatId, userId);
-        if (channelError is not null)
-            return new(null, channelError);
+        if (dto.ThreadRootMessageId is int rootId)
+        {
+            var threadError = await ValidateThreadCommentAsync(db, dto.ChatId, rootId);
+            if (threadError is not null)
+                return new(null, threadError);
+        }
+        else
+        {
+            var channelError = await CheckChannelPostPermissionAsync(db, dto.ChatId, userId);
+            if (channelError is not null)
+                return new(null, channelError);
+        }
 
         var (recipients, blockError) = await ResolveMessageDeliveryRecipientsAsync(db, dto.ChatId, userId, memberIds);
         if (blockError is not null)
             return new(null, blockError);
 
-        var (replyId, replySender, replyText) = await ResolveReplyAsync(db, dto.ChatId, dto.ReplyToMessageId);
+        var (replyId, replySender, replyText) = await ResolveReplyAsync(db, dto.ChatId, dto.ReplyToMessageId, dto.ThreadRootMessageId);
 
         var message = new Message
         {
@@ -587,11 +650,19 @@ public partial class ChatService
             SenderId = userId,
             Content = text,
             SentAtUtc = DateTime.UtcNow,
-            ReplyToMessageId = replyId
+            ReplyToMessageId = replyId,
+            ThreadRootMessageId = dto.ThreadRootMessageId
         };
 
         db.Messages.Add(message);
         await db.SaveChangesAsync();
+
+        int commentCount = 0;
+        if (dto.ThreadRootMessageId is int commentRootId)
+        {
+            commentCount = await db.Messages
+                .CountAsync(m => m.ChatId == dto.ChatId && m.ThreadRootMessageId == commentRootId && !m.IsDeleted);
+        }
 
         var result = new NewMessageDto(
             message.ChatId,
@@ -601,7 +672,9 @@ public partial class ChatService
             message.Id,
             ReplyToMessageId: replyId,
             ReplyToSender: replySender,
-            ReplyToText: replyText);
+            ReplyToText: replyText,
+            CommentCount: commentCount,
+            ThreadRootMessageId: dto.ThreadRootMessageId);
 
         return new(new NewMessageResult(result, recipients), null);
     }
@@ -628,6 +701,9 @@ public partial class ChatService
         if (message is null || message.IsDeleted)
             return new(null, "Message not found.");
 
+        if (message.SenderId != userId)
+            return new(null, "You can only edit your own messages.");
+
         if (message.AttachmentName is null && text.Length == 0)
             return new(null, "Message can't be empty.");
 
@@ -643,12 +719,13 @@ public partial class ChatService
     {
         await using var db = new AppDbContext();
 
-        var memberIds = await db.ChatMembers
+        var members = await db.ChatMembers
             .Where(cm => cm.ChatId == req.ChatId)
-            .Select(cm => cm.UserId)
-            .ToArrayAsync();
+            .Select(cm => new { cm.UserId, cm.Role })
+            .ToListAsync();
 
-        if (!memberIds.Contains(userId))
+        var currentMember = members.FirstOrDefault(m => m.UserId == userId);
+        if (currentMember is null)
             return new(null, "Access denied.");
 
         var message = await db.Messages
@@ -657,7 +734,9 @@ public partial class ChatService
         if (message is null || message.IsDeleted)
             return new(null, "Message not found.");
 
-        if (message.SenderId != userId)
+        bool isAdmin = string.Equals(currentMember.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        bool canDelete = message.SenderId == userId || (message.ThreadRootMessageId.HasValue && isAdmin);
+        if (!canDelete)
             return new(null, "You can only delete your own messages.");
 
         message.IsDeleted = true;
@@ -678,7 +757,15 @@ public partial class ChatService
         }
         await db.SaveChangesAsync();
 
-        var dto = new MessageDeletedDto(message.ChatId, message.Id);
+        int? updatedCommentCount = null;
+        if (message.ThreadRootMessageId is int rootId)
+        {
+            updatedCommentCount = await db.Messages
+                .CountAsync(m => m.ChatId == req.ChatId && m.ThreadRootMessageId == rootId && !m.IsDeleted);
+        }
+
+        var memberIds = members.Select(m => m.UserId).ToArray();
+        var dto = new MessageDeletedDto(message.ChatId, message.Id, message.ThreadRootMessageId, updatedCommentCount);
         return new(new MessageDeleteResult(dto, memberIds), null);
     }
 
@@ -721,9 +808,18 @@ public partial class ChatService
         if (!memberIds.Contains(userId))
             return new(null, $"You are not a member of chat #{req.ChatId}.");
 
-        var channelError = await CheckChannelPostPermissionAsync(db, req.ChatId, userId);
-        if (channelError is not null)
-            return new(null, channelError);
+        if (req.ThreadRootMessageId is int rootId)
+        {
+            var threadError = await ValidateThreadCommentAsync(db, req.ChatId, rootId);
+            if (threadError is not null)
+                return new(null, threadError);
+        }
+        else
+        {
+            var channelError = await CheckChannelPostPermissionAsync(db, req.ChatId, userId);
+            if (channelError is not null)
+                return new(null, channelError);
+        }
 
         var (recipients, blockError) = await ResolveMessageDeliveryRecipientsAsync(db, req.ChatId, userId, memberIds);
             if (blockError is not null)
@@ -736,7 +832,7 @@ public partial class ChatService
         var fullPath = Path.Combine(uploadsDir, storedName);
         await File.WriteAllBytesAsync(fullPath, fileBytes);
 
-        var (replyId, replySender, replyText) = await ResolveReplyAsync(db, req.ChatId, req.ReplyToMessageId);
+        var (replyId, replySender, replyText) = await ResolveReplyAsync(db, req.ChatId, req.ReplyToMessageId, req.ThreadRootMessageId);
 
         bool isMedia = IsMediaFile(rawFileName);
         var message = new Message
@@ -749,11 +845,19 @@ public partial class ChatService
             AttachmentStoredName = storedName,
             AttachmentSize = fileBytes.Length,
             IsMedia = isMedia,
-            ReplyToMessageId = replyId
+            ReplyToMessageId = replyId,
+            ThreadRootMessageId = req.ThreadRootMessageId
         };
 
         db.Messages.Add(message);
         await db.SaveChangesAsync();
+
+        int commentCount = 0;
+        if (req.ThreadRootMessageId is int commentRootId)
+        {
+            commentCount = await db.Messages
+                .CountAsync(m => m.ChatId == req.ChatId && m.ThreadRootMessageId == commentRootId && !m.IsDeleted);
+        }
 
         var result = new NewMessageDto(
             message.ChatId,
@@ -768,7 +872,9 @@ public partial class ChatService
             message.IsMedia,
             replyId,
             replySender,
-            replyText);
+            replyText,
+            CommentCount: commentCount,
+            ThreadRootMessageId: req.ThreadRootMessageId);
 
         return new(new NewMessageResult(result, recipients), null);
     }
@@ -846,6 +952,11 @@ public partial class ChatService
             JoinedAtUtc = DateTime.UtcNow,
             Role = "Member"
         };
+
+        var existingBan = await db.ChatBans
+            .FirstOrDefaultAsync(b => b.ChatId == req.ChatId && b.UserId == targetUser.Id);
+        if (existingBan is not null)
+            db.ChatBans.Remove(existingBan);
 
         db.ChatMembers.Add(member);
         await db.SaveChangesAsync();
@@ -1103,6 +1214,22 @@ public partial class ChatService
             return new(null, "Cannot remove another admin.");
 
         db.ChatMembers.Remove(target);
+
+        if (chat.IsChannel)
+        {
+            bool alreadyBanned = await db.ChatBans
+                .AnyAsync(b => b.ChatId == req.ChatId && b.UserId == req.TargetUserId);
+            if (!alreadyBanned)
+            {
+                db.ChatBans.Add(new ChatBan
+                {
+                    ChatId = req.ChatId,
+                    UserId = req.TargetUserId,
+                    BannedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
         await db.SaveChangesAsync();
 
         return new(new RemoveGroupMemberResult(req.ChatId, req.TargetUserId), null);
@@ -1795,6 +1922,11 @@ public partial class ChatService
             .Select(cm => cm.ChatId)
             .ToHashSetAsync();
 
+        var bannedChatIds = await db.ChatBans
+            .Where(b => b.UserId == userId)
+            .Select(b => b.ChatId)
+            .ToHashSetAsync();
+
         var rawChannels = await db.Chats
             .Where(c => c.IsChannel && c.IsPublic)
             .Select(c => new
@@ -1807,7 +1939,8 @@ public partial class ChatService
             .ToListAsync();
 
         var filtered = rawChannels
-            .Where(c => string.IsNullOrEmpty(queryText) || c.Title.ToLowerInvariant().Contains(queryText))
+            .Where(c => !bannedChatIds.Contains(c.Id)
+                     && (string.IsNullOrEmpty(queryText) || c.Title.ToLowerInvariant().Contains(queryText)))
             .OrderByDescending(c => c.SubscribersCount)
             .ThenBy(c => c.Title, StringComparer.OrdinalIgnoreCase)
             .Select(c => new PublicChannelDto(
@@ -1834,6 +1967,11 @@ public partial class ChatService
         if (!chat.IsPublic)
             return new SubscribeChannelResponseDto(false, "This channel is private.");
 
+        bool isBanned = await db.ChatBans
+            .AnyAsync(b => b.ChatId == req.ChatId && b.UserId == userId);
+        if (isBanned)
+            return new SubscribeChannelResponseDto(false, "You were removed from this channel by an admin.");
+
         var existing = await db.ChatMembers
             .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
 
@@ -1850,7 +1988,7 @@ public partial class ChatService
         }
 
         var lastMsgAt = await db.Messages
-            .Where(m => m.ChatId == req.ChatId && !m.IsDeleted)
+            .Where(m => m.ChatId == req.ChatId && !m.IsDeleted && m.ThreadRootMessageId == null)
             .OrderByDescending(m => m.SentAtUtc)
             .Select(m => (DateTime?)m.SentAtUtc)
             .FirstOrDefaultAsync();

@@ -21,4 +21,7 @@ public class Message
     public int? ReplyToMessageId { get; set; }
     public Message? ReplyToMessage { get; set; }
     public string? ForwardedFromSender { get; set; }
+
+    public int? ThreadRootMessageId { get; set; }
+    public Message? ThreadRootMessage { get; set; }
 }

@@ -369,11 +369,11 @@ static async Task HandleClientAsync(
                         var req = packet.GetPayload<GetMessagesRequestDto>();
                         res = req is null
                             ? new GetMessagesResponseDto(false, "Invalid request payload.")
-                            : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId, req.AfterMessageId);
+                            : await chatService.GetChatMessagesAsync(session.UserId.Value, req.ChatId, req.AfterMessageId, req.ThreadRootMessageId);
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.GetMessagesResponse, res));
-                    if (res.Success && session.UserId is int readerId && res.Messages is { Count: > 0 })
+                    if (res.Success && res.ThreadRootMessageId is null && session.UserId is int readerId && res.Messages is { Count: > 0 })
                     {
                         int maxId = res.Messages.Max(m => m.MessageId);
                         var otherIds = await chatService.GetOtherMemberIdsAsync(res.ChatId, readerId);

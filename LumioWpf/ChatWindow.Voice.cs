@@ -170,7 +170,7 @@ public partial class ChatWindow
                 string base64 = Convert.ToBase64String(bytes);
                 int? replyId = replyingToMessage?.MessageId;
 
-                var res = await UchatClientService.Instance.SendFileAsync(chatId, fileName, base64, string.Empty, replyId);
+                var res = await UchatClientService.Instance.SendFileAsync(chatId, fileName, base64, string.Empty, replyId, ActiveThreadRootMessageId);
                 if (!res.Success)
                 {
                     ShowError(res.Error ?? "Failed to send voice message.");

@@ -55,7 +55,7 @@ public sealed record ChatCreatedDto(
     bool IsPublic = true);
 
 
-public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null);
+public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null, int? ThreadRootMessageId = null);
 
 public sealed record NewMessageDto(
     int ChatId,
@@ -73,10 +73,11 @@ public sealed record NewMessageDto(
     string? ReplyToText = null,
     string? ForwardedFromSender = null,
     List<ReactionSummaryDto>? Reactions = null,
-    int CommentCount = 0);
+    int CommentCount = 0,
+    int? ThreadRootMessageId = null);
 
-public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null);
-public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
+public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null, int? ThreadRootMessageId = null);
+public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null, int? ThreadRootMessageId = null);
 
 public sealed record EditMessageRequestDto(int ChatId, int MessageId, string Text);
 public sealed record EditMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0, string? Text = null, DateTime? EditedAtUtc = null);
@@ -84,14 +85,15 @@ public sealed record MessageEditedDto(int ChatId, int MessageId, string Text, Da
 
 public sealed record DeleteMessageRequestDto(int ChatId, int MessageId);
 public sealed record DeleteMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0);
-public sealed record MessageDeletedDto(int ChatId, int MessageId);
+public sealed record MessageDeletedDto(int ChatId, int MessageId, int? ThreadRootMessageId = null, int? UpdatedCommentCount = null);
 
 public sealed record SendFileRequestDto(
     int ChatId,
     string FileName,
     string Base64Data,
     string? Caption = null,
-    int? ReplyToMessageId = null);
+    int? ReplyToMessageId = null,
+    int? ThreadRootMessageId = null);
 public sealed record SendFileResponseDto(bool Success, string? Error = null);
 
 public sealed record DownloadFileRequestDto(int ChatId, int MessageId);

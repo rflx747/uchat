@@ -213,8 +213,8 @@ public sealed partial class UchatClientService : IDisposable
     public Task<bool> CreateChatAsync(string username) =>
         SendAsync(Packet.Create(PacketType.CreateChatRequest, new CreateChatRequestDto(username)));
 
-    public Task<bool> SendMessageAsync(int chatId, string text, int? replyToMessageId = null) =>
-        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text, replyToMessageId)));
+    public Task<bool> SendMessageAsync(int chatId, string text, int? replyToMessageId = null, int? threadRootMessageId = null) =>
+        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text, replyToMessageId, threadRootMessageId)));
 
     private async Task<bool> SendAsync(Packet packet)
     {
@@ -897,12 +897,12 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null)
+    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null, int? threadRootMessageId = null)
     {
         var tcs = new TaskCompletionSource<GetMessagesResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _getMessagesTcs, tcs)?.TrySetCanceled();
 
-        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId));
+        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId, threadRootMessageId));
 
         if (!await SendAsync(packet))
         {
@@ -975,14 +975,15 @@ public sealed partial class UchatClientService : IDisposable
         string fileName,
         string base64Data,
         string? caption,
-        int? replyToMessageId = null)
+        int? replyToMessageId = null,
+        int? threadRootMessageId = null)
     {
         var tcs = new TaskCompletionSource<SendFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _sendFileTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.SendFileRequest,
-            new SendFileRequestDto(chatId, fileName, base64Data, caption, replyToMessageId));
+            new SendFileRequestDto(chatId, fileName, base64Data, caption, replyToMessageId, threadRootMessageId));
 
         if (!await SendAsync(packet))
         {

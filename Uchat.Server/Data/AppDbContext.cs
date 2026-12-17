@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<UserTask> Tasks => Set<UserTask>();
     public DbSet<UserContact> Contacts => Set<UserContact>();
     public DbSet<BlockedUser> BlockedUsers => Set<BlockedUser>();
+    public DbSet<ChatBan> ChatBans => Set<ChatBan>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -162,6 +163,30 @@ public class AppDbContext : DbContext
             .HasOne(c => c.Sender)
             .WithMany()
             .HasForeignKey(c => c.SenderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>()
+            .HasIndex(m => new { m.ChatId, m.ThreadRootMessageId, m.SentAtUtc });
+
+        modelBuilder.Entity<Message>()
+            .HasOne(m => m.ThreadRootMessage)
+            .WithMany()
+            .HasForeignKey(m => m.ThreadRootMessageId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ChatBan>()
+            .HasKey(b => new { b.ChatId, b.UserId });
+
+        modelBuilder.Entity<ChatBan>()
+            .HasOne(b => b.Chat)
+            .WithMany()
+            .HasForeignKey(b => b.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChatBan>()
+            .HasOne(b => b.User)
+            .WithMany()
+            .HasForeignKey(b => b.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
