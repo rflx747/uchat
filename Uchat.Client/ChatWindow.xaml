@@ -490,8 +490,9 @@
                         BorderThickness="1"
                         CornerRadius="14"
                         Margin="0,0,0,10">
-                    <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled"
+                                  PreviewMouseWheel="PinnedChatsScroll_PreviewMouseWheel"
                                   Margin="14,6">
 
                         <ItemsControl x:Name="PinnedChatsList"

@@ -1028,8 +1028,19 @@ public partial class ChatService
         var member = await db.ChatMembers
             .FirstOrDefaultAsync(cm => cm.ChatId == req.ChatId && cm.UserId == userId);
 
+        const int maxPinnedChats = 15;
+
         if (member is null)
             return new SetChatPinResponseDto(false, "You are not a member of this chat.");
+
+        if (req.IsPinned && !member.IsPinned)
+        {
+            var pinnedCount = await db.ChatMembers
+                .CountAsync(cm => cm.UserId == userId && cm.IsPinned && cm.ChatId != req.ChatId);
+
+            if (pinnedCount >= maxPinnedChats)
+                return new SetChatPinResponseDto(false, $"You can pin up to {maxPinnedChats} chats.");
+        }
 
         member.IsPinned = req.IsPinned;
         member.PinnedAtUtc = req.IsPinned ? (member.PinnedAtUtc ?? DateTime.UtcNow) : null;

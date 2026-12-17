@@ -892,10 +892,18 @@ public partial class ChatWindow : FluentWindow
             }
         });
 
+    private const int MaxPinnedChats = 15;
+
     private async Task TogglePinAsync(ChatEntry chat)
     {
         if (chat.ChatId is not int chatId)
             return;
+
+        if (!chat.IsPinned && chats.Count(c => c.IsPinned) >= MaxPinnedChats)
+        {
+            ShowError($"You can pin up to {MaxPinnedChats} chats.");
+            return;
+        }
 
         var res = await UchatClientService.Instance.SetChatPinAsync(chatId, !chat.IsPinned);
         if (!res.Success)
@@ -908,6 +916,15 @@ public partial class ChatWindow : FluentWindow
         chat.PinnedAtUtc = res.PinnedAtUtc;
         RefreshChats();
         RefreshPinnedChats();
+    }
+
+    private void PinnedChatsScroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is System.Windows.Controls.ScrollViewer sv)
+        {
+            sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta * 0.5);
+            e.Handled = true;
+        }
     }
 
     private async Task ToggleMuteAsync(ChatEntry chat)
