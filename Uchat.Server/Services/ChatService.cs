@@ -1651,6 +1651,64 @@ public partial class ChatService
 
         return new(new NewMessageResult(dto, recipients), null);
     }
+    
+    public async Task<GetUserProfileResponseDto> GetUserProfileAsync(
+        int requesterId,
+        GetUserProfileRequestDto req,
+        IReadOnlySet<int> onlineUserIds)
+    {
+        if (req.UserId <= 0)
+            return new GetUserProfileResponseDto(false, "Invalid user ID.");
+
+        await using var db = new AppDbContext();
+
+        var user = await db.Users
+            .Where(u => u.Id == req.UserId)
+            .Select(u => new
+            {
+                u.Id,
+                u.Username,
+                u.DisplayName,
+                u.Description,
+                u.Role,
+                u.University,
+                u.StudyGroup,
+                u.CreatedAtUtc,
+                u.AvatarVersion
+            })
+            .FirstOrDefaultAsync();
+
+        if (user is null)
+            return new GetUserProfileResponseDto(false, "User not found.");
+
+        var visibleOnlineIds = await GetVisibleOnlineUserIdsAsync(
+            db,
+            requesterId,
+            [user.Id],
+            onlineUserIds);
+
+        bool isOnline = visibleOnlineIds.Contains(user.Id);
+        bool isContact = await db.Contacts
+            .AnyAsync(c => c.UserId == requesterId && c.ContactUserId == user.Id);
+        bool isBlockedByMe = await IsBlockedAsync(db, requesterId, user.Id);
+
+        var profile = new UserProfileDto(
+            user.Id,
+            user.Username,
+            user.DisplayName,
+            user.Description,
+            user.Role,
+            user.University,
+            user.StudyGroup,
+            user.CreatedAtUtc,
+            user.AvatarVersion,
+            isOnline,
+            UserPresence.Of(user.Id),
+            isContact,
+            isBlockedByMe);
+
+        return new GetUserProfileResponseDto(true, null, profile);
+    }
 }
 
 public sealed record MessagePinnedResult(MessagePinnedDto Dto, int[] MemberIds);

@@ -126,6 +126,9 @@ public enum PacketType
     BlockUserResponse,
     UnblockUserRequest,
     UnblockUserResponse,
+    GetUserProfileRequest,
+    GetUserProfileResponse,
+    UserProfileUpdated
 }
 
 public class Packet

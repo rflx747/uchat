@@ -219,6 +219,19 @@ static async Task HandleClientAsync(
                         : new UpdateProfileResponseDto(false, "Not authenticated.");
 
                     await session.SendSafeAsync(Packet.Create(PacketType.UpdateProfileResponse, profileRes));
+
+                    if (profileRes.Success && profileRes.Profile is { } updatedProfile && session.UserId is int uid)
+                    {
+                        var notice = Packet.Create(
+                            PacketType.UserProfileUpdated,
+                            new UserProfileUpdatedDto(uid, updatedProfile));
+
+                        foreach (var s in sessions.Values)
+                        {
+                            if (s.UserId is not null)
+                                await s.SendSafeAsync(notice);
+                        }
+                    }
                     continue;
                 }
 
@@ -1503,6 +1516,25 @@ static async Task HandleClientAsync(
                     }
 
                     await session.SendSafeAsync(Packet.Create(PacketType.UnblockUserResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.GetUserProfileRequest)
+                {
+                    GetUserProfileResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new GetUserProfileResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        var req = packet.GetPayload<GetUserProfileRequestDto>();
+                        res = req is null
+                            ? new GetUserProfileResponseDto(false, "Invalid request payload.")
+                            : await chatService.GetUserProfileAsync(userId, req, GetOnlineUserIds(sessions));
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetUserProfileResponse, res));
                     continue;
                 }
             }
