@@ -12,6 +12,13 @@ public class User
     public byte[]? AvatarData { get; set; }
     public int AvatarVersion { get; set; }
 
+    public UserStatus Status { get; set; } = UserStatus.Online;
+
+    public string DisplayName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string University { get; set; } = string.Empty;
+    public string StudyGroup { get; set; } = string.Empty;
     public OnlineVisibility OnlineVisibility { get; set; } = OnlineVisibility.Everyone;
     public bool AllowSearchByUsername { get; set; } = true;
 

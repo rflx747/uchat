@@ -147,4 +147,3 @@ public sealed record UpdateAssignedTaskResponseDto(
     bool Success,
     string? Error = null,
     int UpdatedCount = 0);
-

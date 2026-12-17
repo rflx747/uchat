@@ -47,3 +47,4 @@ public sealed record UnblockUserResponseDto(
     bool Success,
     string? Error = null,
     int TargetUserId = 0);
+    

@@ -53,7 +53,7 @@ public class AuthService
         await db.SaveChangesAsync();
 
         var token = GenerateJwt(user);
-        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion);
+        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion, user.Status, ProfileOf(user));
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto dto)
@@ -73,7 +73,7 @@ public class AuthService
             return new AuthResponseDto(false, "Invalid username or password.");
 
         var token = GenerateJwt(user);
-        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion);
+        return new AuthResponseDto(true, null, user.Id, user.Username, token, user.AvatarVersion, user.Status, ProfileOf(user));
     }
 
     public async Task<AuthResponseDto> LoginWithTokenAsync(TokenLoginRequestDto dto)
@@ -87,7 +87,51 @@ public class AuthService
         if (user is null)
             return new AuthResponseDto(false, "Account not found.");
 
-        return new AuthResponseDto(true, null, user.Id, user.Username, dto.Token, user.AvatarVersion);
+        return new AuthResponseDto(true, null, user.Id, user.Username, dto.Token, user.AvatarVersion, user.Status, ProfileOf(user));
+    }
+
+    private static ProfileDto ProfileOf(User user) =>
+        new(user.DisplayName, user.Description, user.Role, user.University, user.StudyGroup);
+
+    private static string Clean(string? value, int maxLength)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
+    }
+
+    public async Task<UpdateProfileResponseDto> UpdateProfileAsync(int userId, ProfileDto profile)
+    {
+        await using var db = new AppDbContext();
+        var user = await db.Users.FindAsync(userId);
+
+        if (user is null)
+            return new UpdateProfileResponseDto(false, "Account not found.");
+
+        user.DisplayName = Clean(profile.DisplayName, 64);
+        user.Description = Clean(profile.Description, 500);
+        user.Role = Clean(profile.Role, 64);
+        user.University = Clean(profile.University, 128);
+        user.StudyGroup = Clean(profile.Group, 64);
+        await db.SaveChangesAsync();
+
+        return new UpdateProfileResponseDto(true, null, ProfileOf(user));
+    }
+
+    public async Task<SetStatusResponseDto> SetStatusAsync(int userId, UserStatus status)
+    {
+        if (!Enum.IsDefined(status))
+            return new SetStatusResponseDto(false, "Invalid status.");
+
+        await using var db = new AppDbContext();
+        var user = await db.Users.FindAsync(userId);
+
+        if (user is null)
+            return new SetStatusResponseDto(false, "Account not found.");
+
+        user.Status = status;
+        await db.SaveChangesAsync();
+
+        return new SetStatusResponseDto(true, null, status);
     }
 
     private string GenerateJwt(User user)

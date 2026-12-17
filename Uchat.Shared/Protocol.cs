@@ -76,6 +76,10 @@ public enum PacketType
     RemoveContactRequest,
     RemoveContactResponse,
     UserStatusChanged,
+    SetStatusRequest,
+    SetStatusResponse,
+    UpdateProfileRequest,
+    UpdateProfileResponse,
     UpdateUsernameRequest,
     UpdateUsernameResponse,
     UserUsernameChanged,
@@ -122,6 +126,9 @@ public enum PacketType
     BlockUserResponse,
     UnblockUserRequest,
     UnblockUserResponse,
+    GetUserProfileRequest,
+    GetUserProfileResponse,
+    UserProfileUpdated
 }
 
 public class Packet
