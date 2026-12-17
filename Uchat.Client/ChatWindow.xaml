@@ -902,6 +902,16 @@
                                            VerticalAlignment="Center"/>
 
                                 <Button Style="{StaticResource ChatActionButtonStyle}"
+                                        Margin="0,0,84,0"
+                                        ToolTip="Discover channels"
+                                        Click="DiscoverChannels_Click">
+
+                                    <ui:SymbolIcon Symbol="Megaphone24"
+                                                   Foreground="White"/>
+
+                                </Button>
+
+                                <Button Style="{StaticResource ChatActionButtonStyle}"
                                         Margin="0,0,42,0"
                                         ToolTip="New chat"
                                         Click="NewChat_Click">
@@ -912,7 +922,7 @@
                                 </Button>
 
                                 <Button Style="{StaticResource ChatActionButtonStyle}"
-                                        ToolTip="Create group"
+                                        ToolTip="Create group or channel"
                                         Click="CreateGroup_Click">
 
                                     <Path Data="M 2,8 L 14,8 M 8,2 L 8,14"
@@ -1662,6 +1672,81 @@
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
+
+                                        <Border x:Name="CommentThreadBanner"
+                                                Visibility="Collapsed"
+                                                Background="{DynamicResource Brush381019}"
+                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="12,9"
+                                                Margin="0,8,0,0">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <ui:Button Grid.Column="0"
+                                                               Style="{StaticResource NavigationButtonStyle}"
+                                                               Height="30"
+                                                               Padding="10,0"
+                                                               Margin="0,0,12,0"
+                                                               Background="{DynamicResource Brush591426}"
+                                                               Foreground="{DynamicResource BrushFFF5F6}"
+                                                               Click="BackToChannel_Click">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <ui:SymbolIcon Symbol="ArrowLeft24"
+                                                                           FontSize="14"
+                                                                           Foreground="{DynamicResource BrushFFF5F6}"
+                                                                           Margin="0,0,6,0"/>
+                                                            <TextBlock Text="Back to channel"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                       VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </ui:Button>
+
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="Discussion"
+                                                                   FontSize="13.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                                                        <TextBlock x:Name="CommentThreadSubtitle"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Border Background="{DynamicResource Brush26060D}"
+                                                        BorderBrush="{DynamicResource BrushF04B70}"
+                                                        BorderThickness="3,0,0,0"
+                                                        CornerRadius="6"
+                                                        Padding="10,6">
+                                                    <StackPanel>
+                                                        <DockPanel Margin="0,0,0,2">
+                                                            <TextBlock x:Name="CommentThreadPostTime"
+                                                                       DockPanel.Dock="Right"
+                                                                       FontSize="11"
+                                                                       Foreground="{DynamicResource BrushC6A4AD}"
+                                                                       VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="CommentThreadPostSender"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushF04B70}"/>
+                                                        </DockPanel>
+                                                        <TextBlock x:Name="CommentThreadPostPreview"
+                                                                   FontSize="13"
+                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                   TextWrapping="Wrap"
+                                                                   MaxHeight="56"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
 
@@ -1680,6 +1765,8 @@
                                             Background="Black"
                                             Opacity="0.35"/>
                                 </Border>
+
+                                <TextBlock FontSize="14" Foreground="{DynamicResource BrushC6A4AD}" Grid.Row="1" HorizontalAlignment="Center" IsHitTestVisible="False" Text="No comments yet. Be the first to comment!" VerticalAlignment="Center" Visibility="Collapsed" x:Name="CommentThreadEmptyHint"/>
 
                                 <ListBox x:Name="MessagesList"
                                          Grid.Row="1"
@@ -2328,42 +2415,81 @@
                                                                 </TextBlock>
 
                                                         </StackPanel>
-
-                                                    </StackPanel>
-                                                            <Border x:Name="BlockedMessagePlaceholder"
-                                                                    Background="{DynamicResource Brush26060D}"
-                                                                    BorderBrush="{DynamicResource Brush65303D}"
-                                                                    BorderThickness="1"
+                                                            <Border Margin="0,6,0,0"
+                                                                    Padding="8,5"
                                                                     CornerRadius="8"
-                                                                    Padding="10,7"
+                                                                    Background="#26000000"
+                                                                    BorderBrush="#2EFFFFFF"
+                                                                    BorderThickness="1"
                                                                     Cursor="Hand"
-                                                                    MouseLeftButtonUp="RevealBlockedMessage_Click">
+                                                                    MouseLeftButtonUp="OpenComments_Click">
                                                                 <Border.Style>
                                                                     <Style TargetType="Border">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding IsHiddenBlocked}" Value="True">
+                                                                            <DataTrigger Binding="{Binding ShowCommentsButton}" Value="True">
                                                                                 <Setter Property="Visibility" Value="Visible"/>
                                                                             </DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Border.Style>
-                                                                <StackPanel>
-                                                                    <TextBlock Text="Message from blocked user"
-                                                                               FontSize="13"
-                                                                               FontStyle="Italic"
-                                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
-                                                                    <TextBlock Text="Click to show"
-                                                                               FontSize="11"
-                                                                               Foreground="{DynamicResource BrushF04B70}"
-                                                                               Margin="0,3,0,0"/>
-                                                                </StackPanel>
-                                                                
+
+                                                                <Grid>
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <ui:SymbolIcon Symbol="Chat24"
+                                                                                       FontSize="14"
+                                                                                       Foreground="{DynamicResource BrushFFF5F6}"
+                                                                                       Margin="0,0,6,0"/>
+                                                                        <TextBlock Text="{Binding CommentsButtonText}"
+                                                                                   FontSize="12"
+                                                                                   FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource BrushFFF5F6}"
+                                                                                   VerticalAlignment="Center"/>
+                                                                    </StackPanel>
+
+                                                                    <TextBlock Text="›"
+                                                                               FontSize="16"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource BrushC6A4AD}"
+                                                                               HorizontalAlignment="Right"
+                                                                               VerticalAlignment="Center"
+                                                                               Margin="12,0,0,1"/>
+                                                                </Grid>
                                                             </Border>
                                                         </StackPanel>
 
-                                                    </Border>
+                                                        <Border x:Name="BlockedMessagePlaceholder"
+                                                                Background="{DynamicResource Brush26060D}"
+                                                                BorderBrush="{DynamicResource Brush65303D}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8"
+                                                                Padding="10,7"
+                                                                Cursor="Hand"
+                                                                MouseLeftButtonUp="RevealBlockedMessage_Click">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsHiddenBlocked}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <StackPanel>
+                                                                <TextBlock Text="Message from blocked user"
+                                                                           FontSize="13"
+                                                                           FontStyle="Italic"
+                                                                           Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                                <TextBlock Text="Click to show"
+                                                                           FontSize="11"
+                                                                           Foreground="{DynamicResource BrushF04B70}"
+                                                                           Margin="0,3,0,0"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </StackPanel>
 
+                                                </Border>
                                                 </Grid>
 
                                             </StackPanel>
@@ -2842,6 +2968,52 @@
                                                         VerticalAlignment="Center"/>
                                          </StackPanel>
                                      </Border>
+
+                                     <Button x:Name="ChannelPreviewSubscribeBar"
+                                             Height="42"
+                                             HorizontalAlignment="Center"
+                                             MinWidth="240"
+                                             Background="{DynamicResource Brush900D30}"
+                                             Foreground="White"
+                                             BorderThickness="0"
+                                             Cursor="Hand"
+                                             Visibility="Collapsed"
+                                             Click="SubscribePreviewChannel_Click">
+                                         <Button.Template>
+                                             <ControlTemplate TargetType="Button">
+                                                 <Border x:Name="SubBorder"
+                                                         Background="{TemplateBinding Background}"
+                                                         CornerRadius="8"
+                                                         Padding="28,0">
+                                                     <StackPanel Orientation="Horizontal"
+                                                                 HorizontalAlignment="Center"
+                                                                 VerticalAlignment="Center">
+                                                         <ui:SymbolIcon Symbol="Megaphone24"
+                                                                        FontSize="17"
+                                                                        Foreground="White"
+                                                                        Margin="0,0,8,0"/>
+                                                         <TextBlock Text="Subscribe to channel"
+                                                                    FontSize="14"
+                                                                    FontWeight="SemiBold"
+                                                                    Foreground="White"
+                                                                    VerticalAlignment="Center"/>
+                                                     </StackPanel>
+                                                 </Border>
+                                                 <ControlTemplate.Triggers>
+                                                     <Trigger Property="IsMouseOver" Value="True">
+                                                         <Setter TargetName="SubBorder"
+                                                                 Property="Background"
+                                                                 Value="{DynamicResource BrushB51640}"/>
+                                                     </Trigger>
+                                                     <Trigger Property="IsPressed" Value="True">
+                                                         <Setter TargetName="SubBorder"
+                                                                 Property="Background"
+                                                                 Value="{DynamicResource Brush68091F}"/>
+                                                     </Trigger>
+                                                 </ControlTemplate.Triggers>
+                                             </ControlTemplate>
+                                         </Button.Template>
+                                     </Button>
 
                                     </StackPanel>
 

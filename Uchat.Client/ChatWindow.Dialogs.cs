@@ -1051,7 +1051,12 @@ public partial class ChatWindow
                 : Visibility.Collapsed;
 
         if (InfoMembersText != null)
-            InfoMembersText.Text = selectedChat?.Type == "Channel" ? "Subscribers" : "Members";
+            InfoMembersText.Text = selectedChat?.Type switch
+            {
+                "Channel" => "Subscribers",
+                "Study group" => "Students",
+                _ => "Members"
+            };
 
        InfoAvatar.Symbol = selectedChat?.Type switch
         {
@@ -1368,13 +1373,19 @@ public partial class ChatWindow
         if (chat.ChatId is not int chatId)
             return;
 
-        var dialog = CreateChatDialog(
-            "Members", chat.Name, out var panel);
+        var (membersTitle, loadingLabel, addBtnLabel) = chat.Type switch
+        {
+            "Channel" => ("Subscribers", "Loading subscribers...", "Add subscriber"),
+            "Study group" => ("Students", "Loading students...", "Add student"),
+            _ => ("Members", "Loading members...", "Add member")
+        };
+
+        var dialog = CreateChatDialog(membersTitle, chat.Name, out var panel);
         dialog.Height = 420;
         dialog.Width = 480;
         var statusText = new TextBlock
         {
-            Text = "Loading members...",
+            Text = loadingLabel,
             TextAlignment = TextAlignment.Center,
             FontSize = 14,
             Margin = new Thickness(0, 20, 0, 20)
@@ -1397,7 +1408,7 @@ public partial class ChatWindow
             HorizontalAlignment = HorizontalAlignment.Right
         };
 
-        var addBtn = CreateDialogButton("Add member", true);
+        var addBtn = CreateDialogButton(addBtnLabel, true);
         addBtn.Click += (_, _) =>
         {
             dialog.Close();
@@ -1642,8 +1653,15 @@ public partial class ChatWindow
         if (chat.ChatId is not int chatId)
             return;
 
+        var (addTitle, addError) = chat.Type switch
+        {
+            "Channel" => ("Add subscriber", "Failed to add subscriber."),
+            "Study group" => ("Add student", "Failed to add student."),
+            _ => ("Add member", "Failed to add member.")
+        };
+
         var dialog = CreateChatDialog(
-            "Add member",
+            addTitle,
             $"Enter username to add to {chat.Name}.",
             out var panel);
 
@@ -1694,7 +1712,7 @@ public partial class ChatWindow
                 var res = await UchatClientService.Instance.AddGroupMemberAsync(chatId, username);
                 if (!res.Success)
                 {
-                    errorText.Text = res.Error ?? "Failed to add member.";
+                    errorText.Text = res.Error ?? addError;
                     errorText.Visibility = Visibility.Visible;
                     return;
                 }
@@ -1838,9 +1856,18 @@ public partial class ChatWindow
         var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
 
         var dialog = CreateChatDialog("Create task", chat.Name, out var panel);
-        dialog.Width = 430;
         dialog.Width = 440;
-        dialog.Height = 590;
+        dialog.MinHeight = 0;
+        dialog.Height = double.NaN;
+        dialog.SizeToContent = SizeToContent.Height;
+
+        if (dialog.Content is FrameworkElement root)
+        {
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            root.MinWidth = 0;
+            root.MinHeight = 0;
+        }
 
         TextBox AddField(string title, string initialText = "", bool multiline = false)
         {
@@ -1848,17 +1875,17 @@ public partial class ChatWindow
             {
                 Text = title,
                 FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 0, 0, 4)
             };
             label.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
 
             var input = new TextBox
             {
                 Text = initialText,
-                Height = multiline ? 76 : 40,
+                Height = multiline ? 64 : 36,
                 FontSize = 14,
-                Padding = new Thickness(10, 8, 10, 8),
-                Margin = new Thickness(0, 0, 0, 12),
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(0, 0, 0, 8),
                 AcceptsReturn = multiline,
                 TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 VerticalContentAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center
@@ -1878,16 +1905,16 @@ public partial class ChatWindow
         {
             Text = "Due date",
             FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
+            Margin = new Thickness(0, 0, 0, 4)
         };
 
         dateLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
         var dueDatePicker = new DatePicker
         {
             SelectedDate = DateTime.Today.AddDays(1),
-            Height = 40,
+            Height = 36,
             FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 12),
+            Margin = new Thickness(0, 0, 0, 8),
             VerticalContentAlignment = VerticalAlignment.Center
         };
         ApplyChatTheme(dueDatePicker);
@@ -1901,14 +1928,14 @@ public partial class ChatWindow
         {
             Text = "Attachment (optional)",
             FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
+            Margin = new Thickness(0, 0, 0, 4)
         };
         fileLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
         panel.Children.Add(fileLabel);
 
         var fileRow = new DockPanel
         {
-            Margin = new Thickness(0, 0, 0, 12)
+            Margin = new Thickness(0, 0, 0, 10)
         };
 
         var fileButtons = new StackPanel

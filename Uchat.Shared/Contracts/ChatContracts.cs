@@ -20,7 +20,9 @@ public sealed record ChatDto(
     List<PinnedMessageDto>? PinnedMessages = null,
     UserStatus Status = UserStatus.Online,
     bool IsChannel = false,
-    DateTime? LastMessageAtUtc = null);
+    DateTime? LastMessageAtUtc = null,
+    bool CommentsEnabled = true,
+    bool IsPublic = true);
 
 public sealed record MarkChatReadRequestDto(int ChatId, int LastReadMessageId);
 
@@ -28,7 +30,7 @@ public sealed record MarkChatReadResponseDto(bool Success, string? Error = null,
 
 public sealed record ChatReadUpdatedDto(int ChatId, int ReaderUserId, int LastReadMessageId);
 
-public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup, bool IsChannel = false);
+public sealed record CreateGroupRequestDto(string Title, bool IsStudyGroup, bool IsChannel = false, bool CommentsEnabled = true, bool IsPublic = true);
 
 public sealed record CreateGroupResponseDto(bool Success, string? Error = null, ChatDto? Chat = null);
 
@@ -48,10 +50,12 @@ public sealed record ChatCreatedDto(
     bool IsOnline = false,
     int AvatarVersion = 0,
     UserStatus Status = UserStatus.Online,
-    bool IsChannel = false);
+    bool IsChannel = false,
+    bool CommentsEnabled = true,
+    bool IsPublic = true);
 
 
-public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null);
+public sealed record SendMessageRequestDto(int ChatId, string Text, int? ReplyToMessageId = null, int? ThreadRootMessageId = null);
 
 public sealed record NewMessageDto(
     int ChatId,
@@ -68,10 +72,12 @@ public sealed record NewMessageDto(
     string? ReplyToSender = null,
     string? ReplyToText = null,
     string? ForwardedFromSender = null,
-    List<ReactionSummaryDto>? Reactions = null);
+    List<ReactionSummaryDto>? Reactions = null,
+    int CommentCount = 0,
+    int? ThreadRootMessageId = null);
 
-public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null);
-public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null);
+public sealed record GetMessagesRequestDto(int ChatId, int? AfterMessageId = null, int? ThreadRootMessageId = null);
+public sealed record GetMessagesResponseDto(bool Success, string? Error = null, int ChatId = 0, List<NewMessageDto>? Messages = null, int? ThreadRootMessageId = null);
 
 public sealed record EditMessageRequestDto(int ChatId, int MessageId, string Text);
 public sealed record EditMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0, string? Text = null, DateTime? EditedAtUtc = null);
@@ -79,14 +85,15 @@ public sealed record MessageEditedDto(int ChatId, int MessageId, string Text, Da
 
 public sealed record DeleteMessageRequestDto(int ChatId, int MessageId);
 public sealed record DeleteMessageResponseDto(bool Success, string? Error = null, int ChatId = 0, int MessageId = 0);
-public sealed record MessageDeletedDto(int ChatId, int MessageId);
+public sealed record MessageDeletedDto(int ChatId, int MessageId, int? ThreadRootMessageId = null, int? UpdatedCommentCount = null);
 
 public sealed record SendFileRequestDto(
     int ChatId,
     string FileName,
     string Base64Data,
     string? Caption = null,
-    int? ReplyToMessageId = null);
+    int? ReplyToMessageId = null,
+    int? ThreadRootMessageId = null);
 public sealed record SendFileResponseDto(bool Success, string? Error = null);
 
 public sealed record DownloadFileRequestDto(int ChatId, int MessageId);
@@ -207,3 +214,66 @@ public sealed record MessageReactionsUpdatedDto(
     
 public sealed record ForwardMessageRequestDto(int SourceChatId, int MessageId, int TargetChatId);
 public sealed record ForwardMessageResponseDto(bool Success, string? Error = null);
+
+public sealed record MessageCommentDto(
+    int Id,
+    int MessageId,
+    int ChatId,
+    int SenderId,
+    string Sender,
+    string Text,
+    DateTime SentAtUtc);
+
+public sealed record GetCommentsRequestDto(int ChatId, int MessageId);
+public sealed record GetCommentsResponseDto(
+    bool Success,
+    string? Error = null,
+    int ChatId = 0,
+    int MessageId = 0,
+    List<MessageCommentDto>? Comments = null);
+
+public sealed record AddCommentRequestDto(int ChatId, int MessageId, string Text);
+public sealed record AddCommentResponseDto(
+    bool Success,
+    string? Error = null,
+    MessageCommentDto? Comment = null,
+    int CommentCount = 0);
+
+public sealed record CommentAddedDto(
+    int ChatId,
+    int MessageId,
+    MessageCommentDto Comment,
+    int CommentCount);
+
+public sealed record PublicChannelDto(
+    int ChatId,
+    string Title,
+    int SubscribersCount,
+    bool IsSubscribed,
+    bool CommentsEnabled);
+
+public sealed record SearchChannelsRequestDto(string? Query = null);
+public sealed record SearchChannelsResponseDto(
+    bool Success,
+    string? Error = null,
+    List<PublicChannelDto>? Channels = null);
+
+public sealed record SubscribeChannelRequestDto(int ChatId);
+public sealed record SubscribeChannelResponseDto(
+    bool Success,
+    string? Error = null,
+    ChatDto? Chat = null);
+public sealed record FileItemDto(
+    int ChatId,
+    string ChatTitle,
+    bool IsGroup,
+    int MessageId,
+    string Sender,
+    string FileName,
+    long Size,
+    bool IsMedia,
+    DateTime SentAtUtc,
+    string? Caption = null);
+
+public sealed record GetFilesRequestDto();
+public sealed record GetFilesResponseDto(bool Success, string? Error = null, List<FileItemDto>? Files = null);
