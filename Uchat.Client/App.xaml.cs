@@ -16,9 +16,6 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-
-
-
         if (e.Args.Length != 2 || 
             string.IsNullOrWhiteSpace(e.Args[0]) || 
             !int.TryParse(e.Args[1].Trim(), out int port) || 

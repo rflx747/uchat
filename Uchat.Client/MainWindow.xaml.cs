@@ -155,7 +155,7 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void OpenChatWindow(bool startOnHome = false)
+    private void OpenChatWindow(bool startOnHome = true)
     {
         LumioWpf.Themes.ThemeManager.Restore();
 

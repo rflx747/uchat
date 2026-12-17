@@ -154,15 +154,17 @@ public partial class ChatWindow : FluentWindow
         };
     }
 
+    private string? _loadedWallpaperPath;
+
     private void OnWallpaperChanged()
     {
         if (Dispatcher.CheckAccess())
-            ApplyChatWallpaper();
+            ApplyChatWallpaper(forceReload: true);
         else
-            _ = Dispatcher.InvokeAsync(ApplyChatWallpaper);
+            _ = Dispatcher.InvokeAsync(() => ApplyChatWallpaper(forceReload: true));
     }
 
-    private void ApplyChatWallpaper()
+    private void ApplyChatWallpaper(bool forceReload = false)
     {
         if (ChatWallpaperLayer == null || ChatWallpaperBrush == null || ChatWallpaperDimOverlay == null)
             return;
@@ -172,6 +174,16 @@ public partial class ChatWindow : FluentWindow
 
         if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
         {
+            ChatWallpaperDimOverlay.Opacity = Math.Clamp(settings.ChatWallpaperDimming, 0, 0.85);
+            ChatWallpaperLayer.Visibility = Visibility.Visible;
+
+            if (!forceReload &&
+                string.Equals(_loadedWallpaperPath, path, StringComparison.OrdinalIgnoreCase) &&
+                ChatWallpaperBrush.ImageSource != null)
+            {
+                return;
+            }
+
             try
             {
                 var bitmap = new BitmapImage();
@@ -184,8 +196,7 @@ public partial class ChatWindow : FluentWindow
                 bitmap.Freeze();
 
                 ChatWallpaperBrush.ImageSource = bitmap;
-                ChatWallpaperDimOverlay.Opacity = Math.Clamp(settings.ChatWallpaperDimming, 0, 0.85);
-                ChatWallpaperLayer.Visibility = Visibility.Visible;
+                _loadedWallpaperPath = path;
                 return;
             }
             catch
@@ -193,6 +204,7 @@ public partial class ChatWindow : FluentWindow
             }
         }
 
+        _loadedWallpaperPath = null;
         ChatWallpaperBrush.ImageSource = null;
         ChatWallpaperLayer.Visibility = Visibility.Collapsed;
     }
@@ -219,13 +231,43 @@ public partial class ChatWindow : FluentWindow
         }
     }
 
-    private void UpdateNavigation(DependencyObject parent, string section)
+    private List<Wpf.Ui.Controls.Button>? _navButtons;
+    private readonly Dictionary<string, UIElement> _sectionCache = new(StringComparer.Ordinal);
+
+    private void CollectNavigationButtons(DependencyObject parent, List<Wpf.Ui.Controls.Button> result)
     {
+        if (ReferenceEquals(parent, ChatsArea) ||
+            ReferenceEquals(parent, SectionHost) ||
+            ReferenceEquals(parent, ChatInformation))
+        {
+            return;
+        }
+
         if (parent is Wpf.Ui.Controls.Button button &&
             button.Tag is string tag &&
             tag is "Home" or "Chats" or "Contacts" or "Schedule"
                 or "Tasks" or "Files" or "Profile" or "Settings")
         {
+            result.Add(button);
+            return;
+        }
+
+        int count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+            CollectNavigationButtons(VisualTreeHelper.GetChild(parent, i), result);
+    }
+
+    private void UpdateNavigation(string section)
+    {
+        if (_navButtons == null)
+        {
+            _navButtons = [];
+            CollectNavigationButtons(this, _navButtons);
+        }
+
+        foreach (var button in _navButtons)
+        {
+            string tag = button.Tag?.ToString() ?? "";
             bool active = tag == section;
 
             if (active)
@@ -234,11 +276,11 @@ public partial class ChatWindow : FluentWindow
                     System.Windows.Controls.Control.BackgroundProperty,
                     "Brush900D30");
 
-                button.Foreground = System.Windows.Media.Brushes.White;
+                button.Foreground = Brushes.White;
 
                 if (tag == "Chats")
                 {
-                    ChatsBadge.Background = System.Windows.Media.Brushes.White;
+                    ChatsBadge.Background = Brushes.White;
                     ChatsBadgeCount.SetResourceReference(
                         System.Windows.Controls.TextBlock.ForegroundProperty,
                         "Brush900D30");
@@ -246,7 +288,7 @@ public partial class ChatWindow : FluentWindow
             }
             else
             {
-                button.Background = System.Windows.Media.Brushes.Transparent;
+                button.Background = Brushes.Transparent;
 
                 button.SetResourceReference(
                     System.Windows.Controls.Control.ForegroundProperty,
@@ -257,43 +299,18 @@ public partial class ChatWindow : FluentWindow
                     ChatsBadge.SetResourceReference(
                         System.Windows.Controls.Border.BackgroundProperty,
                         "BrushB51640");
-                    ChatsBadgeCount.Foreground = System.Windows.Media.Brushes.White;
+                    ChatsBadgeCount.Foreground = Brushes.White;
                 }
             }
         }
-
-        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            UpdateNavigation(
-                System.Windows.Media.VisualTreeHelper.GetChild(parent, i),
-                section);
-        }
     }
 
-    private void ShowSection(string section)
+    private UIElement? GetOrCreateSectionView(string section)
     {
-        currentSection = section;
-        SetBadge(section, false);
-        UpdateNavigation(this, section);
+        if (_sectionCache.TryGetValue(section, out var cached))
+            return cached;
 
-        bool isChats = section == "Chats";
-
-        if (isChats && selectedChat is { UnreadCount: > 0 })
-            _suppressAutoReadUntilUtc = DateTime.UtcNow.AddMilliseconds(250);
-
-        ChatsArea.Visibility = isChats
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        ChatInformation.Visibility = isChats
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        SectionHost.Visibility = isChats
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
-        SectionHost.Content = section switch
+        UIElement? view = section switch
         {
             "Home" => new Views.HomeView(),
             "Contacts" => new Views.ContactsView(),
@@ -304,6 +321,36 @@ public partial class ChatWindow : FluentWindow
             "Settings" => new Views.SettingsView(),
             _ => null
         };
+
+        if (view != null)
+            _sectionCache[section] = view;
+
+        return view;
+    }
+
+    private void ShowSection(string section)
+    {
+        bool isChats = section == "Chats";
+        if (_navButtons != null &&
+            string.Equals(currentSection, section, StringComparison.Ordinal) &&
+            (isChats || SectionHost.Content != null))
+        {
+            return;
+        }
+
+        currentSection = section;
+        SetBadge(section, false);
+        UpdateNavigation(section);
+
+        if (isChats && selectedChat is { UnreadCount: > 0 })
+            _suppressAutoReadUntilUtc = DateTime.UtcNow.AddMilliseconds(250);
+
+        ChatsArea.Visibility = isChats ? Visibility.Visible : Visibility.Collapsed;
+        ChatInformation.Visibility = isChats ? Visibility.Visible : Visibility.Collapsed;
+        SectionHost.Visibility = isChats ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!isChats)
+            SectionHost.Content = GetOrCreateSectionView(section);
 
         if (isChats)
         {
@@ -1905,9 +1952,15 @@ public partial class ChatWindow : FluentWindow
                 StringComparison.OrdinalIgnoreCase);
 
             if (isActive)
+            {
                 btn.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Brush900D30");
+                btn.Foreground = Brushes.White;
+            }
             else
+            {
                 btn.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+                btn.ClearValue(System.Windows.Controls.Control.ForegroundProperty);
+            }
         }
     }
 
