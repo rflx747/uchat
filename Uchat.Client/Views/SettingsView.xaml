@@ -132,7 +132,8 @@
                         TabStripPlacement="Left"
                         ItemContainerStyle="{StaticResource SettingsTab}"
                         Background="Transparent"
-                        BorderThickness="0">
+                        BorderThickness="0"
+                        SelectionChanged="SettingsTabControl_SelectionChanged">
 
                 <TabControl.Template>
                     <ControlTemplate TargetType="{x:Type TabControl}">
@@ -703,7 +704,7 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem>
+                <TabItem IsSelected="False">
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Folder24" Margin="0,0,12,0"/>
@@ -729,6 +730,18 @@
                                 </StackPanel>
                                 <Button Content="Open folder" Grid.Column="1" MinWidth="120" Style="{DynamicResource PageButton}" Click="OpenDownloads_Click"/>
                             </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock TextWrapping="Wrap" Text="Cache management" FontSize="16" Foreground="{DynamicResource BrushFFF5F6}"/>
+                                    <TextBlock x:Name="CacheSizeText" TextWrapping="Wrap" Text="Calculating..." FontSize="12" Margin="0,3,0,0" Foreground="{DynamicResource BrushC6A4AD}"/>
+                                </StackPanel>
+                                <Button Content="Clear cache" Grid.Column="1" MinWidth="120" Style="{DynamicResource PageButton}" Click="ClearCache_Click"/>
+                            </Grid>
+                            <CheckBox x:Name="AutoDownloadMediaSwitch" Content="Automatic media downloads" Style="{DynamicResource SwitchStyle}" Margin="0,16,0,12"/>
                         </StackPanel>
                     </Border>
                 </TabItem>
