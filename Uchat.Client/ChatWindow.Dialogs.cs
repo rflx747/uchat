@@ -1856,9 +1856,18 @@ public partial class ChatWindow
         var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
 
         var dialog = CreateChatDialog("Create task", chat.Name, out var panel);
-        dialog.Width = 430;
         dialog.Width = 440;
-        dialog.Height = 590;
+        dialog.MinHeight = 0;
+        dialog.Height = double.NaN;
+        dialog.SizeToContent = SizeToContent.Height;
+
+        if (dialog.Content is FrameworkElement root)
+        {
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            root.MinWidth = 0;
+            root.MinHeight = 0;
+        }
 
         TextBox AddField(string title, string initialText = "", bool multiline = false)
         {
@@ -1866,17 +1875,17 @@ public partial class ChatWindow
             {
                 Text = title,
                 FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 0, 0, 4)
             };
             label.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
 
             var input = new TextBox
             {
                 Text = initialText,
-                Height = multiline ? 76 : 40,
+                Height = multiline ? 64 : 36,
                 FontSize = 14,
-                Padding = new Thickness(10, 8, 10, 8),
-                Margin = new Thickness(0, 0, 0, 12),
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(0, 0, 0, 8),
                 AcceptsReturn = multiline,
                 TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 VerticalContentAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center
@@ -1896,16 +1905,16 @@ public partial class ChatWindow
         {
             Text = "Due date",
             FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
+            Margin = new Thickness(0, 0, 0, 4)
         };
 
         dateLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
         var dueDatePicker = new DatePicker
         {
             SelectedDate = DateTime.Today.AddDays(1),
-            Height = 40,
+            Height = 36,
             FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 12),
+            Margin = new Thickness(0, 0, 0, 8),
             VerticalContentAlignment = VerticalAlignment.Center
         };
         ApplyChatTheme(dueDatePicker);
@@ -1919,14 +1928,14 @@ public partial class ChatWindow
         {
             Text = "Attachment (optional)",
             FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
+            Margin = new Thickness(0, 0, 0, 4)
         };
         fileLabel.Foreground = DialogBrush("BrushFFF5F6", "#FFF5F6");
         panel.Children.Add(fileLabel);
 
         var fileRow = new DockPanel
         {
-            Margin = new Thickness(0, 0, 0, 12)
+            Margin = new Thickness(0, 0, 0, 10)
         };
 
         var fileButtons = new StackPanel
