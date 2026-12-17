@@ -30,6 +30,7 @@ public partial class SettingsView : UserControl
         MutePersonal.IsChecked = preferences.MutePersonal;
         KeepCalendar.IsChecked = preferences.KeepCalendar;
         KeepTasks.IsChecked = preferences.KeepTasks;
+        AutoDownloadMediaSwitch.IsChecked = preferences.AutoDownloadMedia;
 
         UpdateStudyControls();
         LoadWallpaperSettings();
@@ -40,6 +41,13 @@ public partial class SettingsView : UserControl
             UchatClientService.Instance.PrivacyChanged -= OnPrivacyChanged;
             UchatClientService.Instance.PrivacyChanged += OnPrivacyChanged;
             await LoadPrivacySettingsAsync();
+            RefreshStorageSizes();
+
+            if (Window.GetWindow(this) is Window parentWindow)
+            {
+                parentWindow.Activated -= ParentWindow_Activated;
+                parentWindow.Activated += ParentWindow_Activated;
+            }
         };
 
         LayoutUpdated += (_, _) =>
@@ -63,6 +71,7 @@ public partial class SettingsView : UserControl
             preferences.MutePersonal = MutePersonal.IsChecked == true;
             preferences.KeepCalendar = KeepCalendar.IsChecked == true;
             preferences.KeepTasks = KeepTasks.IsChecked == true;
+            preferences.AutoDownloadMedia = AutoDownloadMediaSwitch.IsChecked == true;
 
             UpdateStudyControls();
 
@@ -80,7 +89,8 @@ public partial class SettingsView : UserControl
             StudyMode,
             MutePersonal,
             KeepCalendar,
-            KeepTasks
+            KeepTasks,
+            AutoDownloadMediaSwitch
         };
 
         foreach (var control in controls)
@@ -93,6 +103,9 @@ public partial class SettingsView : UserControl
         {
             SavePreferences();
             UchatClientService.Instance.PrivacyChanged -= OnPrivacyChanged;
+
+            if (Window.GetWindow(this) is Window parentWindow)
+                parentWindow.Activated -= ParentWindow_Activated;
         };
     }
 
@@ -510,8 +523,35 @@ public partial class SettingsView : UserControl
         return bitmap;
     }
 
+    private void RefreshStorageSizes()
+    {
+        if (DownloadsSizeText == null || CacheSizeText == null)
+            return;
+
+        long downloads = StorageService.GetDownloadsSizeBytes();
+        long cache = StorageService.GetCacheSizeBytes();
+
+        DownloadsSizeText.Text = $"Folder size: {StorageService.FormatSize(downloads)}";
+        CacheSizeText.Text = $"Cached media and avatars: {StorageService.FormatSize(cache)}";
+    }
+
     private void OpenDownloads_Click(object sender, RoutedEventArgs e)
     {
+        StorageService.OpenDownloadsFolder();
+    }
 
+    private void ClearCache_Click(object sender, RoutedEventArgs e)
+    {
+        StorageService.ClearCache();
+        RefreshStorageSizes();
+    }
+
+    private void ParentWindow_Activated(object? sender, EventArgs e) =>
+        RefreshStorageSizes();
+
+    private void SettingsTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source is TabControl && DownloadsSizeText != null)
+            RefreshStorageSizes();
     }
 }
