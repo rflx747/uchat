@@ -263,3 +263,17 @@ public sealed record SubscribeChannelResponseDto(
     bool Success,
     string? Error = null,
     ChatDto? Chat = null);
+public sealed record FileItemDto(
+    int ChatId,
+    string ChatTitle,
+    bool IsGroup,
+    int MessageId,
+    string Sender,
+    string FileName,
+    long Size,
+    bool IsMedia,
+    DateTime SentAtUtc,
+    string? Caption = null);
+
+public sealed record GetFilesRequestDto();
+public sealed record GetFilesResponseDto(bool Success, string? Error = null, List<FileItemDto>? Files = null);

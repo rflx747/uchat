@@ -456,6 +456,11 @@ public sealed partial class UchatClientService : IDisposable
                                     Interlocked.Exchange(ref _downloadFileTcs, null)?.TrySetResult(downloadFileRes);
                                 break;
 
+                            case PacketType.GetFilesResponse:
+                                if (packet.GetPayload<GetFilesResponseDto>() is { } getFilesRes)
+                                    Interlocked.Exchange(ref _getFilesTcs, null)?.TrySetResult(getFilesRes);
+                                break;
+
                             case PacketType.ChatReadUpdated:
                                 if (packet.GetPayload<ChatReadUpdatedDto>() is { } readUpdatedDto)
                                     ChatReadUpdated?.Invoke(readUpdatedDto);

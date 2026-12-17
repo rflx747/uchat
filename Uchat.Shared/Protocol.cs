@@ -137,7 +137,9 @@ public enum PacketType
     SearchChannelsRequest,
     SearchChannelsResponse,
     SubscribeChannelRequest,
-    SubscribeChannelResponse
+    SubscribeChannelResponse,
+    GetFilesRequest,
+    GetFilesResponse
 }
 
 public class Packet
