@@ -1900,8 +1900,6 @@
                                                                     </MenuItem.Icon>
                                                                 </MenuItem>
 
-                                                            </ContextMenu>
-                                                        </Border.ContextMenu>
                                                             <MenuItem Click="BlockMessageAuthor_Click"
                                                                       Foreground="{DynamicResource BrushF04B70}"
                                                                       Header="Block user"
@@ -1924,7 +1922,20 @@
                                                                        FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Margin="0,0,0,5"/>
-                                                            <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
+                                                            
+                                                            <StackPanel>
+                                                                <StackPanel.Style>
+                                                                    <Style TargetType="StackPanel">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsNormalContentVisible}" Value="False">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </StackPanel.Style>
+                                                                
+                                                                <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
