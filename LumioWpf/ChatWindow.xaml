@@ -543,6 +543,15 @@
                                                     </MenuItem.Style>
                                                 </MenuItem>
 
+                                                <MenuItem Header="Block user"
+                                                          Foreground="{DynamicResource BrushF04B70}">
+                                                    <MenuItem.Icon>
+                                                        <ui:SymbolIcon Symbol="PersonProhibited24"
+                                                                       FontSize="17"
+                                                                       Foreground="{DynamicResource BrushF04B70}"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+
                                                 <Separator/>
 
                                                 <MenuItem Header="Delete chat"
@@ -964,6 +973,15 @@
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </MenuItem.Style>
+                                                        </MenuItem>
+
+                                                        <MenuItem Header="Block user"
+                                                                  Foreground="{DynamicResource BrushF04B70}">
+                                                            <MenuItem.Icon>
+                                                                <ui:SymbolIcon Symbol="PersonProhibited24"
+                                                                               FontSize="17"
+                                                                               Foreground="{DynamicResource BrushF04B70}"/>
+                                                            </MenuItem.Icon>
                                                         </MenuItem>
 
                                                         <Separator/>
@@ -1755,6 +1773,17 @@
                                                                 </MenuItem.Icon>
                                                             </MenuItem>
 
+                                                            <MenuItem Click="BlockMessageAuthor_Click"
+                                                                      Foreground="{DynamicResource BrushF04B70}"
+                                                                      Header="Block user"
+                                                                      Tag="Block">
+                                                                <MenuItem.Icon>
+                                                                    <ui:SymbolIcon Symbol="PersonProhibited24"
+                                                                                   FontSize="17"
+                                                                                   Foreground="{DynamicResource BrushF04B70}"/>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+
                                                         </ContextMenu>
                                                     </Border.ContextMenu>
 
@@ -1766,7 +1795,19 @@
                                                                    FontSize="12"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,0,5"/>
-                                                        <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
+
+                                                            <StackPanel>
+                                                                <StackPanel.Style>
+                                                                    <Style TargetType="StackPanel">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsNormalContentVisible}" Value="False">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </StackPanel.Style>
+                                                                <TextBlock FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushC6A4AD}" Margin="0,0,0,5" Text="{Binding ForwardedDisplay}" x:Name="ForwardedLabel">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -2162,6 +2203,37 @@
                                                         </StackPanel>
 
                                                     </StackPanel>
+                                                            <Border x:Name="BlockedMessagePlaceholder"
+                                                                    Background="{DynamicResource Brush26060D}"
+                                                                    BorderBrush="{DynamicResource Brush65303D}"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="8"
+                                                                    Padding="10,7"
+                                                                    Cursor="Hand"
+                                                                    MouseLeftButtonUp="RevealBlockedMessage_Click">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsHiddenBlocked}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="Message from blocked user"
+                                                                               FontSize="13"
+                                                                               FontStyle="Italic"
+                                                                               Foreground="{DynamicResource BrushC6A4AD}"/>
+                                                                    <TextBlock Text="Click to show"
+                                                                               FontSize="11"
+                                                                               Foreground="{DynamicResource BrushF04B70}"
+                                                                               Margin="0,3,0,0"/>
+                                                                </StackPanel>
+                                                                
+                                                            </Border>
+                                                        </StackPanel>
 
                                                 </Border>
 

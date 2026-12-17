@@ -1,11 +1,12 @@
+using LumioWpf.Services;
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
-using System.Windows.Media;
 using System.Windows.Input;
-using System.Collections.Generic;
+using System.Windows.Media;
 
 namespace LumioWpf;
 
@@ -53,6 +54,7 @@ public partial class ChatWindow
             "Create task" => Wpf.Ui.Controls.SymbolRegular.Edit24,
             "Export chat" => Wpf.Ui.Controls.SymbolRegular.Document24,
             "Leave group" => Wpf.Ui.Controls.SymbolRegular.Power24,
+            "Block user" => Wpf.Ui.Controls.SymbolRegular.PersonProhibited24,
             _ => Wpf.Ui.Controls.SymbolRegular.Chat24
         };
 
@@ -62,7 +64,7 @@ public partial class ChatWindow
             FontSize = 17
         };
 
-        var brush = title == "Delete chat" || title == "Leave group"
+        var brush = title == "Delete chat" || title == "Leave group" || title == "Block user"
             ? "BrushF04B70"
             : "BrushFFF5F6";
 
@@ -128,6 +130,15 @@ public partial class ChatWindow
 
             AddMenuAction(menu, "Leave group",
                 () => ShowChatFeatureDialog("Leave group", chat));
+        }
+
+        if (chat.Type == "Private")
+        {
+            menu.Items.Add(new Separator());
+            bool isBlocked = UchatClientService.Instance.IsUserBlocked(chat.Name);
+            AddMenuAction(menu,
+                isBlocked ? "Unblock user" : "Block user",
+                () => _ = ToggleBlockChatUserAsync(chat));
         }
 
         menu.PlacementTarget = button;

@@ -185,7 +185,7 @@ public partial class ChatWindow
             foreach (var m in res.Messages)
             {
                 bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
-                chat.Messages.Add(new ChatMessageItem(
+                var item = new ChatMessageItem(
                     m.MessageId,
                     m.Sender,
                     m.Text,
@@ -201,7 +201,9 @@ public partial class ChatWindow
                     m.ForwardedFromSender,
                     isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
                     m.Reactions,
-                    me));
+                    me);
+                item.IsBlockedAuthor = !isMine && UchatClientService.Instance.IsUserBlocked(m.Sender);
+                chat.Messages.Add(item);
             }
             RefreshDateSeparators(chat);
             chat.IsHistoryLoaded = true;

@@ -66,6 +66,9 @@ public partial class ChatWindow : FluentWindow
             InitializeNotificationCenter();
             StartReminders();
             await LoadChatsAsync();
+            await UchatClientService.Instance.GetPrivacySettingsAsync();
+            await LoadChatsAsync();
+            ApplyBlockedUsersState();
         };
         UpdateThemeIcon();
 
@@ -91,6 +94,7 @@ public partial class ChatWindow : FluentWindow
         client.UserStatusChanged += OnUserStatusChanged;
         client.UserUsernameChanged += OnUserUsernameChanged;
         AvatarService.Instance.AvatarChanged += OnAvatarChanged;
+        client.PrivacyChanged += OnPrivacyChanged;
 
         Closed += (_, _) =>
         {
@@ -114,6 +118,7 @@ public partial class ChatWindow : FluentWindow
             client.UserStatusChanged -= OnUserStatusChanged;
             client.UserUsernameChanged -= OnUserUsernameChanged;
             AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
+            client.PrivacyChanged -= OnPrivacyChanged;
         };
     }
 
@@ -426,7 +431,7 @@ public partial class ChatWindow : FluentWindow
                 }
             }
 
-            chat.Messages.Add(new ChatMessageItem(
+            var item = new ChatMessageItem(
                 dto.MessageId,
                 dto.Sender,
                 dto.Text,
@@ -442,7 +447,9 @@ public partial class ChatWindow : FluentWindow
                 dto.ForwardedFromSender,
                 isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId,
                 dto.Reactions,
-                me));
+                me);
+            item.IsBlockedAuthor = !isMine && UchatClientService.Instance.IsUserBlocked(dto.Sender);
+            chat.Messages.Add(item);
 
             MoveChatToTop(chat);
 
@@ -471,13 +478,13 @@ public partial class ChatWindow : FluentWindow
                 }
             }
 
-            else if (!isMine)
+            else if (!isMine && !UchatClientService.Instance.IsUserBlocked(dto.Sender))
             {
                 chat.UnreadCount++;
                 UpdateUnreadBadges();
             }
 
-            if (!isMine && !(isChatVisible && IsActive) && !chat.IsMuted)
+            if (!isMine && !(isChatVisible && IsActive) && !chat.IsMuted && !UchatClientService.Instance.IsUserBlocked(dto.Sender))
             {
                 var settings = LocalSettings.Current;
                 bool isPrivate = string.Equals(chat.Type, "Private", StringComparison.OrdinalIgnoreCase);
@@ -930,7 +937,7 @@ public partial class ChatWindow : FluentWindow
                 continue;
 
             bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
-            chat.Messages.Add(new ChatMessageItem(
+            var item = new ChatMessageItem(
                 m.MessageId,
                 m.Sender,
                 m.Text,
@@ -946,7 +953,9 @@ public partial class ChatWindow : FluentWindow
                 m.ForwardedFromSender,
                 isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
                 m.Reactions,
-                me));
+                me);
+            item.IsBlockedAuthor = !isMine && UchatClientService.Instance.IsUserBlocked(m.Sender);
+            chat.Messages.Add(item);
             addedAny = true;
         }
         chat.IsHistoryLoaded = true;
@@ -1323,6 +1332,13 @@ public partial class ChatWindow : FluentWindow
             item.Header = selectedChat?.PinnedMessages.Any(p => p.MessageId == message.MessageId) == true
                 ? "Unpin message"
                 : "Pin message";
+            else if (tag == "Block")
+            {
+                item.Visibility = !message.IsMine ? Visibility.Visible : Visibility.Collapsed;
+                item.Header = UchatClientService.Instance.IsUserBlocked(message.Sender)
+                    ? "Unblock user"
+                    : "Block user";
+            }
         }
     }
 
@@ -1876,6 +1892,16 @@ public partial class ChatWindow : FluentWindow
                 item.Click -= MuteChat_Click;
                 item.Click += MuteChat_Click;
             }
+            else if (header == "Block user" || header == "Unblock user")
+            {
+                item.Visibility = !isGroup ? Visibility.Visible : Visibility.Collapsed;
+                item.Header = UchatClientService.Instance.IsUserBlocked(chat.Name)
+                    ? "Unblock user"
+                    : "Block user";
+
+                item.Click -= BlockChatUser_Click;
+                item.Click += BlockChatUser_Click;
+            }
         }
     }
 
@@ -2124,6 +2150,148 @@ public partial class ChatWindow : FluentWindow
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         Application.Current.Shutdown();
+    }
+
+    private HashSet<int> _knownBlockedIds = new();
+
+    private void OnPrivacyChanged() =>
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await HandlePrivacyUpdatedAsync();
+        });
+
+    private async Task HandlePrivacyUpdatedAsync()
+    {
+        var currentBlocked = UchatClientService.Instance.GetBlockedUsersSnapshot()
+            .Select(u => u.UserId)
+            .ToHashSet();
+
+        bool anyUnblocked = _knownBlockedIds.Any(id => !currentBlocked.Contains(id));
+        _knownBlockedIds = currentBlocked;
+
+        ApplyBlockedUsersState();
+
+        if (anyUnblocked)
+            await RestoreUnblockedChatsAsync();
+    }
+
+    private void ApplyBlockedUsersState()
+    {
+        var client = UchatClientService.Instance;
+
+        var toRemove = chats
+            .Where(c => c.Type == "Private" &&
+                        ((c.OtherUserId is int uid && client.IsUserBlocked(uid)) ||
+                         client.IsUserBlocked(c.Name)))
+            .Select(c => c.ChatId)
+            .OfType<int>()
+            .ToList();
+
+        foreach (int chatId in toRemove)
+        {
+            if (selectedChat?.ChatId == chatId)
+                ResetVoiceOnContextChange();
+
+            RemoveChatFromUi(chatId);
+        }
+
+        foreach (var chat in chats)
+        {
+            foreach (var msg in chat.Messages)
+            {
+                msg.IsBlockedAuthor = !msg.IsMine && client.IsUserBlocked(msg.Sender);
+            }
+        }
+
+        ClearBlockedTypingUsers();
+    }
+
+    private async Task RestoreUnblockedChatsAsync()
+    {
+        var res = await UchatClientService.Instance.GetChatsAsync();
+        if (!res.Success || res.Chats is null)
+            return;
+
+        foreach (var c in res.Chats)
+        {
+            if (chats.Any(existing => existing.ChatId == c.Id))
+                continue;
+
+            chats.Add(new ChatEntry
+            {
+                Id = c.Id,
+                ChatId = c.Id,
+                Name = c.Title,
+                Type = !c.IsGroup
+                    ? "Private"
+                    : c.IsStudyGroup ? "Study group" : "Regular group",
+                IsPinned = c.IsPinned,
+                PinnedAtUtc = c.PinnedAtUtc,
+                IsMuted = c.IsMuted,
+                Role = c.Role,
+                OtherUserId = c.OtherUserId,
+                IsOnline = c.IsOnline,
+                UnreadCount = c.UnreadCount,
+                OtherLastReadMessageId = c.OtherLastReadMessageId,
+                PinnedMessageId = c.PinnedMessageId,
+                PinnedMessageSender = c.PinnedMessageSender,
+                PinnedMessagePreview = c.PinnedMessagePreview
+            });
+        }
+
+        RefreshChats();
+        RefreshPinnedChats();
+    }
+
+    private async void BlockChatUser_Click(object sender, RoutedEventArgs e)
+    {
+        var chat = GetMenuChat(sender);
+        if (chat is null || chat.Type != "Private")
+            return;
+
+        await ToggleBlockChatUserAsync(chat);
+    }
+
+    private async Task ToggleBlockChatUserAsync(ChatEntry chat)
+    {
+        var client = UchatClientService.Instance;
+        if (client.IsUserBlocked(chat.Name))
+        {
+            var blocked = client.GetBlockedUsersSnapshot()
+                .FirstOrDefault(u => string.Equals(u.Username, chat.Name, StringComparison.OrdinalIgnoreCase));
+            if (blocked is not null)
+                await client.UnblockUserAsync(blocked.UserId);
+        }
+        else
+        {
+            await client.BlockUserAsync(chat.OtherUserId ?? 0, chat.Name);
+        }
+    }
+
+    private async void BlockMessageAuthor_Click(object sender, RoutedEventArgs e)
+    {
+        var message = GetMenuMessage(sender);
+        if (message is null || message.IsMine)
+            return;
+
+        var client = UchatClientService.Instance;
+        if (client.IsUserBlocked(message.Sender))
+        {
+            var blocked = client.GetBlockedUsersSnapshot()
+                .FirstOrDefault(u => string.Equals(u.Username, message.Sender, StringComparison.OrdinalIgnoreCase));
+            if (blocked is not null)
+                await client.UnblockUserAsync(blocked.UserId);
+        }
+        else
+        {
+            await client.BlockUserAsync(username: message.Sender);
+        }
+    }
+
+    private void RevealBlockedMessage_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement element && element.DataContext is ChatMessageItem message)
+            message.IsRevealed = true;
     }
 }
 
@@ -2491,6 +2659,39 @@ private static readonly HashSet<string> InlineImageExtensions = new(StringCompar
     }
     private bool _isRead = isRead;
     private bool _isHighlighted;
+
+    private bool _isBlockedAuthor;
+    private bool _isRevealed;
+
+    public bool IsBlockedAuthor
+    {
+        get => _isBlockedAuthor;
+        set
+        {
+            if (_isBlockedAuthor == value) return;
+            _isBlockedAuthor = value;
+            if (!value) _isRevealed = false;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsBlockedAuthor)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsHiddenBlocked)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNormalContentVisible)));
+        }
+    }
+
+    public bool IsRevealed
+    {
+        get => _isRevealed;
+        set
+        {
+            if (_isRevealed == value) return;
+            _isRevealed = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRevealed)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsHiddenBlocked)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNormalContentVisible)));
+        }
+    }
+
+    public bool IsHiddenBlocked => _isBlockedAuthor && !_isRevealed;
+    public bool IsNormalContentVisible => !_isBlockedAuthor || _isRevealed;
 
     public int? ReplyToMessageId { get; } = replyToMessageId;
     public string? ReplyToSender { get; } = replyToSender;

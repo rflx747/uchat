@@ -544,7 +544,7 @@
                     </StackPanel>
                 </TabItem>
 
-                <TabItem>
+                <TabItem IsSelected="False">
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Shield24" Margin="0,0,12,0"/>
@@ -602,6 +602,32 @@
                                     <Button Content="Manage" Grid.Column="1" MinWidth="110" Style="{DynamicResource PageButton}" Click="OpenBlockedUsers_Click"/>
                                 </Grid>
                                 <TextBlock x:Name="PrivacyStatusText" TextWrapping="Wrap" FontSize="13" Padding="0,16,0,0" Foreground="{DynamicResource BrushC6A4AD}" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="BlockedUsersPanel" VerticalAlignment="Top" Style="{DynamicResource SettingsCard}" Visibility="Collapsed">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <Button Style="{DynamicResource PageButton}" Padding="12,6,12,6" Margin="0,0,12,0" Click="BackToPrivacy_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ArrowLeft12" FontSize="25" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Back" VerticalAlignment="Center" FontSize="16"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock TextWrapping="Wrap" Text="Blocked users" Style="{DynamicResource SectionHeading}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock TextWrapping="Wrap" Text="Blocked users cannot send messages to your private chats or add you to groups" Style="{DynamicResource SettingsHint}"/>
+                                <Grid Margin="0,4,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="BlockUsernameInput" VerticalAlignment="Center" Style="{DynamicResource PageInput}" TextChanged="BlockUsernameInput_TextChanged" Margin="0,0,0,0"/>
+                                    <Button x:Name="BlockUserButton" Content="Block" Grid.Column="1" Style="{DynamicResource PrimaryButton}" MinWidth="90" Margin="10,0,0,0" IsEnabled="False" Click="BlockUser_Click"/>
+                                    <Button x:Name="UnblockUserButton" Content="Unblock" Grid.Column="2" Margin="8,0,0,0" Style="{DynamicResource PageButton}" MinWidth="95" IsEnabled="False" Click="UnblockByInput_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="BlockedUsersStatusText" TextWrapping="Wrap" FontSize="13" Padding="0,0,0,12" Foreground="{DynamicResource BrushF04B70}" Visibility="Collapsed"/>
+                                <StackPanel x:Name="BlockedUsersList" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>

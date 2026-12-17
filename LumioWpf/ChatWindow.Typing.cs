@@ -134,6 +134,9 @@ public partial class ChatWindow
             if (dto.UserId == UchatClientService.Instance.CurrentUserId)
                 return;
 
+            if (UchatClientService.Instance.IsUserBlocked(dto.UserId) || UchatClientService.Instance.IsUserBlocked(dto.Username))
+                return;
+
             if (dto.IsTyping)
             {
                 if (!_remoteTypingUsers.TryGetValue(dto.ChatId, out var users))
@@ -475,5 +478,38 @@ public partial class ChatWindow
         MessageInputPlaceholder.Visibility = string.IsNullOrEmpty(GetMessageInputText())
             ? System.Windows.Visibility.Visible
             : System.Windows.Visibility.Collapsed;
+    }
+
+    private void ClearBlockedTypingUsers()
+    {
+        var client = UchatClientService.Instance;
+        var affectedChats = new List<int>();
+
+        foreach (var chatId in _remoteTypingUsers.Keys.ToList())
+        {
+            var users = _remoteTypingUsers[chatId];
+            var blockedIds = users
+                .Where(kv => client.IsUserBlocked(kv.Key) || client.IsUserBlocked(kv.Value.Username))
+                .Select(kv => kv.Key)
+                .ToList();
+
+            if (blockedIds.Count == 0)
+                continue;
+
+            foreach (var id in blockedIds)
+                users.Remove(id);
+
+            if (users.Count == 0)
+                _remoteTypingUsers.Remove(chatId);
+
+            affectedChats.Add(chatId);
+        }
+
+        foreach (int chatId in affectedChats)
+        {
+            UpdateChatListTypingIndicator(chatId);
+            if (selectedChat?.ChatId == chatId)
+                UpdateConversationHeaderStatus();
+        }
     }
 }

@@ -53,6 +53,8 @@ public partial class ContactsView : UserControl
         UchatClientService.Instance.UserStatusChanged += OnUserStatusChanged;
         AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
         AvatarService.Instance.AvatarChanged += OnAvatarChanged;
+        UchatClientService.Instance.PrivacyChanged -= OnContactsPrivacyChanged;
+        UchatClientService.Instance.PrivacyChanged += OnContactsPrivacyChanged;
         await LoadContactsAsync();
     }
 
@@ -60,6 +62,7 @@ public partial class ContactsView : UserControl
     {
         UchatClientService.Instance.UserStatusChanged -= OnUserStatusChanged;
         AvatarService.Instance.AvatarChanged -= OnAvatarChanged;
+        UchatClientService.Instance.PrivacyChanged -= OnContactsPrivacyChanged;
     }
 
     private void OnUserStatusChanged(UserStatusChangedDto dto) =>
@@ -83,6 +86,9 @@ public partial class ContactsView : UserControl
             contact.AvatarImage = await AvatarService.Instance.GetAvatarAsync(userId);
             RefreshContacts();
         });
+
+    private void OnContactsPrivacyChanged() =>
+        _ = Dispatcher.InvokeAsync(LoadContactsAsync);
 
     private async Task LoadContactAvatarAsync(ContactItem contact)
     {
@@ -161,7 +167,8 @@ public partial class ContactsView : UserControl
         var visible = contacts
             .Where(c =>
                 (currentFilter == "All" || c.IsOnline) &&
-                (query.Length == 0 || c.Username.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                (query.Length == 0 || c.Username.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
+                !UchatClientService.Instance.IsUserBlocked(c.UserId))
             .OrderByDescending(c => c.IsOnline)
             .ThenBy(c => c.Username, StringComparer.OrdinalIgnoreCase)
             .ToList();

@@ -2,12 +2,14 @@ using LumioWpf.Services;
 using System.Windows;
 using System.Windows.Controls;
 using LumioWpf.Themes;
+using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Views;
 
 public partial class SettingsView : UserControl
 {
     private readonly LocalSettings preferences = LocalSettings.Current;
+    private bool _isUpdatingPrivacyUi;
 
     public SettingsView()
     {
@@ -26,7 +28,13 @@ public partial class SettingsView : UserControl
 
         UpdateStudyControls();
 
-        Loaded += (_, _) => RefreshThemeCards();
+        Loaded += async (_, _) =>
+        {
+            RefreshThemeCards();
+            UchatClientService.Instance.PrivacyChanged -= OnPrivacyChanged;
+            UchatClientService.Instance.PrivacyChanged += OnPrivacyChanged;
+            await LoadPrivacySettingsAsync();
+        };
 
         LayoutUpdated += (_, _) =>
         {
@@ -75,7 +83,11 @@ public partial class SettingsView : UserControl
             control.Unchecked += (_, _) => SavePreferences();
         }
 
-        Unloaded += (_, _) => SavePreferences();
+        Unloaded += (_, _) =>
+        {
+            SavePreferences();
+            UchatClientService.Instance.PrivacyChanged -= OnPrivacyChanged;
+        };
     }
 
     private void LightTheme_Click(object sender, RoutedEventArgs e)
@@ -156,13 +168,226 @@ public partial class SettingsView : UserControl
         KeepTasks.IsEnabled = enabled;
     }
 
-    private void PrivacyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void PrivacyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_isUpdatingPrivacyUi)
+            return;
 
+        var visibility = OnlineVisibilityCombo.SelectedIndex switch
+        {
+            1 => OnlineVisibility.Contacts,
+            2 => OnlineVisibility.Nobody,
+            _ => OnlineVisibility.Everyone
+        };
+
+        bool allowSearch = SearchByUsernameCombo.SelectedIndex != 1;
+
+        PrivacyStatusText.Visibility = Visibility.Collapsed;
+        var res = await UchatClientService.Instance.UpdatePrivacySettingsAsync(visibility, allowSearch);
+        if (!res.Success)
+        {
+            PrivacyStatusText.Text = res.Error ?? "Failed to update privacy settings.";
+            PrivacyStatusText.Visibility = Visibility.Visible;
+            RefreshPrivacyUi();
+        }
     }
 
     private void OpenBlockedUsers_Click(object sender, RoutedEventArgs e)
     {
+        BlockedUsersStatusText.Visibility = Visibility.Collapsed;
+        PrivacyMainPanel.Visibility = Visibility.Collapsed;
+        BlockedUsersPanel.Visibility = Visibility.Visible;
+        UpdateBlockInputButtons();
+        BlockUsernameInput.Focus();
+    }
 
+    private void BackToPrivacy_Click(object sender, RoutedEventArgs e)
+    {
+        BlockedUsersPanel.Visibility = Visibility.Collapsed;
+        PrivacyMainPanel.Visibility = Visibility.Visible;
+    }
+
+    private void BlockUsernameInput_TextChanged(object sender, TextChangedEventArgs e) =>
+        UpdateBlockInputButtons();
+
+    private async void BlockUser_Click(object sender, RoutedEventArgs e)
+    {
+        string username = BlockUsernameInput.Text.Trim();
+        if (string.IsNullOrEmpty(username))
+            return;
+
+        BlockUserButton.IsEnabled = false;
+        BlockedUsersStatusText.Visibility = Visibility.Collapsed;
+
+        var res = await UchatClientService.Instance.BlockUserAsync(username: username);
+        if (!res.Success)
+        {
+            BlockedUsersStatusText.Text = res.Error ?? "Failed to block user.";
+            BlockedUsersStatusText.Visibility = Visibility.Visible;
+            UpdateBlockInputButtons();
+            return;
+        }
+
+        BlockUsernameInput.Clear();
+        RefreshPrivacyUi();
+    }
+
+    private async void UnblockByInput_Click(object sender, RoutedEventArgs e)
+    {
+        string username = BlockUsernameInput.Text.Trim();
+        var target = UchatClientService.Instance.GetBlockedUsersSnapshot()
+            .FirstOrDefault(u => string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase));
+
+        if (target is null)
+            return;
+
+        UnblockUserButton.IsEnabled = false;
+        if (await UnblockTargetAsync(target.UserId))
+            BlockUsernameInput.Clear();
+    }
+
+    private void OnPrivacyChanged() =>
+    Dispatcher.InvokeAsync(RefreshPrivacyUi);
+
+    private async Task LoadPrivacySettingsAsync()
+    {
+        var res = await UchatClientService.Instance.GetPrivacySettingsAsync();
+        RefreshPrivacyUi();
+
+        if (!res.Success)
+        {
+            PrivacyStatusText.Text = res.Error ?? "Failed to load privacy settings.";
+            PrivacyStatusText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void RefreshPrivacyUi()
+    {
+        var client = UchatClientService.Instance;
+        _isUpdatingPrivacyUi = true;
+        try
+        {
+            OnlineVisibilityCombo.SelectedIndex = client.CurrentOnlineVisibility switch
+            {
+                OnlineVisibility.Contacts => 1,
+                OnlineVisibility.Nobody => 2,
+                _ => 0
+            };
+
+            SearchByUsernameCombo.SelectedIndex = client.CurrentAllowSearchByUsername ? 0 : 1;
+        }
+        finally
+        {
+            _isUpdatingPrivacyUi = false;
+        }
+
+        var blocked = client.GetBlockedUsersSnapshot();
+        BlockedUsersCountHint.Text = blocked.Count switch
+        {
+            0 => "No blocked users",
+            1 => "1 blocked user",
+            _ => $"{blocked.Count} blocked users"
+        };
+
+        RenderBlockedUsersList(blocked);
+        UpdateBlockInputButtons();
+    }
+
+    private void RenderBlockedUsersList(IReadOnlyList<BlockedUserDto> blocked)
+    {
+        BlockedUsersList.Children.Clear();
+
+        if (blocked.Count == 0)
+        {
+            var empty = new TextBlock
+            {
+                Text = "You haven't blocked anyone yet.",
+                FontSize = 13,
+                Opacity = 0.65,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+            BlockedUsersList.Children.Add(empty);
+            return;
+        }
+
+        foreach (var user in blocked.OrderBy(u => u.Username, StringComparer.OrdinalIgnoreCase))
+        {
+            var rowGrid = new Grid();
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var nameText = new TextBlock
+            {
+                Text = user.Username,
+                FontSize = 15,
+                FontWeight = FontWeights.Medium,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            nameText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+            Grid.SetColumn(nameText, 0);
+
+            var unblockBtn = new Button
+            {
+                Content = "Unblock",
+                Style = (Style)FindResource("PageButton"),
+                MinHeight = 34,
+                Padding = new Thickness(14, 6, 14, 6),
+                FontSize = 13
+            };
+            unblockBtn.Click += async (_, _) =>
+            {
+                unblockBtn.IsEnabled = false;
+                await UnblockTargetAsync(user.UserId);
+            };
+            Grid.SetColumn(unblockBtn, 1);
+
+            rowGrid.Children.Add(nameText);
+            rowGrid.Children.Add(unblockBtn);
+
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 10, 14, 10),
+                Margin = new Thickness(0, 0, 0, 8),
+                Child = rowGrid
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
+            card.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+
+            BlockedUsersList.Children.Add(card);
+        }
+    }
+
+    private void UpdateBlockInputButtons()
+    {
+        string username = BlockUsernameInput.Text.Trim();
+        if (string.IsNullOrEmpty(username))
+        {
+            BlockUserButton.IsEnabled = false;
+            UnblockUserButton.IsEnabled = false;
+            return;
+        }
+
+        bool isBlocked = UchatClientService.Instance.IsUserBlocked(username);
+        BlockUserButton.IsEnabled = !isBlocked;
+        UnblockUserButton.IsEnabled = isBlocked;
+    }
+
+    private async Task<bool> UnblockTargetAsync(int userId)
+    {
+        BlockedUsersStatusText.Visibility = Visibility.Collapsed;
+        var res = await UchatClientService.Instance.UnblockUserAsync(userId);
+        if (!res.Success)
+        {
+            BlockedUsersStatusText.Text = res.Error ?? "Failed to unblock user.";
+            BlockedUsersStatusText.Visibility = Visibility.Visible;
+            RefreshPrivacyUi();
+            return false;
+        }
+
+        RefreshPrivacyUi();
+        return true;
     }
 }
