@@ -51,6 +51,28 @@
                         <ui:TextBox x:Name="FileSearch" PlaceholderText="Search files..."
                                     Height="42" Margin="0,0,0,18"
                                     TextChanged="FileSearch_TextChanged"/>
+                            <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ChatFilterBox" Grid.Column="0" Height="38"
+                                      HorizontalAlignment="Stretch"
+                                      DisplayMemberPath="Title"
+                                      SelectionChanged="ChatFilterBox_SelectionChanged"/>
+                            <ComboBox x:Name="SortBox" Grid.Column="2" Height="38"
+                                      HorizontalAlignment="Stretch"
+                                      SelectedIndex="0"
+                                      SelectionChanged="SortBox_SelectionChanged">
+                                <ComboBoxItem Content="Newest first"/>
+                                <ComboBoxItem Content="Oldest first"/>
+                                <ComboBoxItem Content="Name A-Z"/>
+                                <ComboBoxItem Content="Name Z-A"/>
+                                <ComboBoxItem Content="Size: largest first"/>
+                                <ComboBoxItem Content="Size: smallest first"/>
+                            </ComboBox>
+                        </Grid>
                         <WrapPanel>
                             <Button Content="All files" Click="Category_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
                             <Button Content="Documents" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>

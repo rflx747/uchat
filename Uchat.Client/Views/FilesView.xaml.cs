@@ -12,6 +12,8 @@ using Uchat.Shared.Contracts;
 
 namespace LumioWpf.Views;
 
+public sealed record ChatOption(int? ChatId, string Title);
+
 public sealed class FileRow : INotifyPropertyChanged
 {
     private static readonly HashSet<string> ImageExt = new(StringComparer.OrdinalIgnoreCase)
@@ -73,6 +75,7 @@ public partial class FilesView : UserControl
     private string _category = "All files";
     private string? _error;
     private bool _loading;
+    private bool _suppressFilterEvents;
 
     public FilesView()
     {
@@ -111,12 +114,42 @@ public partial class FilesView : UserControl
             _error = res.Error ?? "Failed to load files.";
         }
 
+        RebuildChatFilter();
         ApplyFilter();
+    }
+
+        private void RebuildChatFilter()
+    {
+        int? keep = (ChatFilterBox.SelectedItem as ChatOption)?.ChatId;
+
+        _suppressFilterEvents = true;
+        try
+        {
+            ChatFilterBox.Items.Clear();
+            ChatFilterBox.Items.Add(new ChatOption(null, "All chats"));
+
+            var options = _all
+                .GroupBy(r => r.Dto.ChatId)
+                .Select(g => new ChatOption(g.Key, g.First().ChatTitle))
+                .OrderBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase);
+
+            foreach (var option in options)
+                ChatFilterBox.Items.Add(option);
+
+            ChatFilterBox.SelectedItem =
+                ChatFilterBox.Items.OfType<ChatOption>().FirstOrDefault(o => o.ChatId == keep)
+                ?? ChatFilterBox.Items[0];
+        }
+        finally
+        {
+            _suppressFilterEvents = false;
+        }
     }
 
     private void ApplyFilter()
     {
         string query = FileSearch.Text?.Trim() ?? string.Empty;
+        int? chatId = (ChatFilterBox.SelectedItem as ChatOption)?.ChatId;
 
         var filtered = _all.Where(r =>
         {
@@ -132,6 +165,9 @@ public partial class FilesView : UserControl
             if (!categoryOk)
                 return false;
 
+            if (chatId.HasValue && r.Dto.ChatId != chatId.Value)
+                return false;
+
             if (query.Length == 0)
                 return true;
 
@@ -140,8 +176,18 @@ public partial class FilesView : UserControl
                    || r.Dto.Sender.Contains(query, StringComparison.OrdinalIgnoreCase);
         });
 
+        IEnumerable<FileRow> ordered = SortBox.SelectedIndex switch
+        {
+            1 => filtered.OrderBy(r => r.Dto.SentAtUtc),
+            2 => filtered.OrderBy(r => r.FileName, StringComparer.CurrentCultureIgnoreCase),
+            3 => filtered.OrderByDescending(r => r.FileName, StringComparer.CurrentCultureIgnoreCase),
+            4 => filtered.OrderByDescending(r => r.Dto.Size),
+            5 => filtered.OrderBy(r => r.Dto.Size),
+            _ => filtered.OrderByDescending(r => r.Dto.SentAtUtc)
+        };
+
         _visible.Clear();
-        foreach (var row in filtered)
+        foreach (var row in ordered)
             _visible.Add(row);
 
         if (_visible.Count > 0)
@@ -164,8 +210,24 @@ public partial class FilesView : UserControl
         else
         {
             CategoryTitle.Text = "Nothing found";
-            CategoryDescription.Text = "Try another category or search.";
+            CategoryDescription.Text = "Try another category, chat or search.";
         }
+    }
+
+    private void ChatFilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressFilterEvents || !IsLoaded)
+            return;
+
+        ApplyFilter();
+    }
+
+    private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressFilterEvents || !IsLoaded)
+            return;
+
+        ApplyFilter();
     }
 
     private void FileSearch_TextChanged(object sender, TextChangedEventArgs e)
