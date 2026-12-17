@@ -5,7 +5,34 @@
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}">
     <UserControl.Resources>
-        <ResourceDictionary Source="../Themes/PageStyles.xaml"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/PageStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="FileRowContainerStyle" TargetType="ListBoxItem">
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Margin" Value="0,2"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Bd" CornerRadius="10" Background="Transparent" Padding="12,8">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
         <Grid.Background>
@@ -17,47 +44,111 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="30,25" MaxWidth="1200">
                 <TextBlock Text="Files" Style="{StaticResource PageTitle}"/>
-<Border Style="{StaticResource PageCard}">
-    <StackPanel>
-        <TextBlock Text="Shared files" Style="{StaticResource CardTitle}"/>
-        <ui:TextBox x:Name="FileSearch" PlaceholderText="Search files..."
-                    Height="42" Margin="0,0,0,18"/>
-        <WrapPanel>
-            <Button Content="All files" Click="Category_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
-            <Button Content="Documents" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
-            <Button Content="Images" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
-            <Button Content="Videos" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
-            <Button Content="Other" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
-        </WrapPanel>
-    </StackPanel>
-</Border>
 
-<Border Style="{StaticResource PageCard}" MinHeight="360">
-    <StackPanel>
-        <Grid Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3*"/>
-                <ColumnDefinition Width="2*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="Name" FontWeight="SemiBold"/>
-            <TextBlock Grid.Column="1" Text="Chat"/>
-            <TextBlock Grid.Column="2" Text="Date"/>
-            <TextBlock Grid.Column="3" Text="Size"/>
-        </Grid>
-        <Border Height="1" Background="{DynamicResource Brush65303D}"/>
-        <ListBox x:Name="SharedFilesList" Background="Transparent"
-                 Foreground="{DynamicResource BrushFFF5F6}" BorderThickness="0"/>
-        <StackPanel Margin="0,80,0,30">
-            <ui:SymbolIcon Symbol="Document24" FontSize="48"/>
-            <TextBlock x:Name="CategoryTitle" Text="Your shared files" FontSize="20"
-                       HorizontalAlignment="Center" Margin="0,16,0,8"/>
-            <TextBlock x:Name="CategoryDescription" Text="Files from your conversations will appear here."
-                       Style="{StaticResource MutedText}" TextAlignment="Center"/>
-        </StackPanel>
-    </StackPanel>
-</Border>
+                <Border Style="{StaticResource PageCard}">
+                    <StackPanel>
+                        <TextBlock Text="Shared files" Style="{StaticResource CardTitle}"/>
+                        <ui:TextBox x:Name="FileSearch" PlaceholderText="Search files..."
+                                    Height="42" Margin="0,0,0,18"
+                                    TextChanged="FileSearch_TextChanged"/>
+                        <WrapPanel>
+                            <Button Content="All files" Click="Category_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+                            <Button Content="Documents" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+                            <Button Content="Images" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+                            <Button Content="Videos" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+                            <Button Content="Other" Click="Category_Click" Style="{StaticResource PageButton}" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource PageCard}" MinHeight="360">
+                    <StackPanel>
+                        <Grid Margin="12,0,12,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="1.3*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Name" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="Chat" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="2" Text="Received" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource Brush65303D}" Margin="0,0,0,8"/>
+
+                        <ListBox x:Name="SharedFilesList" Background="Transparent"
+                                 Foreground="{DynamicResource BrushFFF5F6}" BorderThickness="0"
+                                 MaxHeight="620"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemContainerStyle="{StaticResource FileRowContainerStyle}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Background="Transparent"
+                                          Loaded="FileRow_Loaded"
+                                          MouseDown="FileRow_MouseDown">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3*"/>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="1.3*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.ContextMenu>
+                                            <ContextMenu Background="{DynamicResource Brush26060D}"
+                                                         Foreground="{DynamicResource BrushFFF5F6}"
+                                                         BorderBrush="{DynamicResource Brush65303D}">
+                                                <MenuItem Header="Go to message" Click="GoToMessage_Click"/>
+                                                <MenuItem Header="Open" Click="OpenFile_Click"/>
+                                                <MenuItem Header="Save as..." Click="SaveFile_Click"/>
+                                            </ContextMenu>
+                                        </Grid.ContextMenu>
+
+                                        <Grid VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="44" Height="44" CornerRadius="8"
+                                                    Background="#22FFFFFF" ClipToBounds="True">
+                                                <Grid>
+                                                    <ui:SymbolIcon Symbol="{Binding IconSymbol}" FontSize="22"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    <Image Source="{Binding Preview}" Stretch="UniformToFill"/>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding FileName}"
+                                                       ToolTip="{Binding Caption}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"
+                                                       Margin="12,0,12,0"/>
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding ChatTitle}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding FromText}" Style="{StaticResource MutedText}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="2" Text="{Binding DateText}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding SizeText}"
+                                                   VerticalAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel x:Name="EmptyPanel" Margin="0,80,0,30">
+                            <ui:SymbolIcon Symbol="Document24" FontSize="48"/>
+                            <TextBlock x:Name="CategoryTitle" Text="Loading files..." FontSize="20"
+                                       HorizontalAlignment="Center" Margin="0,16,0,8"/>
+                            <TextBlock x:Name="CategoryDescription" Text=""
+                                       Style="{StaticResource MutedText}" TextAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

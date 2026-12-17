@@ -935,6 +935,22 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.GetFilesRequest)
+                {
+                    GetFilesResponseDto res;
+                    if (session.UserId is not int userId)
+                    {
+                        res = new GetFilesResponseDto(false, "Not authorized.");
+                    }
+                    else
+                    {
+                        res = await chatService.GetUserFilesAsync(userId);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetFilesResponse, res));
+                    continue;
+                }
+
                 if (packet.Type == PacketType.EditMessageRequest)
                 {
                     if (session.UserId is not int userId)
