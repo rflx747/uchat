@@ -49,6 +49,10 @@ public partial class ChatWindow
             "Delete chat" => Wpf.Ui.Controls.SymbolRegular.Delete24,
             "Add members" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
             "Add member" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
+            "Add subscribers" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
+            "Add subscriber" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
+            "Add students" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
+            "Add student" => Wpf.Ui.Controls.SymbolRegular.PersonAdd24,
             "Pinned messages" => Wpf.Ui.Controls.SymbolRegular.Pin24,
             "Create event" => Wpf.Ui.Controls.SymbolRegular.CalendarMonth24,
             "Create task" => Wpf.Ui.Controls.SymbolRegular.Edit24,
@@ -84,6 +88,7 @@ public partial class ChatWindow
     private void ChatOptions_Click(object sender, RoutedEventArgs e)
     {
         if (selectedChat == null ||
+            selectedChat.IsPreview ||
             sender is not FrameworkElement button)
             return;
 
@@ -101,8 +106,13 @@ public partial class ChatWindow
 
         if (chat.Type != "Private" && isAdmin)
         {
-            AddMenuAction(menu, "Add members",
-                () => ShowAddMemberDialog(chat));
+            var addLabel = chat.Type switch
+            {
+                "Channel" => "Add subscribers",
+                "Study group" => "Add students",
+                _ => "Add members"
+            };
+            AddMenuAction(menu, addLabel, () => ShowAddMemberDialog(chat));
         }
 
        AddMenuAction(menu, "Pinned messages",

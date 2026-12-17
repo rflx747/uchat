@@ -126,6 +126,15 @@ public enum PacketType
     BlockUserResponse,
     UnblockUserRequest,
     UnblockUserResponse,
+    GetCommentsRequest,
+    GetCommentsResponse,
+    AddCommentRequest,
+    AddCommentResponse,
+    CommentAdded,
+    SearchChannelsRequest,
+    SearchChannelsResponse,
+    SubscribeChannelRequest,
+    SubscribeChannelResponse,
 }
 
 public class Packet

@@ -116,6 +116,7 @@ public partial class ChatWindow : FluentWindow
         client.ChatReadUpdated += OnChatReadUpdated;
         client.MessagePinned += OnMessagePinned;
         client.MessageReactionsUpdated += OnMessageReactionsUpdated;
+        client.CommentAdded += OnCommentAdded;
         client.ServerNotice += OnServerNotice;
         client.ConnectionLost += OnConnectionLost;
         client.Reconnected += OnReconnected;
@@ -140,6 +141,7 @@ public partial class ChatWindow : FluentWindow
             client.ChatReadUpdated -= OnChatReadUpdated;
             client.MessagePinned -= OnMessagePinned;
             client.MessageReactionsUpdated -= OnMessageReactionsUpdated;
+            client.CommentAdded -= OnCommentAdded;
             client.ServerNotice -= OnServerNotice;
             client.ConnectionLost -= OnConnectionLost;
             client.Reconnected -= OnReconnected;
@@ -529,7 +531,9 @@ public partial class ChatWindow : FluentWindow
                 dto.ForwardedFromSender,
                 isMine && dto.MessageId > 0 && dto.MessageId <= chat.OtherLastReadMessageId,
                 dto.Reactions,
-                me));
+                me,
+                commentCount: dto.CommentCount,
+                showCommentsButton: chat.Type == "Channel" && chat.CommentsEnabled));
 
             var sentLocal = dto.SentAt.ToLocalTime();
             if (!chat.LastMessageAtLocal.HasValue || sentLocal >= chat.LastMessageAtLocal.Value)
@@ -1045,7 +1049,9 @@ public partial class ChatWindow : FluentWindow
                 m.ForwardedFromSender,
                 isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
                 m.Reactions,
-                me));
+                me,
+                commentCount: m.CommentCount,
+                showCommentsButton: chat.Type == "Channel" && chat.CommentsEnabled));
             addedAny = true;
         }
 
@@ -1125,7 +1131,12 @@ public partial class ChatWindow : FluentWindow
                 : Visibility.Collapsed;
 
         if (InfoMembersText != null)
-            InfoMembersText.Text = selectedChat?.Type == "Channel" ? "Subscribers" : "Members";
+            InfoMembersText.Text = selectedChat?.Type switch
+            {
+                "Channel" => "Subscribers",
+                "Study group" => "Students",
+                _ => "Members"
+            };
 
         InfoNotificationStatus.Text = selectedChat == null
             ? "Select a chat"
@@ -1169,11 +1180,15 @@ public partial class ChatWindow : FluentWindow
         if (MessageComposerGrid == null || ChannelReadOnlyBar == null)
             return;
 
-        bool readOnly = IsSelectedChatReadOnlyChannel;
-        MessageComposerGrid.Visibility = readOnly ? Visibility.Collapsed : Visibility.Visible;
-        ChannelReadOnlyBar.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
+        bool isPreview = selectedChat?.IsPreview == true;
+        bool readOnly = !isPreview && IsSelectedChatReadOnlyChannel;
 
-        if (readOnly)
+        MessageComposerGrid.Visibility = (isPreview || readOnly) ? Visibility.Collapsed : Visibility.Visible;
+        ChannelReadOnlyBar.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
+        if (ChannelPreviewSubscribeBar != null)
+            ChannelPreviewSubscribeBar.Visibility = isPreview ? Visibility.Visible : Visibility.Collapsed;
+
+        if (isPreview || readOnly)
         {
             ClearAttachment();
             ResetVoiceOnContextChange();
@@ -1758,9 +1773,11 @@ public partial class ChatWindow : FluentWindow
         if (dialog.ShowDialog() == true)
         {
             var res = await UchatClientService.Instance.CreateGroupAsync(
-                dialog.GroupName,
-                dialog.IsStudyGroup,
-                dialog.IsChannel);
+            dialog.GroupName,
+            dialog.IsStudyGroup,
+            dialog.IsChannel,
+            dialog.CommentsEnabled,
+            dialog.IsPublic);
 
             if (!res.Success || res.Chat is null)
             {
@@ -1780,6 +1797,8 @@ public partial class ChatWindow : FluentWindow
                         : "Regular group",
                 IsHistoryLoaded = true,
                 Role = res.Chat.Role,
+                CommentsEnabled = res.Chat.CommentsEnabled,
+                IsPublic = res.Chat.IsPublic,
             };
 
             chats.Insert(0, newGroup);
@@ -1827,7 +1846,9 @@ public partial class ChatWindow : FluentWindow
                 OtherLastReadMessageId = c.OtherLastReadMessageId,
                 PinnedMessageId = c.PinnedMessageId,
                 PinnedMessageSender = c.PinnedMessageSender,
-                PinnedMessagePreview = c.PinnedMessagePreview
+                PinnedMessagePreview = c.PinnedMessagePreview,
+                CommentsEnabled = c.CommentsEnabled,
+                IsPublic = c.IsPublic,
             };
 
             if (c.PinnedMessages is { Count: > 0 })
@@ -2371,6 +2392,9 @@ public class ChatEntry : INotifyPropertyChanged
     public bool IsPinned { get; set; }
     public DateTime? PinnedAtUtc { get; set; }
     public string Role { get; set; } = "Member";
+    public bool CommentsEnabled { get; set; } = true;
+    public bool IsPublic { get; set; } = true;
+    public bool IsPreview { get; set; }
     public int OtherLastReadMessageId { get; set; }
     public int? PinnedMessageId { get; set; }
     public string? PinnedMessageSender { get; set; }
@@ -2609,7 +2633,9 @@ public class ChatMessageItem(
     string? forwardedFromSender = null,
     bool isRead = false,
     IEnumerable<ReactionSummaryDto>? initialReactions = null,
-    string? currentUsername = null) : INotifyPropertyChanged
+    string? currentUsername = null,
+    int commentCount = 0,
+    bool showCommentsButton = false) : INotifyPropertyChanged
 {
     private static readonly HashSet<string> InlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -2956,6 +2982,43 @@ public class ChatMessageItem(
         }
         return list;
     }
+
+    private int _commentCount = commentCount;
+    private bool _showCommentsButton = showCommentsButton;
+
+    public int CommentCount
+    {
+        get => _commentCount;
+        set
+        {
+            if (_commentCount == value)
+                return;
+
+            _commentCount = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CommentCount)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CommentsButtonText)));
+        }
+    }
+
+    public bool ShowCommentsButton
+    {
+        get => _showCommentsButton;
+        set
+        {
+            if (_showCommentsButton == value)
+                return;
+
+            _showCommentsButton = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowCommentsButton)));
+        }
+    }
+
+    public string CommentsButtonText => _commentCount switch
+    {
+        <= 0 => "Leave a comment",
+        1 => "1 comment",
+        _ => $"{_commentCount} comments"
+    };
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }

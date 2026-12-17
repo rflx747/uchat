@@ -1106,6 +1106,89 @@ static async Task HandleClientAsync(
                     continue;
                 }
 
+                if (packet.Type == PacketType.GetCommentsRequest)
+                {
+                    GetCommentsResponseDto res;
+                    if (session.UserId is not int userId)
+                        res = new GetCommentsResponseDto(false, "Not authorized.");
+                    else
+                    {
+                        var req = packet.GetPayload<GetCommentsRequestDto>();
+                        res = req is null
+                            ? new GetCommentsResponseDto(false, "Invalid request payload.")
+                            : await chatService.GetCommentsAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.GetCommentsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.AddCommentRequest)
+                {
+                    if (session.UserId is not int userId)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.AddCommentResponse,
+                            new AddCommentResponseDto(false, "Not authorized.")));
+                        continue;
+                    }
+
+                    var req = packet.GetPayload<AddCommentRequestDto>();
+                    if (req is null)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.AddCommentResponse,
+                            new AddCommentResponseDto(false, "Invalid request payload.")));
+                        continue;
+                    }
+
+                    var res = await chatService.AddCommentAsync(userId, req);
+                    if (!res.Success)
+                    {
+                        await session.SendSafeAsync(Packet.Create(PacketType.AddCommentResponse,
+                            new AddCommentResponseDto(false, res.Error)));
+                        continue;
+                    }
+
+                    var dto = res.Value!.Dto;
+                    await session.SendSafeAsync(Packet.Create(PacketType.AddCommentResponse,
+                        new AddCommentResponseDto(true, null, dto.Comment, dto.CommentCount)));
+
+                    await SendToUsersAsync(sessions, res.Value.MemberIds,
+                        Packet.Create(PacketType.CommentAdded, dto));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.SearchChannelsRequest)
+                {
+                    SearchChannelsResponseDto res;
+                    if (session.UserId is not int userId)
+                        res = new SearchChannelsResponseDto(false, "Not authorized.");
+                    else
+                    {
+                        var req = packet.GetPayload<SearchChannelsRequestDto>() ?? new SearchChannelsRequestDto();
+                        res = await chatService.SearchPublicChannelsAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SearchChannelsResponse, res));
+                    continue;
+                }
+
+                if (packet.Type == PacketType.SubscribeChannelRequest)
+                {
+                    SubscribeChannelResponseDto res;
+                    if (session.UserId is not int userId)
+                        res = new SubscribeChannelResponseDto(false, "Not authorized.");
+                    else
+                    {
+                        var req = packet.GetPayload<SubscribeChannelRequestDto>();
+                        res = req is null
+                            ? new SubscribeChannelResponseDto(false, "Invalid request payload.")
+                            : await chatService.SubscribeChannelAsync(userId, req);
+                    }
+
+                    await session.SendSafeAsync(Packet.Create(PacketType.SubscribeChannelResponse, res));
+                    continue;
+                }
+
                 if (packet.Type == PacketType.SetChatPinRequest)
                 {
                     SetChatPinResponseDto res;

@@ -8,6 +8,8 @@ public partial class CreateGroupWindow : Window
     public string GroupName { get; private set; } = "";
     public bool IsStudyGroup { get; private set; }
     public bool IsChannel { get; private set; }
+    public bool IsPublic { get; private set; } = true;
+    public bool CommentsEnabled { get; private set; } = true;
 
     public CreateGroupWindow()
     {
@@ -39,6 +41,9 @@ public partial class CreateGroupWindow : Window
         };
         CreateButton.Content = isChannel ? "Create channel" : "Create group";
         ErrorText.Text = string.Empty;
+
+        if (ChannelOptionsPanel != null)
+            ChannelOptionsPanel.Visibility = isChannel ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Create_Click(object sender, RoutedEventArgs e)
@@ -54,6 +59,8 @@ public partial class CreateGroupWindow : Window
         GroupName = GroupNameInput.Text.Trim();
         IsStudyGroup = StudyGroup.IsChecked == true;
         IsChannel = ChannelGroup.IsChecked == true;
+        IsPublic = IsChannel && PublicChannelCheck.IsChecked == true;
+        CommentsEnabled = IsChannel && AllowCommentsCheck.IsChecked == true;
 
         DialogResult = true;
     }

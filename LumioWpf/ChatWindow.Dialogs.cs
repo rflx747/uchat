@@ -1049,7 +1049,12 @@ public partial class ChatWindow
                 : Visibility.Collapsed;
 
         if (InfoMembersText != null)
-            InfoMembersText.Text = selectedChat?.Type == "Channel" ? "Subscribers" : "Members";
+            InfoMembersText.Text = selectedChat?.Type switch
+            {
+                "Channel" => "Subscribers",
+                "Study group" => "Students",
+                _ => "Members"
+            };
 
        InfoAvatar.Symbol = selectedChat?.Type switch
         {
@@ -1366,13 +1371,19 @@ public partial class ChatWindow
         if (chat.ChatId is not int chatId)
             return;
 
-        var dialog = CreateChatDialog(
-            "Members", chat.Name, out var panel);
+        var (membersTitle, loadingLabel, addBtnLabel) = chat.Type switch
+        {
+            "Channel" => ("Subscribers", "Loading subscribers...", "Add subscriber"),
+            "Study group" => ("Students", "Loading students...", "Add student"),
+            _ => ("Members", "Loading members...", "Add member")
+        };
+
+        var dialog = CreateChatDialog(membersTitle, chat.Name, out var panel);
         dialog.Height = 420;
         dialog.Width = 480;
         var statusText = new TextBlock
         {
-            Text = "Loading members...",
+            Text = loadingLabel,
             TextAlignment = TextAlignment.Center,
             FontSize = 14,
             Margin = new Thickness(0, 20, 0, 20)
@@ -1395,7 +1406,7 @@ public partial class ChatWindow
             HorizontalAlignment = HorizontalAlignment.Right
         };
 
-        var addBtn = CreateDialogButton("Add member", true);
+        var addBtn = CreateDialogButton(addBtnLabel, true);
         addBtn.Click += (_, _) =>
         {
             dialog.Close();
@@ -1640,8 +1651,15 @@ public partial class ChatWindow
         if (chat.ChatId is not int chatId)
             return;
 
+        var (addTitle, addError) = chat.Type switch
+        {
+            "Channel" => ("Add subscriber", "Failed to add subscriber."),
+            "Study group" => ("Add student", "Failed to add student."),
+            _ => ("Add member", "Failed to add member.")
+        };
+
         var dialog = CreateChatDialog(
-            "Add member",
+            addTitle,
             $"Enter username to add to {chat.Name}.",
             out var panel);
 
@@ -1692,7 +1710,7 @@ public partial class ChatWindow
                 var res = await UchatClientService.Instance.AddGroupMemberAsync(chatId, username);
                 if (!res.Success)
                 {
-                    errorText.Text = res.Error ?? "Failed to add member.";
+                    errorText.Text = res.Error ?? addError;
                     errorText.Visibility = Visibility.Visible;
                     return;
                 }
