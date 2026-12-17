@@ -2304,6 +2304,9 @@ public partial class ChatWindow : FluentWindow
 
     private void InlineImageCard_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!LocalSettings.Current.AutoDownloadMedia)
+            return;
+
         if (sender is FrameworkElement element && element.DataContext is ChatMessageItem message)
             _ = EnsureInlineImageLoadedAsync(message);
     }

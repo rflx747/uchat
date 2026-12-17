@@ -509,4 +509,9 @@ public partial class SettingsView : UserControl
         bitmap.Freeze();
         return bitmap;
     }
+
+    private void OpenDownloads_Click(object sender, RoutedEventArgs e)
+    {
+
+    }
 }

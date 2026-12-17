@@ -78,6 +78,7 @@ public sealed class LocalSettings
     public bool MutePersonal { get; set; } = true;
     public bool KeepCalendar { get; set; } = true;
     public bool KeepTasks { get; set; } = true;
+    public bool AutoDownloadMedia { get; set; } = true;
 
     private static LocalSettings Load(string path)
     {
