@@ -12,10 +12,12 @@ public class AppDbContext : DbContext
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<ChatPinnedMessage> ChatPinnedMessages => Set<ChatPinnedMessage>();
     public DbSet<MessageReaction> MessageReactions => Set<MessageReaction>();
+    public DbSet<MessageComment> MessageComments => Set<MessageComment>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<UserTask> Tasks => Set<UserTask>();
     public DbSet<UserContact> Contacts => Set<UserContact>();
     public DbSet<BlockedUser> BlockedUsers => Set<BlockedUser>();
+    public DbSet<ChatBan> ChatBans => Set<ChatBan>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -133,5 +135,58 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(b => b.BlockedUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Chat>()
+            .Property(c => c.CommentsEnabled)
+            .HasDefaultValue(true);
+
+        modelBuilder.Entity<Chat>()
+            .Property(c => c.IsPublic)
+            .HasDefaultValue(true);
+
+        modelBuilder.Entity<MessageComment>()
+            .HasIndex(c => new { c.MessageId, c.SentAtUtc });
+
+        modelBuilder.Entity<MessageComment>()
+            .HasOne(c => c.Message)
+            .WithMany()
+            .HasForeignKey(c => c.MessageId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageComment>()
+            .HasOne(c => c.Chat)
+            .WithMany()
+            .HasForeignKey(c => c.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageComment>()
+            .HasOne(c => c.Sender)
+            .WithMany()
+            .HasForeignKey(c => c.SenderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>()
+            .HasIndex(m => new { m.ChatId, m.ThreadRootMessageId, m.SentAtUtc });
+
+        modelBuilder.Entity<Message>()
+            .HasOne(m => m.ThreadRootMessage)
+            .WithMany()
+            .HasForeignKey(m => m.ThreadRootMessageId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ChatBan>()
+            .HasKey(b => new { b.ChatId, b.UserId });
+
+        modelBuilder.Entity<ChatBan>()
+            .HasOne(b => b.Chat)
+            .WithMany()
+            .HasForeignKey(b => b.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChatBan>()
+            .HasOne(b => b.User)
+            .WithMany()
+            .HasForeignKey(b => b.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

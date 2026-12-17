@@ -86,6 +86,23 @@
                        Foreground="{DynamicResource BrushC6A4AD}"
                        Margin="24,0,0,12"/>
 
+            <StackPanel x:Name="ChannelOptionsPanel"
+                        Visibility="Collapsed"
+                        Margin="24,0,0,12">
+                <CheckBox x:Name="PublicChannelCheck"
+                          Content="Public channel (visible in search)"
+                          IsChecked="True"
+                          Foreground="{DynamicResource BrushFFF5F6}"
+                          FontSize="14"
+                          Margin="0,0,0,8"/>
+
+                <CheckBox x:Name="AllowCommentsCheck"
+                          Content="Allow comments under posts"
+                          IsChecked="True"
+                          Foreground="{DynamicResource BrushFFF5F6}"
+                          FontSize="14"/>
+            </StackPanel>
+
             <TextBlock x:Name="ErrorText"
                        Foreground="{DynamicResource BrushFF718D}"
                        TextWrapping="Wrap"

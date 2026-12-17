@@ -27,6 +27,7 @@ public sealed partial class UchatClientService : IDisposable
     public event Action<ChatReadUpdatedDto>? ChatReadUpdated;
     public event Action<MessagePinnedDto>? MessagePinned;
     public event Action<MessageReactionsUpdatedDto>? MessageReactionsUpdated;
+    public event Action<CommentAddedDto>? CommentAdded;
     public event Action<GroupRenamedDto>? GroupRenamed;
     public event Action<ChatDeletedDto>? ChatDeleted;
     public event Action<GroupRoleUpdatedDto>? GroupRoleUpdated;
@@ -222,8 +223,8 @@ public sealed partial class UchatClientService : IDisposable
     public Task<bool> CreateChatAsync(string username) =>
         SendAsync(Packet.Create(PacketType.CreateChatRequest, new CreateChatRequestDto(username)));
 
-    public Task<bool> SendMessageAsync(int chatId, string text, int? replyToMessageId = null) =>
-        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text, replyToMessageId)));
+    public Task<bool> SendMessageAsync(int chatId, string text, int? replyToMessageId = null, int? threadRootMessageId = null) =>
+        SendAsync(Packet.Create(PacketType.SendMessageRequest, new SendMessageRequestDto(chatId, text, replyToMessageId, threadRootMessageId)));
 
     private async Task<bool> SendAsync(Packet packet)
     {
@@ -483,6 +484,31 @@ public sealed partial class UchatClientService : IDisposable
                             case PacketType.MessageReactionsUpdated:
                                 if (packet.GetPayload<MessageReactionsUpdatedDto>() is { } reactionsUpdatedDto)
                                     MessageReactionsUpdated?.Invoke(reactionsUpdatedDto);
+                                break;
+
+                            case PacketType.GetCommentsResponse:
+                                if (packet.GetPayload<GetCommentsResponseDto>() is { } getCommentsRes)
+                                    Interlocked.Exchange(ref _getCommentsTcs, null)?.TrySetResult(getCommentsRes);
+                                break;
+
+                            case PacketType.AddCommentResponse:
+                                if (packet.GetPayload<AddCommentResponseDto>() is { } addCommentRes)
+                                    Interlocked.Exchange(ref _addCommentTcs, null)?.TrySetResult(addCommentRes);
+                                break;
+
+                            case PacketType.CommentAdded:
+                                if (packet.GetPayload<CommentAddedDto>() is { } commentAddedDto)
+                                    CommentAdded?.Invoke(commentAddedDto);
+                                break;
+
+                            case PacketType.SearchChannelsResponse:
+                                if (packet.GetPayload<SearchChannelsResponseDto>() is { } searchChannelsRes)
+                                    Interlocked.Exchange(ref _searchChannelsTcs, null)?.TrySetResult(searchChannelsRes);
+                                break;
+
+                            case PacketType.SubscribeChannelResponse:
+                                if (packet.GetPayload<SubscribeChannelResponseDto>() is { } subChannelRes)
+                                    Interlocked.Exchange(ref _subscribeChannelTcs, null)?.TrySetResult(subChannelRes);
                                 break;
 
                             case PacketType.GetContactsResponse:
@@ -885,14 +911,19 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<CreateGroupResponseDto> CreateGroupAsync(string title, bool isStudyGroup, bool isChannel = false)
+    public async Task<CreateGroupResponseDto> CreateGroupAsync(
+        string title,
+        bool isStudyGroup,
+        bool isChannel = false,
+        bool commentsEnabled = true,
+        bool isPublic = true)
     {
         var tcs = new TaskCompletionSource<CreateGroupResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _createGroupTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.CreateGroupRequest,
-            new CreateGroupRequestDto(title, isStudyGroup, isChannel));
+            new CreateGroupRequestDto(title, isStudyGroup, isChannel, commentsEnabled, isPublic));
 
         if (!await SendAsync(packet))
         {
@@ -933,12 +964,12 @@ public sealed partial class UchatClientService : IDisposable
         }
     }
 
-    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null)
+    public async Task<GetMessagesResponseDto> GetMessagesAsync(int chatId, int? afterMessageId = null, int? threadRootMessageId = null)
     {
         var tcs = new TaskCompletionSource<GetMessagesResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _getMessagesTcs, tcs)?.TrySetCanceled();
 
-        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId));
+        var packet = Packet.Create(PacketType.GetMessagesRequest, new GetMessagesRequestDto(chatId, afterMessageId, threadRootMessageId));
 
         if (!await SendAsync(packet))
         {
@@ -1011,14 +1042,15 @@ public sealed partial class UchatClientService : IDisposable
         string fileName,
         string base64Data,
         string? caption,
-        int? replyToMessageId = null)
+        int? replyToMessageId = null,
+        int? threadRootMessageId = null)
     {
         var tcs = new TaskCompletionSource<SendFileResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _sendFileTcs, tcs)?.TrySetCanceled();
 
         var packet = Packet.Create(
             PacketType.SendFileRequest,
-            new SendFileRequestDto(chatId, fileName, base64Data, caption, replyToMessageId));
+            new SendFileRequestDto(chatId, fileName, base64Data, caption, replyToMessageId, threadRootMessageId));
 
         if (!await SendAsync(packet))
         {
@@ -1109,6 +1141,76 @@ public sealed partial class UchatClientService : IDisposable
         {
             return new ToggleReactionResponseDto(false, "Server response timeout.");
         }
+    }
+
+
+    private TaskCompletionSource<GetCommentsResponseDto>? _getCommentsTcs;
+    private TaskCompletionSource<AddCommentResponseDto>? _addCommentTcs;
+    private TaskCompletionSource<SearchChannelsResponseDto>? _searchChannelsTcs;
+    private TaskCompletionSource<SubscribeChannelResponseDto>? _subscribeChannelTcs;
+
+    public async Task<GetCommentsResponseDto> GetCommentsAsync(int chatId, int messageId)
+    {
+        var tcs = new TaskCompletionSource<GetCommentsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _getCommentsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.GetCommentsRequest, new GetCommentsRequestDto(chatId, messageId));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _getCommentsTcs, null);
+            return new GetCommentsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new GetCommentsResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<AddCommentResponseDto> AddCommentAsync(int chatId, int messageId, string text)
+    {
+        var tcs = new TaskCompletionSource<AddCommentResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _addCommentTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.AddCommentRequest, new AddCommentRequestDto(chatId, messageId, text));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _addCommentTcs, null);
+            return new AddCommentResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new AddCommentResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<SearchChannelsResponseDto> SearchChannelsAsync(string? query = null)
+    {
+        var tcs = new TaskCompletionSource<SearchChannelsResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _searchChannelsTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.SearchChannelsRequest, new SearchChannelsRequestDto(query));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _searchChannelsTcs, null);
+            return new SearchChannelsResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new SearchChannelsResponseDto(false, "Server response timeout."); }
+    }
+
+    public async Task<SubscribeChannelResponseDto> SubscribeChannelAsync(int chatId)
+    {
+        var tcs = new TaskCompletionSource<SubscribeChannelResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _subscribeChannelTcs, tcs)?.TrySetCanceled();
+
+        var packet = Packet.Create(PacketType.SubscribeChannelRequest, new SubscribeChannelRequestDto(chatId));
+        if (!await SendAsync(packet))
+        {
+            Interlocked.Exchange(ref _subscribeChannelTcs, null);
+            return new SubscribeChannelResponseDto(false, "Cannot connect to server.");
+        }
+
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch { return new SubscribeChannelResponseDto(false, "Server response timeout."); }
     }
 
     public async Task<DownloadFileResponseDto> DownloadFileAsync(int chatId, int messageId)
