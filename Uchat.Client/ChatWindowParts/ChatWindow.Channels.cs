@@ -91,11 +91,7 @@ public partial class ChatWindow
                 existing.IsPublic = c.IsPublic;
             }
 
-            if (currentChatFilter != "All" && currentChatFilter != "Channels")
-                currentChatFilter = "Channels";
-            ChatSearch.Text = string.Empty;
-            RefreshChats();
-            ChatList.SelectedItem = existing;
+            await SelectAndOpenChannelAsync(existing);
             UpdateChannelInputState();
         }
         finally
@@ -200,16 +196,34 @@ public partial class ChatWindow
         return btn;
     }
 
+    private async Task SelectAndOpenChannelAsync(ChatEntry chat)
+    {
+        if (currentChatFilter != "All" && currentChatFilter != "Channels")
+            currentChatFilter = "Channels";
+        ChatSearch.Text = string.Empty;
+        RefreshChats();
+
+        isRefreshingChats = true;
+        try
+        {
+            ChatList.SelectedItem = chat.IsPinned ? null : chat;
+        }
+        finally
+        {
+            isRefreshingChats = false;
+        }
+
+        await OpenChatAsync(chat);
+        if (chat.IsPinned)
+            RefreshPinnedChats();
+    }
+
     private async Task OpenChannelPreviewAsync(PublicChannelDto channel)
     {
         var existing = chats.FirstOrDefault(x => x.ChatId == channel.ChatId);
         if (existing != null)
         {
-            if (currentChatFilter != "All" && currentChatFilter != "Channels")
-                currentChatFilter = "Channels";
-            ChatSearch.Text = string.Empty;
-            RefreshChats();
-            ChatList.SelectedItem = existing;
+            await SelectAndOpenChannelAsync(existing);
             return;
         }
 
@@ -485,16 +499,12 @@ public partial class ChatWindow
                             existing = chats.FirstOrDefault(x => x.ChatId == channel.ChatId);
                         }
 
+                        dialog.Close();
                         if (existing != null)
                         {
-                            if (currentChatFilter != "All" && currentChatFilter != "Channels")
-                                currentChatFilter = "Channels";
-                            ChatSearch.Text = string.Empty;
-                            RefreshChats();
-                            ChatList.SelectedItem = existing;
+                            await SelectAndOpenChannelAsync(existing);
                         }
 
-                        dialog.Close();
                         return;
                     }
 
@@ -525,12 +535,8 @@ public partial class ChatWindow
                         chats.Insert(0, entry);
                     }
 
-                    if (currentChatFilter != "All" && currentChatFilter != "Channels")
-                        currentChatFilter = "Channels";
-                    ChatSearch.Text = string.Empty;
-                    RefreshChats();
-                    ChatList.SelectedItem = entry;
                     dialog.Close();
+                    await SelectAndOpenChannelAsync(entry);
                 };
 
                 actionsStack.Children.Add(actionBtn);
