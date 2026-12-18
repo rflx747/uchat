@@ -193,8 +193,8 @@ public partial class ChatWindow
                 break;
 
             case "Voice":
-             _ = ShowSharedVoiceDialogAsync(selectedChat);
-             break;
+                _ = ShowSharedVoiceDialogAsync(selectedChat);
+                break;
         }
     }
 
@@ -235,7 +235,7 @@ public partial class ChatWindow
             chat.IsHistoryLoaded = true;
         }
     }
-    
+
     private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapSource> _videoThumbCache = new();
 
     private static bool IsVideoFile(string? fileName)
@@ -650,9 +650,13 @@ public partial class ChatWindow
 
             try
             {
-                byte[] bytes = Convert.FromBase64String(res.Base64Data);
                 targetPath = GetCachedDownloadPath(messageId, res.FileName ?? fileName);
-                await System.IO.File.WriteAllBytesAsync(targetPath, bytes);
+                string base64 = res.Base64Data;
+                await Task.Run(() =>
+                {
+                    byte[] bytes = Convert.FromBase64String(base64);
+                    System.IO.File.WriteAllBytes(targetPath, bytes);
+                });
             }
             catch
             {
@@ -1084,7 +1088,7 @@ public partial class ChatWindow
                 _ => "Members"
             };
 
-       InfoAvatar.Symbol = selectedChat?.Type switch
+        InfoAvatar.Symbol = selectedChat?.Type switch
         {
             "Channel" =>
                 Wpf.Ui.Controls.SymbolRegular.Megaphone24,
@@ -1297,8 +1301,7 @@ public partial class ChatWindow
         return confirmed;
     }
 
-
-   private bool ConfirmMakeAdminDialog(string username, string groupName, string roleLabel)
+    private bool ConfirmMakeAdminDialog(string username, string groupName, string roleLabel)
     {
         var article = string.Equals(roleLabel, "Admin", StringComparison.OrdinalIgnoreCase) ? "an" : "a";
 
@@ -1445,8 +1448,8 @@ public partial class ChatWindow
         closeBtn.IsCancel = true;
 
         addBtn.Visibility = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase)
-        ? Visibility.Visible
-        : Visibility.Collapsed;
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         buttons.Children.Add(addBtn);
         buttons.Children.Add(closeBtn);
         panel.Children.Add(buttons);
@@ -1645,7 +1648,7 @@ public partial class ChatWindow
 
                 membersList.Items.Add(row);
             }
-        };
+        }
 
         void OnRoleUpdated(MemberRoleUpdatedDto dto)
         {
@@ -1763,7 +1766,6 @@ public partial class ChatWindow
 
     private void ShowChatFeatureDialog(string feature, ChatEntry chat)
     {
-
         if (feature == "Create task")
         {
             ShowCreateTaskDialog(chat);
@@ -1775,7 +1777,7 @@ public partial class ChatWindow
             ShowLeaveGroupDialog(chat);
             return;
         }
-        
+
         var dialog = CreateChatDialog(
             feature == "Leave group" ? "Leave group?" : feature,
             feature == "Leave group"
@@ -1993,7 +1995,6 @@ public partial class ChatWindow
         fileRow.Children.Add(fileNameText);
         panel.Children.Add(fileRow);
 
-
         removeFileBtn.Click += (_, _) =>
         {
             selectedMaterialPath = null;
@@ -2146,8 +2147,8 @@ public partial class ChatWindow
                 dialog.Close();
 
                 var toastText = assignToGroup
-                ? $"Task \"{title}\" assigned to {chat.Name}"
-                : $"Task \"{title}\" created for {chat.Name}";
+                    ? $"Task \"{title}\" assigned to {chat.Name}"
+                    : $"Task \"{title}\" created for {chat.Name}";
                 ShowCompactToast(toastText);
             }
             finally
@@ -2168,7 +2169,7 @@ public partial class ChatWindow
     {
         if (chat.ChatId is not int chatId)
             return;
-       
+
         bool isChannel = chat.Type == "Channel";
         var isAdmin = string.Equals(chat.Role, "Admin", StringComparison.OrdinalIgnoreCase);
         var entityWord = isChannel ? "channel" : "group";
@@ -2274,7 +2275,7 @@ public partial class ChatWindow
 
             if (ReferenceEquals(editingMessage, message))
                 CancelEdit();
-            
+
             StopVoiceIfPlayingMessage(message.MessageId);
             chat.Messages.Remove(message);
             RemoveCachedImage(message.MessageId);
@@ -2375,7 +2376,8 @@ public partial class ChatWindow
         return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
     }
 
-   private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
+    private readonly System.Threading.SemaphoreSlim _inlineMediaGate = new(3);
+    private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
 
     private static string GetImageDiskCachePath(int messageId)
     {
@@ -2387,19 +2389,24 @@ public partial class ChatWindow
         return System.IO.Path.Combine(dir, $"{messageId}.cache");
     }
 
-    private static System.Windows.Media.Imaging.BitmapImage DecodeFrozenBitmap(byte[] bytes)
+    private static System.Windows.Media.Imaging.BitmapImage DecodeFrozenBitmap(byte[] bytes, int? decodePixelWidth = null)
     {
         using var ms = new System.IO.MemoryStream(bytes);
         var bitmap = new System.Windows.Media.Imaging.BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        if (decodePixelWidth.HasValue)
+            bitmap.DecodePixelWidth = decodePixelWidth.Value;
         bitmap.StreamSource = ms;
         bitmap.EndInit();
         bitmap.Freeze();
         return bitmap;
     }
 
-    private async Task<System.Windows.Media.Imaging.BitmapImage?> LoadOrDownloadImageAsync(int chatId, int messageId)
+    private async Task<System.Windows.Media.Imaging.BitmapImage?> LoadOrDownloadImageAsync(
+        int chatId,
+        int messageId,
+        int? decodePixelWidth = 800)
     {
         string cachePath = GetImageDiskCachePath(messageId);
         System.Windows.Media.Imaging.BitmapImage? bitmap = null;
@@ -2411,7 +2418,7 @@ public partial class ChatWindow
                 try
                 {
                     byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
-                    return DecodeFrozenBitmap(diskBytes);
+                    return DecodeFrozenBitmap(diskBytes, decodePixelWidth);
                 }
                 catch
                 {
@@ -2437,11 +2444,11 @@ public partial class ChatWindow
                 {
                 }
 
-                return DecodeFrozenBitmap(bytes);
+                return DecodeFrozenBitmap(bytes, decodePixelWidth);
             });
         }
 
-        if (bitmap != null)
+        if (bitmap != null && decodePixelWidth.HasValue)
             CacheImage(messageId, bitmap);
 
         return bitmap;
@@ -2473,14 +2480,20 @@ public partial class ChatWindow
         message.IsImageLoading = true;
         message.InlineImageFailed = false;
 
-        if (!_loadingInlineImageTasks.TryGetValue(message.MessageId, out var loadTask))
-        {
-            loadTask = LoadOrDownloadImageAsync(chatId, message.MessageId);
-            _loadingInlineImageTasks[message.MessageId] = loadTask;
-        }
+        Task<System.Windows.Media.Imaging.BitmapImage?>? loadTask = null;
 
+        await _inlineMediaGate.WaitAsync();
         try
         {
+            if (selectedChat?.ChatId != chatId || message.HasInlineImage)
+                return;
+
+            if (!_loadingInlineImageTasks.TryGetValue(message.MessageId, out loadTask))
+            {
+                loadTask = LoadOrDownloadImageAsync(chatId, message.MessageId);
+                _loadingInlineImageTasks[message.MessageId] = loadTask;
+            }
+
             var bitmap = await loadTask;
             if (bitmap == null)
             {
@@ -2500,8 +2513,9 @@ public partial class ChatWindow
         }
         finally
         {
+            _inlineMediaGate.Release();
             message.IsImageLoading = false;
-            if (_loadingInlineImageTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
+            if (loadTask != null && _loadingInlineImageTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
                 _loadingInlineImageTasks.Remove(message.MessageId);
         }
     }
@@ -2524,14 +2538,20 @@ public partial class ChatWindow
         message.IsImageLoading = true;
         message.InlineImageFailed = false;
 
-        if (!_loadingVideoThumbTasks.TryGetValue(message.MessageId, out var loadTask))
-        {
-            loadTask = LoadOrDownloadVideoThumbnailAsync(chatId, message.MessageId, message.AttachmentName ?? "video.mp4");
-            _loadingVideoThumbTasks[message.MessageId] = loadTask;
-        }
+        Task<System.Windows.Media.Imaging.BitmapSource?>? loadTask = null;
 
+        await _inlineMediaGate.WaitAsync();
         try
         {
+            if (selectedChat?.ChatId != chatId || message.HasInlineImage)
+                return;
+
+            if (!_loadingVideoThumbTasks.TryGetValue(message.MessageId, out loadTask))
+            {
+                loadTask = LoadOrDownloadVideoThumbnailAsync(chatId, message.MessageId, message.AttachmentName ?? "video.mp4");
+                _loadingVideoThumbTasks[message.MessageId] = loadTask;
+            }
+
             var thumb = await loadTask;
             if (thumb == null)
             {
@@ -2551,8 +2571,9 @@ public partial class ChatWindow
         }
         finally
         {
+            _inlineMediaGate.Release();
             message.IsImageLoading = false;
-            if (_loadingVideoThumbTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
+            if (loadTask != null && _loadingVideoThumbTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
                 _loadingVideoThumbTasks.Remove(message.MessageId);
         }
     }
@@ -2580,6 +2601,11 @@ public partial class ChatWindow
         int currentMessageId = messageId;
         string currentFileName = fileName;
 
+        var overlayBaseBg = DialogBrush("Brush26060D", "#26060D");
+        Brush overlayBg = overlayBaseBg is SolidColorBrush scb
+            ? new SolidColorBrush(Color.FromArgb(205, scb.Color.R, scb.Color.G, scb.Color.B))
+            : new SolidColorBrush(Color.FromArgb(205, 0, 0, 0));
+
         var overlay = new Window
         {
             Owner = ownerWindow ?? this,
@@ -2587,13 +2613,14 @@ public partial class ChatWindow
             ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.Manual,
             AllowsTransparency = true,
-            Background = DialogBrush("Brush26060D", "#26060D"),
+            Background = overlayBg,
             ShowInTaskbar = false,
             Left = topLeft.X,
             Top = topLeft.Y,
             Width = host.ActualWidth,
             Height = host.ActualHeight
         };
+
 
         var root = new Grid
         {
@@ -2905,7 +2932,7 @@ public partial class ChatWindow
                 && (c.Type != "Channel"
                     || string.Equals(c.Role, "Admin", StringComparison.OrdinalIgnoreCase)))
             .ToList();
-            
+
         if (targets.Count == 0)
         {
             ShowCompactToast("No chats available to forward to.");
@@ -2996,7 +3023,6 @@ public partial class ChatWindow
 
         ShowCompactToast($"Forwarded to {chosenChat.Name}");
     }
-
 
     private async Task ShowPinnedMessagesDialogAsync(ChatEntry? targetChat = null)
     {
@@ -3128,5 +3154,4 @@ public partial class ChatWindow
         if (dialog.ShowDialog() == true && jumpToMessageId is int targetId && ReferenceEquals(chat, selectedChat))
             await ScrollToMessageAsync(targetId);
     }
-
 }

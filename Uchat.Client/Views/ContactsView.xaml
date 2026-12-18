@@ -99,7 +99,11 @@
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
                                         Margin="10,20">
-                                <Grid Width="88" Height="88" HorizontalAlignment="Center">
+                                <Grid Width="88" Height="88"
+                                    HorizontalAlignment="Center"
+                                    Cursor="Hand"
+                                    ToolTip="View profile"
+                                    MouseLeftButtonUp="SelectedProfile_MouseUp">
                                     <Border CornerRadius="44"
                                             Background="{DynamicResource Brush591426}"
                                             BorderBrush="{DynamicResource BrushA53C57}"
@@ -114,49 +118,60 @@
                                         </Grid>
                                     </Border>
                                     <Ellipse x:Name="SelectedStatusDot"
-                                             Width="18"
-                                             Height="18"
-                                             StrokeThickness="3"
-                                             Stroke="{DynamicResource Brush26060D}"
-                                             Fill="{DynamicResource Brush65303D}"
-                                             HorizontalAlignment="Right"
-                                             VerticalAlignment="Bottom"
-                                             Margin="0,0,2,2"/>
+                                            Width="18"
+                                            Height="18"
+                                            StrokeThickness="3"
+                                            Stroke="{DynamicResource Brush26060D}"
+                                            Fill="{DynamicResource Brush65303D}"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Margin="0,0,2,2"/>
                                 </Grid>
 
                                 <TextBlock x:Name="SelectedUsernameText"
-                                           FontSize="22"
-                                           FontWeight="SemiBold"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,18,0,6"/>
+                                        FontSize="22"
+                                        FontWeight="SemiBold"
+                                        HorizontalAlignment="Center"
+                                        Cursor="Hand"
+                                        ToolTip="View profile"
+                                        MouseLeftButtonUp="SelectedProfile_MouseUp"
+                                        Margin="0,18,0,6"/>
 
                                 <TextBlock x:Name="SelectedStatusText"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,0,0,6"/>
+                                        FontSize="14"
+                                        FontWeight="Medium"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,0,0,6"/>
 
                                 <TextBlock x:Name="SelectedAddedText"
-                                           Style="{StaticResource MutedText}"
-                                           FontSize="12"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,0,0,24"/>
+                                        Style="{StaticResource MutedText}"
+                                        FontSize="12"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,0,0,24"/>
 
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <WrapPanel HorizontalAlignment="Center">
                                     <Button x:Name="SelectedMessageButton"
                                             Content="Message"
                                             Style="{StaticResource PrimaryButton}"
-                                            MinWidth="105"
+                                            MinWidth="90"
                                             Height="38"
-                                            Margin="0,0,8,0"
+                                            Margin="4"
                                             Click="SelectedMessage_Click"/>
+                                    <Button x:Name="SelectedProfileButton"
+                                            Content="Profile"
+                                            Style="{StaticResource PageButton}"
+                                            MinWidth="90"
+                                            Height="38"
+                                            Margin="4"
+                                            Click="SelectedProfile_Click"/>
                                     <Button x:Name="SelectedRemoveButton"
                                             Content="Remove"
                                             Style="{StaticResource PageButton}"
-                                            MinWidth="105"
+                                            MinWidth="90"
                                             Height="38"
+                                            Margin="4"
                                             Click="SelectedRemove_Click"/>
-                                </StackPanel>
+                                </WrapPanel>
                             </StackPanel>
                         </Grid>
                     </Border>
