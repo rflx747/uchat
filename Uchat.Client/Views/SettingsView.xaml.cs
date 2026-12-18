@@ -63,7 +63,6 @@ public partial class SettingsView : UserControl
         {
             preferences.Messages = MessageNotifications.IsChecked == true;
             preferences.Groups = GroupNotifications.IsChecked == true;
-            preferences.Sounds = NotificationSounds.IsChecked == true;
             preferences.Events = EventReminders.IsChecked == true;
             preferences.Tasks = TaskReminders.IsChecked == true;
             preferences.Preview = MessagePreview.IsChecked == true;
@@ -82,7 +81,6 @@ public partial class SettingsView : UserControl
         {
             MessageNotifications,
             GroupNotifications,
-            NotificationSounds,
             EventReminders,
             TaskReminders,
             MessagePreview,
@@ -92,6 +90,9 @@ public partial class SettingsView : UserControl
             KeepTasks,
             AutoDownloadMediaSwitch
         };
+
+        NotificationSounds.Checked += NotificationSound_Changed;
+        NotificationSounds.Unchecked += NotificationSound_Changed;
 
         foreach (var control in controls)
         {
@@ -107,6 +108,25 @@ public partial class SettingsView : UserControl
             if (Window.GetWindow(this) is Window parentWindow)
                 parentWindow.Activated -= ParentWindow_Activated;
         };
+    }
+
+    internal void RefreshNotificationSound()
+    {
+        NotificationSounds.IsChecked = preferences.Sounds;
+    }
+
+    private void NotificationSound_Changed(object sender, RoutedEventArgs e)
+    {
+        bool enabled = NotificationSounds.IsChecked == true;
+
+        if (preferences.Sounds == enabled)
+            return;
+
+        preferences.Sounds = enabled;
+        preferences.Save();
+
+        if (Window.GetWindow(this) is ChatWindow window)
+            window.RefreshNotificationSoundIndicator();
     }
 
     private void LightTheme_Click(object sender, RoutedEventArgs e)

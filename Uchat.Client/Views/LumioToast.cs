@@ -34,13 +34,11 @@ public static class LumioToast
 
     public static void Show(Window? owner, string title, string message)
     {
-        bool attachToOwner = owner is { IsLoaded: true, IsVisible: true, WindowState: not WindowState.Minimized };
         if (owner != null)
             AttachOwner(owner);
 
         var existing = open.FirstOrDefault(t =>
-            string.Equals(t.BaseTitle, title, StringComparison.OrdinalIgnoreCase) &&
-            (t.Window.Owner != null) == attachToOwner);
+            string.Equals(t.BaseTitle, title, StringComparison.OrdinalIgnoreCase));
 
         if (existing != null)
         {
@@ -64,8 +62,8 @@ public static class LumioToast
 
         var toast = new Window
         {
-            Owner = attachToOwner ? owner : null,
-            Topmost = !attachToOwner,
+            Owner = null,
+            Topmost = true,
             Style = null,
             MinWidth = 240,
             MaxWidth = 420,
@@ -163,6 +161,15 @@ public static class LumioToast
             timer.Start();
         };
 
+        border.Measure(new Size(420, double.PositiveInfinity));
+        var area = SystemParameters.WorkArea;
+
+        toast.Left = area.Right -
+            Math.Clamp(border.DesiredSize.Width, 240, 420) - 16;
+
+        toast.Top = area.Bottom -
+            border.DesiredSize.Height - 16;
+
         toast.Show();
     }
 
@@ -225,7 +232,7 @@ public static class LumioToast
             if (!toast.IsLoaded || toast.ActualWidth <= 0 || toast.ActualHeight <= 0)
                 continue;
 
-            bool isOwned = toast.Owner != null;
+            bool isOwned = ownerVisible;
             if (isOwned && !ownerVisible)
             {
                 toast.Hide();

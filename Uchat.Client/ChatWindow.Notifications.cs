@@ -11,6 +11,31 @@ public partial class ChatWindow
     private readonly Dictionary<TabItem, object?> notificationEmptyStates = new();
     private readonly Dictionary<TabItem, NotificationKind?> notificationTabs = new();
 
+    internal void RefreshNotificationSoundIndicator()
+    {
+        bool enabled = LocalSettings.Current.Sounds;
+
+        NotificationSoundIcon.Symbol = enabled
+            ? Wpf.Ui.Controls.SymbolRegular.Alert24
+            : Wpf.Ui.Controls.SymbolRegular.AlertOff24;
+
+        NotificationSoundButton.ToolTip = enabled
+            ? "Mute notification sounds"
+            : "Unmute notification sounds";
+    }
+
+    private void NotificationSound_Click(object sender, RoutedEventArgs e)
+    {
+        var preferences = LocalSettings.Current;
+        preferences.Sounds = !preferences.Sounds;
+        preferences.Save();
+
+        RefreshNotificationSoundIndicator();
+
+        if (SectionHost.Content is Views.SettingsView settings)
+            settings.RefreshNotificationSound();
+    }
+
     private void InitializeNotificationCenter()
     {
         if (NotificationCenter.Child is not Border border || border.Child is not StackPanel stack)
