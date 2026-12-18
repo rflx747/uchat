@@ -9,7 +9,8 @@
         MinHeight="680"
         WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI"
-        Foreground="{DynamicResource BrushFFF5F6}">
+        Foreground="{DynamicResource BrushFFF5F6}"
+        Icon="pack://application:,,,/Assets/lumio.ico">
 
     <ui:FluentWindow.Resources>
 

@@ -7,7 +7,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <AssemblyName>uchat</AssemblyName>
+    <ApplicationIcon>Assets\lumio.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\lumio.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Remove="Sounds\notificationsound.wav" />

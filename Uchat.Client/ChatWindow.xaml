@@ -12,7 +12,8 @@
     WindowStartupLocation="CenterScreen"
     FontFamily="Segoe UI"
     Foreground="{DynamicResource BrushFFF5F6}"
-    Background="{DynamicResource Brush180307}">
+    Background="{DynamicResource Brush180307}"
+    Icon="pack://application:,,,/Assets/lumio.ico">
 
     <ui:FluentWindow.Resources>
         <Style x:Key="NavigationButtonStyle" TargetType="ui:Button">
