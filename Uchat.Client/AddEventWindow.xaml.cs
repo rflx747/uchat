@@ -12,19 +12,18 @@ public partial class AddEventWindow : Window
 {
     private readonly int? preselectedChatId;
 
-    public DateTime EventDate { get; }
+    private readonly DatePicker eventDateInput;
 
-    // Созданное событие (заполняется после успешного создания)
+    public DateTime EventDate => eventDateInput.SelectedDate?.Date ?? DateTime.Today;
+
     public EventDto? CreatedEvent { get; private set; }
 
-    // chatId - id группы, которую выбрать в календаре сразу (null - личный календарь)
-    // startTime - время начала по умолчанию (по умолчанию 09:00)
     public AddEventWindow(DateTime selectedDate, int? chatId = null, TimeSpan? startTime = null)
     {
         InitializeComponent();
 
-        EventDate = selectedDate.Date;
         preselectedChatId = chatId;
+        eventDateInput = EnsureDateInput(selectedDate.Date);
 
         for (int hour = 0; hour < 24; hour++)
         {
@@ -52,10 +51,46 @@ public partial class AddEventWindow : Window
         };
     }
 
+    private DatePicker EnsureDateInput(DateTime initial)
+    {
+        if (FindName("EventDateInput") is DatePicker existing)
+        {
+            existing.SelectedDate ??= initial;
+            return existing;
+        }
+
+        var picker = new DatePicker
+        {
+            SelectedDate = initial,
+            Height = 40,
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 16),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Language = System.Windows.Markup.XmlLanguage.GetLanguage("en-GB")
+        };
+        picker.SetResourceReference(Control.BackgroundProperty, "Brush26060D");
+        picker.SetResourceReference(Control.ForegroundProperty, "BrushFFF5F6");
+        picker.SetResourceReference(Control.BorderBrushProperty, "Brush65303D");
+
+        var label = new TextBlock { Text = "Date" };
+        if (TryFindResource("FieldLabelStyle") is Style labelStyle)
+            label.Style = labelStyle;
+
+        if (StartTimeInput.Parent is StackPanel startPanel &&
+            startPanel.Parent is Grid timeGrid &&
+            timeGrid.Parent is StackPanel form)
+        {
+            int index = form.Children.IndexOf(timeGrid);
+            form.Children.Insert(index, picker);
+            form.Children.Insert(index, label);
+        }
+
+        return picker;
+    }
+
     private static string FormatTime(TimeSpan time) =>
         $"{(int)time.TotalHours:00}:{time.Minutes:00}";
 
-    // Групповой календарь можно выбрать из своих групп
     private async Task LoadGroupsAsync()
     {
         var res = await UchatClientService.Instance.GetMyGroupsAsync();
@@ -69,7 +104,6 @@ public partial class AddEventWindow : Window
 
             if (group.ChatId == preselectedChatId)
             {
-                // Открыто из группового чата - сразу выбираем календарь этой группы
                 CalendarTypeInput.SelectedIndex = 1;
                 EventGroupInput.SelectedItem = item;
             }
@@ -99,6 +133,12 @@ public partial class AddEventWindow : Window
             return;
         }
 
+        if (eventDateInput.SelectedDate is null)
+        {
+            ShowError("Select a date.");
+            return;
+        }
+
         if (!TryParseTime(StartTimeInput.Text, out var startTime) ||
             !TryParseTime(EndTimeInput.Text, out var endTime))
         {
@@ -115,7 +155,6 @@ public partial class AddEventWindow : Window
             return;
         }
 
-        // Personal calendar (индекс 0) -> ChatId = null, Group calendar (индекс 1) -> выбранная группа
         int? chatId = null;
         if (CalendarTypeInput.SelectedIndex == 1)
         {
