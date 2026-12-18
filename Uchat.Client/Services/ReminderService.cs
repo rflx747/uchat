@@ -203,14 +203,21 @@ public sealed class ReminderService : IDisposable
 
     private void Show(List<(string Title, string Text)> messages)
     {
+        bool shouldNotify = !IsDoNotDisturb;
+        bool soundPlayed = false;
+
         foreach (var (title, text) in messages)
         {
             NotificationLog.Add(NotificationKind.Study, $"{title}: {text}");
 
-            if (!IsDoNotDisturb)
-                ShowToast(ownerProvider(), title, text);
+            if (shouldNotify)
+            {
+                ShowToast(ownerProvider(), title, text, playSound: !soundPlayed);
+                soundPlayed = true;
+            }
         }
     }
+
 
     public static void ShowNotice(Window? owner, string title, string text, NotificationKind kind)
     {
@@ -292,25 +299,12 @@ public sealed class ReminderService : IDisposable
         ShowToast(owner, "Reminders", string.Join(Environment.NewLine, lines));
     }
 
-    private static void ShowToast(Window? owner, string title, string text)
+    private static void ShowToast(Window? owner, string title, string text, bool playSound = true)
     {
-        if (LocalSettings.Current.Sounds)
+        if (playSound && LocalSettings.Current.Sounds)
             NotificationSoundService.Play();
 
-        if (owner is { IsLoaded: true, WindowState: not WindowState.Minimized })
-        {
-            LumioToast.Show(owner, title, text);
-            return;
-        }
-
-        var window = new NotificationWindow($"{title}{Environment.NewLine}{text}")
-        {
-            Topmost = true,
-            ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen
-        };
-
-        window.Show();
+        LumioToast.Show(owner, title, text);
     }
 
     private static DateTime ToUtc(DateTime local) =>

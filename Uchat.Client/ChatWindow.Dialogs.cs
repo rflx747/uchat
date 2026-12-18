@@ -24,25 +24,47 @@ public partial class ChatWindow
             Control.BorderBrushProperty, "Brush65303D");
     }
 
-    private Button CreateDialogButton(string title, bool primary)
+    private static readonly SolidColorBrush DangerBg = CreateFrozenBrush(176, 24, 58);
+    private static readonly SolidColorBrush DangerBorder = CreateFrozenBrush(210, 45, 82);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
     {
-        var button = new Button
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private System.Windows.Controls.Button CreateDialogButton(string title, bool primary = false, bool danger = false)
+    {
+        var button = new System.Windows.Controls.Button
         {
             Content = title,
-            MinWidth = 110,
-            Height = 38,
+            MinWidth = 100,
+            Height = 36,
             Margin = new Thickness(8, 0, 0, 0),
             Padding = new Thickness(12, 0, 12, 0),
-            FontSize = 14
+            FontSize = 14,
+            Cursor = System.Windows.Input.Cursors.Hand
         };
 
         ApplyChatTheme(button);
+        button.Style = (Style)FindResource("TaskActionButtonStyle");
 
-        if (primary)
+        if (danger)
         {
-            button.SetResourceReference(
-                Control.BackgroundProperty, "Brush900D30");
+            button.Background = DangerBg;
             button.Foreground = Brushes.White;
+        }
+        else if (primary)
+        {
+            button.SetResourceReference(Control.BackgroundProperty, "Brush900D30");
+            button.Foreground = Brushes.White;
+        }
+        else
+        {
+            button.SetResourceReference(Control.BackgroundProperty, "Brush591426");
+            button.SetResourceReference(Control.BorderBrushProperty, "Brush65303D");
+            button.BorderThickness = new Thickness(1);
         }
 
         return button;
@@ -126,10 +148,14 @@ public partial class ChatWindow
         {
             Owner = this,
             Title = title,
+            Style = null,
             Width = 430,
-            Height = 320,
-            WindowStartupLocation =
-                WindowStartupLocation.CenterOwner,
+            MinWidth = 0,
+            MinHeight = 0,
+            Height = double.NaN,
+            MaxHeight = SystemParameters.WorkArea.Height - 60,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             AllowsTransparency = true,
@@ -1188,7 +1214,7 @@ public partial class ChatWindow
 
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
-        var delete = CreateDialogButton("Delete", true);
+        var delete = CreateDialogButton("Delete", danger: true);
         delete.Click += async (_, _) =>
         {
             if (chat.ChatId is not int chatId)
@@ -1256,7 +1282,7 @@ public partial class ChatWindow
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
 
-        var remove = CreateDialogButton("Remove", true);
+        var remove = CreateDialogButton("Remove", danger: true);
         remove.Click += (_, _) =>
         {
             confirmed = true;
@@ -1555,9 +1581,10 @@ public partial class ChatWindow
                         FontSize = 12,
                         Padding = new Thickness(8, 5, 8, 5),
                         Margin = new Thickness(6, 0, 0, 0),
-                        Background = DialogBrush("Brush501F2B", "#501F2B"),
-                        Foreground = DialogBrush("BrushFF7171", "#FF7171"),
-                        BorderThickness = new Thickness(0),
+                        Background = DangerBg,
+                        Foreground = Brushes.White,
+                        BorderBrush = DangerBorder,
+                        BorderThickness = new Thickness(1),
                         Cursor = System.Windows.Input.Cursors.Hand,
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -2170,7 +2197,7 @@ public partial class ChatWindow
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
 
-        var leave = CreateDialogButton("Leave", true);
+        var leave = CreateDialogButton("Leave", danger: true);
         leave.Click += async (_, _) =>
         {
             errorText.Visibility = Visibility.Collapsed;
@@ -2233,7 +2260,7 @@ public partial class ChatWindow
         var cancel = CreateDialogButton("Cancel", false);
         cancel.IsCancel = true;
 
-        var delete = CreateDialogButton("Delete", true);
+        var delete = CreateDialogButton("Delete", danger: true);
         delete.Click += async (_, _) =>
         {
             delete.IsEnabled = false;
@@ -2260,6 +2287,49 @@ public partial class ChatWindow
 
         dialog.ShowDialog();
     }
+
+    private bool ConfirmBlockUserDialog(string username)
+    {
+        var dialog = CreateChatDialog(
+            "Block user?",
+            $"Are you sure you want to block {username}?",
+            out var panel);
+
+        var warning = new TextBlock
+        {
+            Text = "You won't see their private chat and their messages in groups will be hidden.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 20)
+        };
+        warning.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
+        panel.Children.Add(warning);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        bool confirmed = false;
+
+        var cancel = CreateDialogButton("Cancel");
+        cancel.IsCancel = true;
+
+        var block = CreateDialogButton("Block", danger: true);
+        block.Click += (_, _) =>
+        {
+            confirmed = true;
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(block);
+        panel.Children.Add(buttons);
+
+        dialog.ShowDialog();
+        return confirmed;
+    }
+
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"
@@ -2767,6 +2837,26 @@ public partial class ChatWindow
 
     private void ShowCompactToast(string message)
     {
+        var textBlock = new TextBlock
+        {
+            Text = message,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        textBlock.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+        var border = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(16, 8, 16, 8),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = textBlock
+        };
+        border.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+        border.SetResourceReference(Border.BorderBrushProperty, "BrushF04B70");
+
         var toast = new Window
         {
             Owner = this,
@@ -2785,23 +2875,7 @@ public partial class ChatWindow
             ShowActivated = false,
             IsHitTestVisible = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
-            Content = new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(44, 14, 24)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(204, 48, 88)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(16, 8, 16, 8),
-                VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock
-                {
-                    Text = message,
-                    Foreground = Brushes.White,
-                    FontSize = 13,
-                    FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                }
-            }
+            Content = border
         };
 
         toast.Loaded += async (_, _) =>

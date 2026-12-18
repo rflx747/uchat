@@ -2544,26 +2544,32 @@ public partial class ChatWindow : FluentWindow
             if (chats.Any(existing => existing.ChatId == c.Id))
                 continue;
 
-            chats.Add(new ChatEntry
+            var entry = new ChatEntry
             {
                 Id = c.Id,
                 ChatId = c.Id,
                 Name = c.Title,
                 Type = !c.IsGroup
                     ? "Private"
+                    : c.IsChannel ? "Channel"
                     : c.IsStudyGroup ? "Study group" : "Regular group",
                 IsPinned = c.IsPinned,
                 PinnedAtUtc = c.PinnedAtUtc,
                 IsMuted = c.IsMuted,
                 Role = c.Role,
+                LastMessageAtLocal = c.LastMessageAtUtc?.ToLocalTime(),
                 OtherUserId = c.OtherUserId,
+                Status = c.Status,
                 IsOnline = c.IsOnline,
                 UnreadCount = c.UnreadCount,
                 OtherLastReadMessageId = c.OtherLastReadMessageId,
                 PinnedMessageId = c.PinnedMessageId,
                 PinnedMessageSender = c.PinnedMessageSender,
                 PinnedMessagePreview = c.PinnedMessagePreview
-            });
+            };
+
+            chats.Add(entry);
+            _ = LoadChatAvatarAsync(entry, c.AvatarVersion);
         }
 
         RefreshChats();
@@ -2591,6 +2597,9 @@ public partial class ChatWindow : FluentWindow
         }
         else
         {
+            if (!ConfirmBlockUserDialog(chat.Name))
+                return;
+
             await client.BlockUserAsync(chat.OtherUserId ?? 0, chat.Name);
         }
     }
@@ -2611,6 +2620,9 @@ public partial class ChatWindow : FluentWindow
         }
         else
         {
+            if (!ConfirmBlockUserDialog(message.Sender))
+                return;
+
             await client.BlockUserAsync(username: message.Sender);
         }
     }

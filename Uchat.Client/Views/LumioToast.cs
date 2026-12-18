@@ -34,13 +34,13 @@ public static class LumioToast
 
     public static void Show(Window? owner, string title, string message)
     {
-        if (owner == null)
-            return;
-
-        AttachOwner(owner);
+        bool attachToOwner = owner is { IsLoaded: true, IsVisible: true, WindowState: not WindowState.Minimized };
+        if (owner != null)
+            AttachOwner(owner);
 
         var existing = open.FirstOrDefault(t =>
-            string.Equals(t.BaseTitle, title, StringComparison.OrdinalIgnoreCase));
+            string.Equals(t.BaseTitle, title, StringComparison.OrdinalIgnoreCase) &&
+            (t.Window.Owner != null) == attachToOwner);
 
         if (existing != null)
         {
@@ -64,7 +64,8 @@ public static class LumioToast
 
         var toast = new Window
         {
-            Owner = owner,
+            Owner = attachToOwner ? owner : null,
+            Topmost = !attachToOwner,
             Style = null,
             MinWidth = 240,
             MaxWidth = 420,
@@ -187,26 +188,16 @@ public static class LumioToast
 
     private static void RepositionAll()
     {
-        if (trackedOwner == null || open.Count == 0)
+        if (open.Count == 0)
             return;
-
-        if (trackedOwner.WindowState == WindowState.Minimized)
-        {
-            foreach (var entry in open)
-                entry.Window.Hide();
-            return;
-        }
 
         var workArea = SystemParameters.WorkArea;
-        double rightEdge;
-        double bottomEdge;
+        bool ownerVisible = trackedOwner is { IsLoaded: true, IsVisible: true, WindowState: not WindowState.Minimized };
 
-        if (trackedOwner.WindowState == WindowState.Maximized)
-        {
-            rightEdge = workArea.Right;
-            bottomEdge = workArea.Bottom;
-        }
-        else
+        double ownerRight = workArea.Right;
+        double ownerBottom = workArea.Bottom;
+
+        if (ownerVisible && trackedOwner!.WindowState != WindowState.Maximized)
         {
             var source = PresentationSource.FromVisual(trackedOwner);
             var corner = new Point(trackedOwner.ActualWidth, trackedOwner.ActualHeight);
@@ -221,8 +212,8 @@ public static class LumioToast
                 corner = new Point(trackedOwner.Left + trackedOwner.ActualWidth, trackedOwner.Top + trackedOwner.ActualHeight);
             }
 
-            rightEdge = corner.X;
-            bottomEdge = corner.Y;
+            ownerRight = corner.X;
+            ownerBottom = corner.Y;
         }
 
         const double margin = 16;
@@ -234,8 +225,18 @@ public static class LumioToast
             if (!toast.IsLoaded || toast.ActualWidth <= 0 || toast.ActualHeight <= 0)
                 continue;
 
+            bool isOwned = toast.Owner != null;
+            if (isOwned && !ownerVisible)
+            {
+                toast.Hide();
+                continue;
+            }
+
             if (!toast.IsVisible)
                 toast.Show();
+
+            double rightEdge = isOwned ? ownerRight : workArea.Right;
+            double bottomEdge = isOwned ? ownerBottom : workArea.Bottom;
 
             toast.Left = rightEdge - toast.ActualWidth - margin;
             toast.Top = Math.Max(workArea.Top + margin, bottomEdge - toast.ActualHeight - margin - lift);

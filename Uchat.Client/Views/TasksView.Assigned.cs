@@ -144,11 +144,9 @@ public partial class TasksView
         };
 
         var editBtn = ActionButton("Edit");
-        editBtn.Margin = new Thickness(0, 0, 8, 0);
         editBtn.Click += (_, _) => OpenEditAssignedTaskDialog(group);
 
-        var deleteBtn = ActionButton("Delete");
-        deleteBtn.Margin = new Thickness(0, 0, 8, 0);
+        var deleteBtn = ActionButton("Delete", danger: true);
         deleteBtn.Click += (_, _) => ConfirmAndDeleteAssignedTask(group);
 
         var review = ActionButton("Review", true);
@@ -175,8 +173,8 @@ public partial class TasksView
             Child = panel
         };
 
-        card.SetResourceReference(Border.BackgroundProperty, "Brush3B101B");
-        card.SetResourceReference(Border.BorderBrushProperty, "Brush4E182B");
+        card.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+        card.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
 
         return card;
     }
@@ -210,7 +208,7 @@ public partial class TasksView
         cancelBtn.Margin = new Thickness(0, 0, 8, 0);
         cancelBtn.Click += (_, _) => dialog.Close();
 
-        var confirmBtn = ActionButton("Delete", true);
+        var confirmBtn = ActionButton("Delete", danger: true);
         confirmBtn.Click += async (_, _) =>
         {
             error.Text = "";
@@ -264,8 +262,8 @@ public partial class TasksView
                 tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             }
 
-            tb.SetResourceReference(Control.BackgroundProperty, "Brush3B101B");
-            tb.SetResourceReference(Control.BorderBrushProperty, "Brush4E182B");
+            tb.SetResourceReference(Control.BackgroundProperty, "Brush381019");
+            tb.SetResourceReference(Control.BorderBrushProperty, "Brush65303D");
             tb.SetResourceReference(Control.ForegroundProperty, "BrushFFF5F6");
             return tb;
         }
@@ -732,8 +730,8 @@ public partial class TasksView
                     Child = itemPanel
                 };
 
-                subCard.SetResourceReference(Border.BackgroundProperty, "Brush3B101B");
-                subCard.SetResourceReference(Border.BorderBrushProperty, "Brush4E182B");
+                subCard.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+                subCard.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
 
                 submissionsPanel.Children.Add(subCard);
             }
