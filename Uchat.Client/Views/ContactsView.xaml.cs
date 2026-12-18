@@ -261,6 +261,14 @@ public partial class ContactsView : UserControl
         avatarHost.Children.Add(avatarCircle);
         avatarHost.Children.Add(statusDot);
         Grid.SetColumn(avatarHost, 0);
+        avatarHost.Cursor = Cursors.Hand;
+        avatarHost.ToolTip = "View profile";
+        avatarHost.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            OpenUserProfile(contact.UserId);
+        };
+
 
         var infoStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
 
@@ -365,6 +373,27 @@ public partial class ContactsView : UserControl
 
         if (Window.GetWindow(this) is ChatWindow chatWindow)
             await chatWindow.StartChatWithUserAsync(selectedContact.Username);
+    }
+
+    private void OpenUserProfile(int userId)
+    {
+        var profileWindow = new UserProfileWindow(userId)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        profileWindow.ShowDialog();
+    }
+
+    private void SelectedProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (selectedContact != null)
+            OpenUserProfile(selectedContact.UserId);
+    }
+
+    private void SelectedProfile_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (selectedContact != null)
+            OpenUserProfile(selectedContact.UserId);
     }
 
     private async void SelectedRemove_Click(object sender, RoutedEventArgs e)

@@ -1102,54 +1102,72 @@ public partial class ChatWindow : FluentWindow
         if (!res.Success || res.Messages is null)
             return;
 
-        if (!chat.IsHistoryLoaded)
-            chat.Messages.Clear();
+        bool initialLoad = !chat.IsHistoryLoaded;
+        bool isSelected = ReferenceEquals(chat, selectedChat);
 
-        var me = UchatClientService.Instance.CurrentUsername;
-        bool addedAny = false;
+        if (initialLoad && isSelected)
+            MessagesList.ItemsSource = null;
 
-        foreach (var m in res.Messages)
+        try
         {
-            if (chat.Messages.Any(x => x.MessageId == m.MessageId))
-                continue;
+            if (initialLoad)
+                chat.Messages.Clear();
 
-            bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
-            var item = new ChatMessageItem(
-                m.MessageId,
-                m.Sender,
-                m.Text,
-                m.SentAt.ToLocalTime(),
-                isMine,
-                m.EditedAtUtc?.ToLocalTime(),
-                m.AttachmentName,
-                m.AttachmentSize,
-                m.IsMedia,
-                m.ReplyToMessageId,
-                m.ReplyToSender,
-                m.ReplyToText,
-                m.ForwardedFromSender,
-                isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
-                m.Reactions,
-                me,
-                commentCount: m.CommentCount,
-                showCommentsButton: chat.Type == "Channel" && chat.CommentsEnabled);
-            item.IsBlockedAuthor = !isMine && UchatClientService.Instance.IsUserBlocked(m.Sender);
-            chat.Messages.Add(item);
-            addedAny = true;
+            var existingIds = chat.Messages.Select(x => x.MessageId).ToHashSet();
+            var me = UchatClientService.Instance.CurrentUsername;
+            bool addedAny = false;
+
+            foreach (var m in res.Messages)
+            {
+                if (!existingIds.Add(m.MessageId))
+                    continue;
+
+                bool isMine = string.Equals(m.Sender, me, StringComparison.OrdinalIgnoreCase);
+                var item = new ChatMessageItem(
+                    m.MessageId,
+                    m.Sender,
+                    m.Text,
+                    m.SentAt.ToLocalTime(),
+                    isMine,
+                    m.EditedAtUtc?.ToLocalTime(),
+                    m.AttachmentName,
+                    m.AttachmentSize,
+                    m.IsMedia,
+                    m.ReplyToMessageId,
+                    m.ReplyToSender,
+                    m.ReplyToText,
+                    m.ForwardedFromSender,
+                    isMine && m.MessageId > 0 && m.MessageId <= chat.OtherLastReadMessageId,
+                    m.Reactions,
+                    me,
+                    commentCount: m.CommentCount,
+                    showCommentsButton: chat.Type == "Channel" && chat.CommentsEnabled);
+                item.IsBlockedAuthor = !isMine && UchatClientService.Instance.IsUserBlocked(m.Sender);
+                chat.Messages.Add(item);
+                addedAny = true;
+            }
+
+            chat.IsHistoryLoaded = true;
+            RefreshDateSeparators(chat);
+
+            if (isSelected)
+            {
+                int unreadCount = ConsumeEffectiveUnreadCount(chat);
+                if (unreadCount > 0)
+                    MarkFirstUnreadMessage(chat, unreadCount);
+            }
+
+            if (initialLoad && isSelected)
+                MessagesList.ItemsSource = chat.Messages;
+
+            if (addedAny && isSelected)
+                ScrollToUnreadOrEnd(chat);
         }
-        chat.IsHistoryLoaded = true;
-
-        RefreshDateSeparators(chat);
-
-        if (ReferenceEquals(chat, selectedChat))
+        finally
         {
-            int unreadCount = ConsumeEffectiveUnreadCount(chat);
-            if (unreadCount > 0)
-                MarkFirstUnreadMessage(chat, unreadCount);
+            if (initialLoad && isSelected && MessagesList.ItemsSource == null)
+                MessagesList.ItemsSource = chat.Messages;
         }
-
-        if (addedAny && ReferenceEquals(chat, selectedChat))
-            ScrollToUnreadOrEnd(chat);
     }
 
     private void UpdateConversationHeaderStatus()
@@ -1580,6 +1598,12 @@ public partial class ChatWindow : FluentWindow
                     ? "Unblock user"
                     : "Block user";
             }
+            else if (tag == "Copy")
+            {
+                item.Visibility = !string.IsNullOrWhiteSpace(message.Text)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
         }
     }
 
@@ -1609,6 +1633,16 @@ public partial class ChatWindow : FluentWindow
         ReplyBannerPreview.Text = BuildClientMessagePreview(message.Text, message.AttachmentName, message.IsMedia);
         ReplyMessageBanner.Visibility = Visibility.Visible;
         MessageInput.Focus();
+    }
+
+    private void CopyMessageText_Click(object sender, RoutedEventArgs e)
+    {
+        var message = GetMenuMessage(sender);
+        if (message == null || string.IsNullOrWhiteSpace(message.Text))
+            return;
+
+        Clipboard.SetText(message.Text);
+        ShowCompactToast("Copied to clipboard");
     }
 
     private void CancelReply()
@@ -2385,7 +2419,16 @@ public partial class ChatWindow : FluentWindow
     private void InlineImageCard_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is ChatMessageItem message)
+        {
+            if (!LocalSettings.Current.AutoDownloadMedia && !message.HasInlineImage)
+            {
+                message.InlineImageFailed = true;
+                message.IsImageLoading = false;
+                return;
+            }
+
             _ = EnsureInlineImageLoadedAsync(message);
+        }
     }
 
     private async Task OpenAttachmentAsync(int chatId, int messageId, string fileName)

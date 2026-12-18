@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Diagnostics;
 using System.Text.Json.Serialization;
@@ -36,16 +37,18 @@ public sealed class LocalSettings
                 System.Text.Encoding.UTF8.GetBytes(
                     client.Host.ToLowerInvariant()));
 
+            string userIdStr = userId.ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+
             string path = Path.Combine(
                 RootPath,
-                $"{server}_{client.Port}",
-                userId.ToString(
-                    System.Globalization.CultureInfo.InvariantCulture),
+                server,
+                userIdStr,
                 "settings.json");
 
             if (current == null || currentPath != path)
             {
-                current = Load(path);
+                current = Load(path, server, userIdStr);
                 currentPath = path;
             }
 
@@ -57,7 +60,7 @@ public sealed class LocalSettings
     public bool UseCustomTheme { get; set; }
     public string? CustomDarkColor { get; set; }
     public string? CustomLightColor { get; set; }
-    
+
     public static event Action? WallpaperChanged;
     public static void NotifyWallpaperChanged() => WallpaperChanged?.Invoke();
 
@@ -80,16 +83,35 @@ public sealed class LocalSettings
     public bool KeepTasks { get; set; } = true;
     public bool AutoDownloadMedia { get; set; } = true;
 
-    private static LocalSettings Load(string path)
+    private static LocalSettings Load(string path, string server, string userIdStr)
     {
         LocalSettings settings = new();
+        bool migrated = false;
 
         try
         {
-            if (File.Exists(path))
+            string sourcePath = path;
+
+            if (!File.Exists(sourcePath) && Directory.Exists(RootPath))
+            {
+                var legacy = Directory
+                    .EnumerateDirectories(RootPath, $"{server}_*")
+                    .Select(dir => Path.Combine(dir, userIdStr, "settings.json"))
+                    .Where(File.Exists)
+                    .OrderByDescending(File.GetLastWriteTimeUtc)
+                    .FirstOrDefault();
+
+                if (legacy != null)
+                {
+                    sourcePath = legacy;
+                    migrated = true;
+                }
+            }
+
+            if (File.Exists(sourcePath))
             {
                 settings = JsonSerializer.Deserialize<LocalSettings>(
-                    File.ReadAllText(path)) ?? new LocalSettings();
+                    File.ReadAllText(sourcePath)) ?? new LocalSettings();
             }
         }
         catch (Exception ex)
@@ -98,6 +120,9 @@ public sealed class LocalSettings
         }
 
         settings.filePath = path;
+
+        if (migrated)
+            settings.Save();
 
         return settings;
     }
