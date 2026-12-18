@@ -53,8 +53,7 @@ public partial class OnboardingWindow : Window
         BackButton.Visibility = step > 1
             ? Visibility.Visible : Visibility.Collapsed;
 
-        SkipButton.Visibility = step < 3
-            ? Visibility.Visible : Visibility.Collapsed;
+
 
         NextButton.Content = step == 3
             ? "Get started" : "Continue";
@@ -103,28 +102,6 @@ public partial class OnboardingWindow : Window
     {
         if (step > 1)
             step--;
-
-        UpdateStep();
-    }
-
-    private void Skip_Click(object sender, RoutedEventArgs e)
-    {
-        if (step == 1)
-        {
-            DisplayNameInput.Text = username;
-            DescriptionInput.Clear();
-            RemoveAvatar_Click(sender, e);
-        }
-
-        if (step == 2)
-        {
-            RoleInput.SelectedIndex = 0;
-            UniversityInput.Clear();
-            GroupInput.Clear();
-        }
-
-        if (step < 3)
-            step++;
 
         UpdateStep();
     }

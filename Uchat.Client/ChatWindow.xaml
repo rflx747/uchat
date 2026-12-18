@@ -72,7 +72,25 @@
                 BorderThickness="0,0,0,1">
 
             <Grid Margin="24,0">
-                <ToggleButton x:Name="NotificationBell"
+                <ui:Button x:Name="NotificationSoundButton"
+                           Style="{StaticResource NavigationButtonStyle}"
+                           Panel.ZIndex="102"
+                           Width="44"
+                           Height="44"
+                           Margin="0,0,100,0"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           ToolTip="Mute notification sounds"
+                           Click="NotificationSound_Click">
+                    <ui:SymbolIcon x:Name="NotificationSoundIcon"
+                                   Symbol="Alert24"
+                                   FontSize="24"
+                                   Foreground="{DynamicResource BrushFFF5F6}"/>
+                </ui:Button>
+
+                <ToggleButton x:Name="NotificationCenterButton"
                               Panel.ZIndex="101"
                               Width="44"
                               Height="44"
@@ -84,7 +102,7 @@
                               BorderThickness="0"
                               Cursor="Hand"
                               FocusVisualStyle="{x:Null}"
-                              ToolTip="Notifications">
+                              ToolTip="Notification center">
 
                     <ToggleButton.Template>
                         <ControlTemplate TargetType="ToggleButton">
@@ -110,19 +128,19 @@
                         </ControlTemplate>
                     </ToggleButton.Template>
 
-                    <ui:SymbolIcon Symbol="Alert24"
+                    <ui:SymbolIcon Symbol="List24"
                                    FontSize="24"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
                 </ToggleButton>
 
                 <Popup x:Name="NotificationCenter"
-                       PlacementTarget="{Binding ElementName=NotificationBell}"
+                       PlacementTarget="{Binding ElementName=NotificationCenterButton}"
                        Placement="Bottom"
                        HorizontalOffset="-310"
                        VerticalOffset="12"
                        AllowsTransparency="True"
                        StaysOpen="False"
-                       IsOpen="{Binding IsChecked, ElementName=NotificationBell, Mode=TwoWay}">
+                       IsOpen="{Binding IsChecked, ElementName=NotificationCenterButton, Mode=TwoWay}">
 
                     <Border Width="360"
                             Background="{DynamicResource Brush381019}"

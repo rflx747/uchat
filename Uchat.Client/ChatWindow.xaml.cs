@@ -103,6 +103,7 @@ public partial class ChatWindow : FluentWindow
             ApplyBlockedUsersState();
         };
         UpdateThemeIcon();
+        RefreshNotificationSoundIndicator();
 
         LocalSettings.WallpaperChanged += OnWallpaperChanged;
         ApplyChatWallpaper();
