@@ -45,8 +45,8 @@ public sealed partial class UchatClientService : IDisposable
         "Lumio",
         "session.token");
 
-    public string Host { get; set; } = "127.0.0.1";
-    public int Port { get; set; } = 5000;
+    public string Host { get; set; }
+    public int Port { get; set; }
 
     public int? CurrentUserId { get; private set; }
     public string? CurrentUsername { get; private set; }
