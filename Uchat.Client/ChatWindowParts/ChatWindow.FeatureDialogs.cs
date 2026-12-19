@@ -433,31 +433,128 @@ public partial class ChatWindow
         }
 
         string preview = BuildClientMessagePreview(message.Text, message.AttachmentName, message.IsMedia);
-        var dialog = CreateChatDialog("Forward message", preview, out var panel);
-        dialog.Width = 420;
-        dialog.Height = 440;
+        var dialog = CreateChatDialog("Forward message", "Select a chat", out var panel);
+        dialog.Width = 440;
+        dialog.Height = 520;
 
-        var list = new ListBox
+        var previewCard = new Border
         {
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            MaxHeight = 260
+            Padding = new Thickness(12, 9, 12, 9),
+            Margin = new Thickness(0, 0, 0, 10),
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1)
         };
+        previewCard.SetResourceReference(Border.BackgroundProperty, "Brush26060D");
+        previewCard.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+
+        var previewStack = new DockPanel();
+        var previewLabel = new TextBlock
+        {
+            Text = "Forwarding: ",
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        previewLabel.SetResourceReference(TextBlock.ForegroundProperty, "BrushF04B70");
+        DockPanel.SetDock(previewLabel, Dock.Left);
+
+        var previewText = new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(preview) ? "Message" : preview,
+            FontSize = 12,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        previewText.SetResourceReference(TextBlock.ForegroundProperty, "BrushFFF5F6");
+
+        previewStack.Children.Add(previewLabel);
+        previewStack.Children.Add(previewText);
+        previewCard.Child = previewStack;
+        panel.Children.Add(previewCard);
+
+        var searchBox = new TextBox
+        {
+            Height = 36,
+            FontSize = 13,
+            Padding = new Thickness(10, 6, 10, 6),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        ApplyChatTheme(searchBox);
+
+        var searchHost = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        var searchPlaceholder = new TextBlock
+        {
+            Text = "Search chats...",
+            FontSize = 13,
+            Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false
+        };
+        searchPlaceholder.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+        searchHost.Children.Add(searchBox);
+        searchHost.Children.Add(searchPlaceholder);
+        panel.Children.Add(searchHost);
+
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxHeight = 290,
+            Margin = new Thickness(0, 0, -4, 0)
+        };
+        var itemsPanel = new StackPanel
+        {
+            Margin = new Thickness(0, 0, 12, 0)
+        };
+        scroll.Content = itemsPanel;
+        panel.Children.Add(scroll);
+
+        var emptySearchText = new TextBlock
+        {
+            Text = "No matching chats.",
+            FontSize = 13,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 24, 0, 24),
+            Visibility = Visibility.Collapsed
+        };
+        emptySearchText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+        panel.Children.Add(emptySearchText);
 
         ChatEntry? chosenChat = null;
+        var rows = new List<(ChatEntry Chat, Border Card, string SearchKey)>();
 
         foreach (var target in targets)
         {
-            var row = new Border
+            var card = new Border
             {
-                Padding = new Thickness(12, 9, 12, 9),
+                Padding = new Thickness(10, 8, 12, 8),
                 Margin = new Thickness(0, 0, 0, 6),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
                 Cursor = System.Windows.Input.Cursors.Hand
             };
-            row.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+            card.SetResourceReference(Border.BackgroundProperty, "Brush381019");
+            card.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
 
-            var rowStack = new StackPanel();
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var avatar = new Border
+            {
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(17),
+                ClipToBounds = true,
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            avatar.SetResourceReference(Border.BackgroundProperty, "Brush900D30");
+
+            AttachChatAvatar(avatar, target);
+
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var nameText = new TextBlock
             {
                 Text = target.Name,
@@ -471,38 +568,75 @@ public partial class ChatWindow
             {
                 Text = target.Type,
                 FontSize = 11,
-                Margin = new Thickness(0, 2, 0, 0)
+                Margin = new Thickness(0, 1, 0, 0)
             };
             typeText.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
 
-            rowStack.Children.Add(nameText);
-            rowStack.Children.Add(typeText);
-            row.Child = rowStack;
+            textStack.Children.Add(nameText);
+            textStack.Children.Add(typeText);
 
-            var item = new ListBoxItem
+            var arrowTb = new TextBlock
             {
-                Content = row,
-                Tag = target,
-                Padding = new Thickness(0),
-                HorizontalContentAlignment = HorizontalAlignment.Stretch
+                Text = "›",
+                FontSize = 18,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 0, 0)
             };
-            item.MouseLeftButtonUp += (_, _) =>
+            arrowTb.SetResourceReference(TextBlock.ForegroundProperty, "BrushC6A4AD");
+
+            Grid.SetColumn(avatar, 0);
+            Grid.SetColumn(textStack, 1);
+            Grid.SetColumn(arrowTb, 2);
+            grid.Children.Add(avatar);
+            grid.Children.Add(textStack);
+            grid.Children.Add(arrowTb);
+            card.Child = grid;
+
+            card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "BrushF04B70");
+            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "Brush65303D");
+            card.MouseLeftButtonUp += (_, _) =>
             {
                 chosenChat = target;
                 dialog.DialogResult = true;
                 dialog.Close();
             };
 
-            list.Items.Add(item);
+            itemsPanel.Children.Add(card);
+            rows.Add((target, card, $"{target.Name} {target.Type}".ToLowerInvariant()));
         }
 
-        panel.Children.Add(list);
+        searchBox.TextChanged += (_, _) =>
+        {
+            string q = searchBox.Text.Trim().ToLowerInvariant();
+            searchPlaceholder.Visibility = string.IsNullOrEmpty(searchBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
+            int visibleCount = 0;
+            foreach (var row in rows)
+            {
+                bool match = string.IsNullOrEmpty(q) || row.SearchKey.Contains(q);
+                row.Card.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+                if (match)
+                    visibleCount++;
+            }
+
+            emptySearchText.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
+
+        var footer = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
         var cancelBtn = CreateDialogButton("Cancel", false);
-        cancelBtn.HorizontalAlignment = HorizontalAlignment.Right;
-        cancelBtn.Margin = new Thickness(0, 12, 0, 0);
+        cancelBtn.IsCancel = true;
         cancelBtn.Click += (_, _) => dialog.Close();
-        panel.Children.Add(cancelBtn);
+        footer.Children.Add(cancelBtn);
+        panel.Children.Add(footer);
+
+        dialog.Loaded += (_, _) => searchBox.Focus();
 
         if (dialog.ShowDialog() != true || chosenChat?.ChatId is not int targetChatId)
             return;
@@ -515,6 +649,63 @@ public partial class ChatWindow
         }
 
         ShowCompactToast($"Forwarded to {chosenChat.Name}");
+    }
+
+    private static void SetAvatarImage(Border avatar, ImageSource img)
+    {
+        var ellipse = new EllipseGeometry(
+            new Point(17, 17),
+            17,
+            17);
+
+        avatar.Child = new Image
+        {
+            Source = img,
+            Width = 34,
+            Height = 34,
+            Stretch = Stretch.UniformToFill,
+            Clip = ellipse
+        };
+    }
+
+    private static void AttachChatAvatar(Border avatar, ChatEntry target)
+    {
+        if (target.AvatarImage is ImageSource cachedImg)
+        {
+            SetAvatarImage(avatar, cachedImg);
+            return;
+        }
+
+        string initial = string.IsNullOrWhiteSpace(target.Name)
+            ? "?"
+            : target.Name.Trim()[0].ToString().ToUpperInvariant();
+
+        avatar.Child = new TextBlock
+        {
+            Text = initial,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        if (target.Type == "Private" && target.OtherUserId is int userId && userId > 0)
+            _ = LoadPeerAvatarAsync(avatar, target, userId);
+    }
+
+    private static async Task LoadPeerAvatarAsync(Border avatar, ChatEntry target, int userId)
+    {
+        var img = await AvatarService.Instance.GetAvatarAsync(userId);
+        if (img is null)
+            return;
+
+        target.AvatarImage = img;
+
+        await avatar.Dispatcher.InvokeAsync(() =>
+        {
+            SetAvatarImage(avatar, img);
+        });
     }
 
     private async Task ShowPinnedMessagesDialogAsync(ChatEntry? targetChat = null)

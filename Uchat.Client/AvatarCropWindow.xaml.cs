@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LumioWpf.Services;
 
@@ -32,23 +33,63 @@ public partial class AvatarCropWindow : Window
             BitmapCreateOptions.PreservePixelFormat,
             BitmapCacheOption.OnLoad);
 
-        _originalFrame = decoder.Frames[0];
+        _originalFrame = ApplyExifOrientation(decoder.Frames[0]);
         SourceImage.Source = _originalFrame;
 
-        int minSide = Math.Min(_originalFrame.PixelWidth, _originalFrame.PixelHeight);
+        int minSide = Math.Max(1, Math.Min(_originalFrame.PixelWidth, _originalFrame.PixelHeight));
         _baseScale = ViewportSize / minSide;
+
+        ViewportGrid.LostMouseCapture += Viewport_LostMouseCapture;
 
         ApplyLayout(zoom: 1.0, centerImage: true);
     }
 
-    private double CurrentTotalScale => _baseScale * (ZoomSlider?.Value ?? 1.0);
+    private static BitmapSource ApplyExifOrientation(BitmapFrame frame)
+    {
+        if (frame.Metadata is not BitmapMetadata metadata)
+            return frame;
+
+        const string orientationQuery = "System.Photo.Orientation";
+        if (!metadata.ContainsQuery(orientationQuery))
+            return frame;
+
+        if (metadata.GetQuery(orientationQuery) is not ushort orientation)
+            return frame;
+
+        Transform? transform = orientation switch
+        {
+            3 => new RotateTransform(180),
+            6 => new RotateTransform(90),
+            8 => new RotateTransform(270),
+            2 => new ScaleTransform(-1, 1),
+            4 => new ScaleTransform(1, -1),
+            5 => new TransformGroup
+            {
+                Children = new TransformCollection { new RotateTransform(90), new ScaleTransform(-1, 1) }
+            },
+            7 => new TransformGroup
+            {
+                Children = new TransformCollection { new RotateTransform(270), new ScaleTransform(-1, 1) }
+            },
+            _ => null
+        };
+
+        if (transform == null)
+            return frame;
+
+        var transformed = new TransformedBitmap(frame, transform);
+        transformed.Freeze();
+        return transformed;
+    }
+
+    private double CurrentTotalScale => Math.Max(0.0001, _baseScale * (ZoomSlider?.Value ?? 1.0));
 
     private void ApplyLayout(double zoom, bool centerImage = false)
     {
         if (SourceImage == null)
             return;
 
-        double totalScale = _baseScale * zoom;
+        double totalScale = Math.Max(0.0001, _baseScale * zoom);
         double dispW = _originalFrame.PixelWidth * totalScale;
         double dispH = _originalFrame.PixelHeight * totalScale;
 
@@ -85,6 +126,12 @@ public partial class AvatarCropWindow : Window
     {
         if (_originalFrame == null || SourceImage == null)
             return;
+
+        if (e.OldValue <= 0.0001)
+        {
+            ApplyLayout(e.NewValue, centerImage: false);
+            return;
+        }
 
         double oldScale = _baseScale * e.OldValue;
         double newScale = _baseScale * e.NewValue;
@@ -143,44 +190,53 @@ public partial class AvatarCropWindow : Window
 
     private void Viewport_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        StopDragging();
+    }
+
+    private void Viewport_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        StopDragging();
+    }
+
+    private void StopDragging()
+    {
         if (!_isDragging)
             return;
 
         _isDragging = false;
-        ViewportGrid.ReleaseMouseCapture();
+        if (ViewportGrid.IsMouseCaptured)
+            ViewportGrid.ReleaseMouseCapture();
     }
 
     private void Apply_Click(object sender, RoutedEventArgs e)
     {
+        StopDragging();
+
         double s = CurrentTotalScale;
         double left = Canvas.GetLeft(SourceImage);
         double top = Canvas.GetTop(SourceImage);
         if (double.IsNaN(left)) left = 0;
         if (double.IsNaN(top)) top = 0;
 
+        int pixelW = _originalFrame.PixelWidth;
+        int pixelH = _originalFrame.PixelHeight;
+
+        int cropSize = (int)Math.Round(ViewportSize / s);
+        cropSize = Math.Clamp(cropSize, 1, Math.Min(pixelW, pixelH));
+
         int cropX = (int)Math.Round(-left / s);
         int cropY = (int)Math.Round(-top / s);
-        int cropSize = (int)Math.Round(ViewportSize / s);
 
-        cropX = Math.Clamp(cropX, 0, Math.Max(0, _originalFrame.PixelWidth - 1));
-        cropY = Math.Clamp(cropY, 0, Math.Max(0, _originalFrame.PixelHeight - 1));
+        cropX = Math.Clamp(cropX, 0, Math.Max(0, pixelW - cropSize));
+        cropY = Math.Clamp(cropY, 0, Math.Max(0, pixelH - cropSize));
 
-        int cropW = Math.Clamp(cropSize, 1, _originalFrame.PixelWidth - cropX);
-        int cropH = Math.Clamp(cropSize, 1, _originalFrame.PixelHeight - cropY);
-
-        var rect = new Int32Rect(cropX, cropY, cropW, cropH);
+        var rect = new Int32Rect(cropX, cropY, cropSize, cropSize);
 
         EncodedBase64 = AvatarService.EncodeAvatarToBase64(_originalFrame, rect);
 
-        byte[] previewBytes = Convert.FromBase64String(EncodedBase64);
-        using var ms = new MemoryStream(previewBytes);
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.StreamSource = ms;
-        bmp.EndInit();
-        bmp.Freeze();
-        PreviewImage = bmp;
+        var cropped = new CroppedBitmap(_originalFrame, rect);
+        cropped.Freeze();
+        PreviewImage = cropped;
 
         DialogResult = true;
     }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using System;
 using System.Windows;
@@ -14,7 +15,18 @@ namespace LumioWpf;
 
 public partial class ChatWindow
 {
-    private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapSource> _videoThumbCache = new();
+    private static readonly string DownloadsDir = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Lumio",
+        "Downloads");
+
+    private static readonly string ImageCacheDir = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Lumio",
+        "ImageCache");
+
+    private readonly ConcurrentDictionary<int, System.Windows.Media.Imaging.BitmapSource> _videoThumbCache = new();
+    private readonly System.Threading.SemaphoreSlim _videoThumbGate = new(2, 2);
 
     private static bool IsVideoFile(string? fileName)
     {
@@ -27,14 +39,9 @@ public partial class ChatWindow
 
     private static string GetCachedDownloadPath(int messageId, string fileName)
     {
-        string downloadsDir = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Lumio",
-            "Downloads");
-        System.IO.Directory.CreateDirectory(downloadsDir);
-
+        System.IO.Directory.CreateDirectory(DownloadsDir);
         string safeName = System.IO.Path.GetFileName(fileName);
-        return System.IO.Path.Combine(downloadsDir, $"{messageId}_{safeName}");
+        return System.IO.Path.Combine(DownloadsDir, $"{messageId}_{safeName}");
     }
 
     private async Task<System.Windows.Media.Imaging.BitmapSource?> LoadOrDownloadVideoThumbnailAsync(
@@ -69,11 +76,22 @@ public partial class ChatWindow
             }
         }
 
-        var thumb = await ExtractVideoThumbnailAsync(targetPath);
-        if (thumb != null)
-            _videoThumbCache[messageId] = thumb;
+        await _videoThumbGate.WaitAsync();
+        try
+        {
+            if (_videoThumbCache.TryGetValue(messageId, out cached))
+                return cached;
 
-        return thumb;
+            var thumb = await ExtractVideoThumbnailAsync(targetPath);
+            if (thumb != null)
+                _videoThumbCache[messageId] = thumb;
+
+            return thumb;
+        }
+        finally
+        {
+            _videoThumbGate.Release();
+        }
     }
 
     private static Task<System.Windows.Media.Imaging.BitmapSource?> ExtractVideoThumbnailAsync(string filePath)
@@ -165,35 +183,53 @@ public partial class ChatWindow
         ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"
     };
 
-    private const int MaxCachedImages = 20;
+    private const int MaxCachedImages = 40;
     private readonly Dictionary<int, System.Windows.Media.Imaging.BitmapImage> _imageCache = new();
     private readonly Queue<int> _imageCacheOrder = new();
+    private readonly object _imageCacheLock = new();
 
     private void CacheImage(int messageId, System.Windows.Media.Imaging.BitmapImage bitmap)
     {
-        if (_imageCache.ContainsKey(messageId))
-            return;
-
-        while (_imageCacheOrder.Count >= MaxCachedImages)
+        lock (_imageCacheLock)
         {
-            int oldestId = _imageCacheOrder.Dequeue();
-            _imageCache.Remove(oldestId);
-        }
+            if (_imageCache.ContainsKey(messageId))
+                return;
 
-        _imageCache[messageId] = bitmap;
-        _imageCacheOrder.Enqueue(messageId);
+            while (_imageCacheOrder.Count >= MaxCachedImages)
+            {
+                int oldestId = _imageCacheOrder.Dequeue();
+                _imageCache.Remove(oldestId);
+            }
+
+            _imageCache[messageId] = bitmap;
+            _imageCacheOrder.Enqueue(messageId);
+        }
+    }
+
+    private bool TryGetCachedImage(int messageId, out System.Windows.Media.Imaging.BitmapImage? bitmap)
+    {
+        lock (_imageCacheLock)
+        {
+            return _imageCache.TryGetValue(messageId, out bitmap);
+        }
     }
 
     private void RemoveCachedImage(int messageId)
     {
-        if (messageId > 0)
+        if (messageId <= 0)
+            return;
+
+        lock (_imageCacheLock)
             _imageCache.Remove(messageId);
     }
 
     private void ClearImageCache()
     {
-        _imageCache.Clear();
-        _imageCacheOrder.Clear();
+        lock (_imageCacheLock)
+        {
+            _imageCache.Clear();
+            _imageCacheOrder.Clear();
+        }
     }
 
     private static bool IsImageFile(string? fileName)
@@ -205,17 +241,13 @@ public partial class ChatWindow
         return !string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext);
     }
 
-    private readonly System.Threading.SemaphoreSlim _inlineMediaGate = new(3);
-    private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
+    private readonly System.Threading.SemaphoreSlim _inlineDecodeGate = new(3, 3);
+    private readonly ConcurrentDictionary<int, Task<System.Windows.Media.Imaging.BitmapImage?>> _loadingInlineImageTasks = new();
 
     private static string GetImageDiskCachePath(int messageId)
     {
-        string dir = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Lumio",
-            "ImageCache");
-        System.IO.Directory.CreateDirectory(dir);
-        return System.IO.Path.Combine(dir, $"{messageId}.cache");
+        System.IO.Directory.CreateDirectory(ImageCacheDir);
+        return System.IO.Path.Combine(ImageCacheDir, $"{messageId}.cache");
     }
 
     private static System.Windows.Media.Imaging.BitmapImage DecodeFrozenBitmap(byte[] bytes, int? decodePixelWidth = null)
@@ -235,25 +267,33 @@ public partial class ChatWindow
     private async Task<System.Windows.Media.Imaging.BitmapImage?> LoadOrDownloadImageAsync(
         int chatId,
         int messageId,
-        int? decodePixelWidth = 800)
+        int? decodePixelWidth = 520)
     {
         string cachePath = GetImageDiskCachePath(messageId);
         System.Windows.Media.Imaging.BitmapImage? bitmap = null;
 
         if (System.IO.File.Exists(cachePath))
         {
-            bitmap = await Task.Run(() =>
+            await _inlineDecodeGate.WaitAsync();
+            try
             {
-                try
+                bitmap = await Task.Run(() =>
                 {
-                    byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
-                    return DecodeFrozenBitmap(diskBytes, decodePixelWidth);
-                }
-                catch
-                {
-                    return null;
-                }
-            });
+                    try
+                    {
+                        byte[] diskBytes = System.IO.File.ReadAllBytes(cachePath);
+                        return DecodeFrozenBitmap(diskBytes, decodePixelWidth);
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                });
+            }
+            finally
+            {
+                _inlineDecodeGate.Release();
+            }
         }
 
         if (bitmap == null)
@@ -262,19 +302,27 @@ public partial class ChatWindow
             if (!res.Success || string.IsNullOrEmpty(res.Base64Data))
                 return null;
 
-            bitmap = await Task.Run(() =>
+            await _inlineDecodeGate.WaitAsync();
+            try
             {
-                byte[] bytes = Convert.FromBase64String(res.Base64Data);
-                try
+                bitmap = await Task.Run(() =>
                 {
-                    System.IO.File.WriteAllBytes(cachePath, bytes);
-                }
-                catch
-                {
-                }
+                    byte[] bytes = Convert.FromBase64String(res.Base64Data);
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(cachePath, bytes);
+                    }
+                    catch
+                    {
+                    }
 
-                return DecodeFrozenBitmap(bytes, decodePixelWidth);
-            });
+                    return DecodeFrozenBitmap(bytes, decodePixelWidth);
+                });
+            }
+            finally
+            {
+                _inlineDecodeGate.Release();
+            }
         }
 
         if (bitmap != null && decodePixelWidth.HasValue)
@@ -283,7 +331,7 @@ public partial class ChatWindow
         return bitmap;
     }
 
-    private readonly Dictionary<int, Task<System.Windows.Media.Imaging.BitmapSource?>> _loadingVideoThumbTasks = new();
+    private readonly ConcurrentDictionary<int, Task<System.Windows.Media.Imaging.BitmapSource?>> _loadingVideoThumbTasks = new();
 
     private async Task EnsureInlineImageLoadedAsync(ChatMessageItem message)
     {
@@ -296,7 +344,7 @@ public partial class ChatWindow
         if (!message.IsImageAttachment || message.MessageId <= 0 || message.HasInlineImage)
             return;
 
-        if (_imageCache.TryGetValue(message.MessageId, out var cached))
+        if (TryGetCachedImage(message.MessageId, out var cached) && cached != null)
         {
             message.InlineImage = cached;
             message.InlineImageFailed = false;
@@ -311,17 +359,14 @@ public partial class ChatWindow
 
         Task<System.Windows.Media.Imaging.BitmapImage?>? loadTask = null;
 
-        await _inlineMediaGate.WaitAsync();
         try
         {
             if (selectedChat?.ChatId != chatId || message.HasInlineImage)
                 return;
 
-            if (!_loadingInlineImageTasks.TryGetValue(message.MessageId, out loadTask))
-            {
-                loadTask = LoadOrDownloadImageAsync(chatId, message.MessageId);
-                _loadingInlineImageTasks[message.MessageId] = loadTask;
-            }
+            loadTask = _loadingInlineImageTasks.GetOrAdd(
+                message.MessageId,
+                _ => LoadOrDownloadImageAsync(chatId, message.MessageId));
 
             var bitmap = await loadTask;
             if (bitmap == null)
@@ -330,11 +375,11 @@ public partial class ChatWindow
                 return;
             }
 
+            if (selectedChat?.ChatId != chatId)
+                return;
+
             message.InlineImage = bitmap;
             message.InlineImageFailed = false;
-
-            if (_isUserNearBottom && selectedChat?.ChatId == chatId)
-                ScrollMessagesToEnd();
         }
         catch
         {
@@ -342,10 +387,9 @@ public partial class ChatWindow
         }
         finally
         {
-            _inlineMediaGate.Release();
             message.IsImageLoading = false;
             if (loadTask != null && _loadingInlineImageTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
-                _loadingInlineImageTasks.Remove(message.MessageId);
+                _loadingInlineImageTasks.TryRemove(message.MessageId, out _);
         }
     }
 
@@ -369,17 +413,14 @@ public partial class ChatWindow
 
         Task<System.Windows.Media.Imaging.BitmapSource?>? loadTask = null;
 
-        await _inlineMediaGate.WaitAsync();
         try
         {
             if (selectedChat?.ChatId != chatId || message.HasInlineImage)
                 return;
 
-            if (!_loadingVideoThumbTasks.TryGetValue(message.MessageId, out loadTask))
-            {
-                loadTask = LoadOrDownloadVideoThumbnailAsync(chatId, message.MessageId, message.AttachmentName ?? "video.mp4");
-                _loadingVideoThumbTasks[message.MessageId] = loadTask;
-            }
+            loadTask = _loadingVideoThumbTasks.GetOrAdd(
+                message.MessageId,
+                _ => LoadOrDownloadVideoThumbnailAsync(chatId, message.MessageId, message.AttachmentName ?? "video.mp4"));
 
             var thumb = await loadTask;
             if (thumb == null)
@@ -388,11 +429,11 @@ public partial class ChatWindow
                 return;
             }
 
+            if (selectedChat?.ChatId != chatId)
+                return;
+
             message.InlineImage = thumb;
             message.InlineImageFailed = false;
-
-            if (_isUserNearBottom && selectedChat?.ChatId == chatId)
-                ScrollMessagesToEnd();
         }
         catch
         {
@@ -400,11 +441,9 @@ public partial class ChatWindow
         }
         finally
         {
-            _inlineMediaGate.Release();
             message.IsImageLoading = false;
             if (loadTask != null && _loadingVideoThumbTasks.TryGetValue(message.MessageId, out var current) && ReferenceEquals(current, loadTask))
-                _loadingVideoThumbTasks.Remove(message.MessageId);
+                _loadingVideoThumbTasks.TryRemove(message.MessageId, out _);
         }
     }
-
 }

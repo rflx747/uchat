@@ -122,13 +122,16 @@ public sealed class AvatarService
         if (image is null)
             return null;
 
-        _latestVersions[userId] = res.AvatarVersion;
-        _memoryCache[(userId, res.AvatarVersion)] = image;
+        int actualVersion = res.AvatarVersion;
+        _latestVersions[userId] = actualVersion;
+        _memoryCache[(userId, actualVersion)] = image;
+        if (actualVersion != version)
+            _memoryCache[(userId, version)] = image;
 
         try
         {
-            CleanupOldCacheFiles(userId, res.AvatarVersion);
-            await File.WriteAllBytesAsync(GetCacheFilePath(userId, res.AvatarVersion), rawBytes);
+            CleanupOldCacheFiles(userId, actualVersion);
+            await File.WriteAllBytesAsync(GetCacheFilePath(userId, actualVersion), rawBytes);
         }
         catch
         {
@@ -144,20 +147,30 @@ public sealed class AvatarService
             BitmapCreateOptions.PreservePixelFormat,
             BitmapCacheOption.OnLoad);
 
-        BitmapSource frame = decoder.Frames[0];
+        BitmapSource frame = ApplyExifOrientation(decoder.Frames[0]);
 
-        int side = Math.Min(frame.PixelWidth, frame.PixelHeight);
-        int x = (frame.PixelWidth - side) / 2;
-        int y = (frame.PixelHeight - side) / 2;
+        int side = Math.Max(1, Math.Min(frame.PixelWidth, frame.PixelHeight));
+        int x = Math.Max(0, (frame.PixelWidth - side) / 2);
+        int y = Math.Max(0, (frame.PixelHeight - side) / 2);
 
         return EncodeAvatarToBase64(frame, new Int32Rect(x, y, side, side));
     }
 
     public static string EncodeAvatarToBase64(BitmapSource frame, Int32Rect cropRect)
     {
-        var cropped = new CroppedBitmap(frame, cropRect);
-        double scaleX = (double)AvatarSize / cropRect.Width;
-        double scaleY = (double)AvatarSize / cropRect.Height;
+        int maxW = frame.PixelWidth;
+        int maxH = frame.PixelHeight;
+
+        int x = Math.Clamp(cropRect.X, 0, Math.Max(0, maxW - 1));
+        int y = Math.Clamp(cropRect.Y, 0, Math.Max(0, maxH - 1));
+        int w = Math.Clamp(cropRect.Width, 1, Math.Max(1, maxW - x));
+        int h = Math.Clamp(cropRect.Height, 1, Math.Max(1, maxH - y));
+
+        var safeRect = new Int32Rect(x, y, w, h);
+        var cropped = new CroppedBitmap(frame, safeRect);
+
+        double scaleX = (double)AvatarSize / safeRect.Width;
+        double scaleY = (double)AvatarSize / safeRect.Height;
         var scaled = new TransformedBitmap(cropped, new ScaleTransform(scaleX, scaleY));
         scaled.Freeze();
 
@@ -167,6 +180,44 @@ public sealed class AvatarService
         using var ms = new MemoryStream();
         encoder.Save(ms);
         return Convert.ToBase64String(ms.ToArray());
+    }
+
+    private static BitmapSource ApplyExifOrientation(BitmapFrame frame)
+    {
+        if (frame.Metadata is not BitmapMetadata metadata)
+            return frame;
+
+        const string orientationQuery = "System.Photo.Orientation";
+        if (!metadata.ContainsQuery(orientationQuery))
+            return frame;
+
+        if (metadata.GetQuery(orientationQuery) is not ushort orientation)
+            return frame;
+
+        Transform? transform = orientation switch
+        {
+            3 => new RotateTransform(180),
+            6 => new RotateTransform(90),
+            8 => new RotateTransform(270),
+            2 => new ScaleTransform(-1, 1),
+            4 => new ScaleTransform(1, -1),
+            5 => new TransformGroup
+            {
+                Children = new TransformCollection { new RotateTransform(90), new ScaleTransform(-1, 1) }
+            },
+            7 => new TransformGroup
+            {
+                Children = new TransformCollection { new RotateTransform(270), new ScaleTransform(-1, 1) }
+            },
+            _ => null
+        };
+
+        if (transform == null)
+            return frame;
+
+        var transformed = new TransformedBitmap(frame, transform);
+        transformed.Freeze();
+        return transformed;
     }
 
     private static ImageSource? DecodeFrozenImage(byte[] bytes)
