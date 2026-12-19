@@ -33,9 +33,12 @@ public sealed class LocalSettings
                 return new LocalSettings();
             }
 
+            string host = string.IsNullOrWhiteSpace(client.Host)
+                ? "default"
+                : client.Host.Trim().ToLowerInvariant();
+
             string server = Convert.ToHexString(
-                System.Text.Encoding.UTF8.GetBytes(
-                    client.Host.ToLowerInvariant()));
+                System.Text.Encoding.UTF8.GetBytes(host));
 
             string userIdStr = userId.ToString(
                 System.Globalization.CultureInfo.InvariantCulture);

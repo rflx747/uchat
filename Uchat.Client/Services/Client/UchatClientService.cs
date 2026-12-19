@@ -45,7 +45,7 @@ public sealed partial class UchatClientService : IDisposable
         "Lumio",
         "session.token");
 
-    public string Host { get; set; }
+    public string? Host { get; set; }
     public int Port { get; set; }
 
     public int? CurrentUserId { get; private set; }
@@ -64,6 +64,9 @@ public sealed partial class UchatClientService : IDisposable
             if (_client is { Connected: true } && _stream is not null)
                 return;
 
+            if (string.IsNullOrWhiteSpace(Host) || Port <= 0)
+                throw new InvalidOperationException("Server host or port is not configured.");
+
             CloseConnection();
 
             var client = new TcpClient();
@@ -71,7 +74,7 @@ public sealed partial class UchatClientService : IDisposable
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 cts.CancelAfter(TimeSpan.FromSeconds(5));
-                await client.ConnectAsync(Host, Port, cts.Token);
+                await client.ConnectAsync(Host.Trim(), Port, cts.Token);
 
                 _client = client;
                 _stream = client.GetStream();
