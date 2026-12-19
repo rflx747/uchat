@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>uchat</AssemblyName>
     <ApplicationIcon>Assets\lumio.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <ItemGroup>
