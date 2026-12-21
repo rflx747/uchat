@@ -20,15 +20,45 @@ A desktop client-server messenger built in C# and WPF, developed as a team proje
 * **User Profiles & Customization:** Editable profiles with custom avatars, online status, role/group metadata, and theme support.
 * **Persistent Storage:** Local SQLite database managed via Entity Framework Core migrations on the server side.
 
-## My Contribution
+## Team & Contributions
 
-As part of a 6-person team, I worked on:
+Built as a 6-person team project at Innovation Campus of NTU "KhPI".
 
-* Implementing database persistence and chat logic using Entity Framework Core and SQLite.
-* Refactoring large client and server files into modular partial classes.
-* Fixing pinned channel navigation and opening flow via channel discovery.
-* Assisting with WPF UI improvements and profile/account fields cleanup.
+* **Mykyta (`@myevseienko`) | Team Lead & Backend Developer**
+  * Architecting the modular solution structure and defining shared contracts in `uchat_shared`.
+  * Developing core TCP/IP server logic and coordinating branch integration across the team.
+  * Connecting cross-module features (including user profile viewing) and implementing customization options.
+  * Resolving visual and technical bugs across feature integration boundaries.
 
+* **Dmytro (`@dburak`) | Backend Developer, Database & Refactoring**
+  * Implementing database persistence, BCrypt authentication, and chat logic using Entity Framework Core and SQLite.
+  * Refactoring large client and server files into modular partial classes.
+  * Designing relational database models, table relationships, and data integrity constraints across chats, contacts, tasks, and calendar modules.
+  * Assisting with WPF UI refinements, profile/account fields cleanup, and general bug fixing during testing.
+
+* **Diana (`@dbezshchasna`) | Communication Layer Developer & Presentation**
+  * Developing the communication layer for real-time message events, replies, and reactions.
+  * Implementing notification logic and real-time online status updates.
+  * Ensuring smooth synchronization of chat updates across active user sessions.
+  * Designing, structuring, and preparing the project defense presentation.
+
+* **Roman (`@rdziuba`) | QA & Migrations**
+  * Managing Entity Framework Core database migrations and keeping schema updates consistent.
+  * Testing core user flows, including authentication, messaging, study tasks, and calendar events.
+  * Identifying edge cases, reporting bugs, and tracking issue resolution with the team.
+  * Verifying fixes and running regression checks before merging changes.
+
+* **Viktor (`@vsokolov`) | Client Networking & Settings**
+  * Implementing client-side TCP socket networking and managing the server connection lifecycle.
+  * Handling network error recovery and maintaining stable client-server connectivity.
+  * Building and integrating the application settings module and configuration logic.
+  * Supporting client-side user preferences, including theme switching and general app options.
+
+* **Adelina (`@akharchenko`) | Frontend Developer**
+  * Designing and implementing the WPF (XAML) user interface and overall visual styling.
+  * Building desktop layouts for chat lists, message feeds, threads, and navigation panels.
+  * Creating UI views for user profiles, study tasks, and the integrated schedule calendar.
+  * Refining visual consistency, interactive controls, and usability across application screens.
 ## Tech Stack
 
 | Component | Technology |
